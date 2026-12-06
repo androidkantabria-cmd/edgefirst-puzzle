@@ -31,11 +31,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Museum
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -76,6 +77,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.GumroadConfig
 import com.example.puzzle.data.MuseumRepository
 import com.example.puzzle.data.PaintingCatalog
@@ -87,6 +89,7 @@ import com.example.puzzle.model.MuseumCollection
 import com.example.puzzle.model.Painting
 import com.example.puzzle.model.WorldMuseums
 import com.example.puzzle.network.openExternalUrl
+import com.example.puzzle.network.rememberPhotoPickerLauncher
 import com.example.puzzle.storage.GameSaveRepository
 import com.example.puzzle.storage.SavedPuzzleGame
 import kotlinx.coroutines.launch
@@ -114,6 +117,21 @@ fun GalleryScreen(
     var showProDialog by remember { mutableStateOf(false) }
     var showCoffeeDialog by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
+
+    val photoPicker = rememberPhotoPickerLauncher { bitmap, fileName ->
+        val customId = CustomPhotoStore.register(bitmap)
+        selectedPainting = Painting(
+            id = customId,
+            title = fileName.ifBlank { "Mi foto" },
+            artist = "Tu galería / archivo",
+            year = "Personalizada",
+            museum = "Imagen propia",
+            style = "Foto propia",
+            description = "Puzzle creado con tu propia imagen.",
+            customImageId = customId,
+            isUnlockedByDefault = true
+        )
+    }
 
     fun loadMuseum(museum: MuseumCollection) {
         if (museum.isProOnly && !isPro) {
@@ -174,7 +192,7 @@ fun GalleryScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Palette,
+                            imageVector = Icons.Default.Extension,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(28.dp)
@@ -190,6 +208,13 @@ fun GalleryScreen(
                                 text = if (isPro) "Edición Pro · Sin anuncios" else "Versión Free · Sin anuncios",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { photoPicker.launch() }) {
+                            Icon(
+                                imageVector = Icons.Default.AddPhotoAlternate,
+                                contentDescription = "Elegir foto propia",
+                                tint = MaterialTheme.colorScheme.primary
                             )
                         }
                         IconButton(onClick = { showCoffeeDialog = true }) {

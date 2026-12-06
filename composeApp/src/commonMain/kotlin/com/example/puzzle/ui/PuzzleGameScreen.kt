@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.MuseumRepository
 import com.example.puzzle.engine.JigsawPathGenerator
 import com.example.puzzle.engine.PuzzleEngine
@@ -108,10 +109,13 @@ fun PuzzleGameScreen(
     onBack: () -> Unit
 ) {
     val localImage: ImageBitmap? = painting.drawableRes?.let { imageResource(it) }
+    val customImage: ImageBitmap? = remember(painting.customImageId) {
+        CustomPhotoStore.get(painting.customImageId)
+    }
     var remoteImage by remember(painting.imageUrl) { mutableStateOf<ImageBitmap?>(null) }
     var remoteFailed by remember(painting.imageUrl) { mutableStateOf(false) }
 
-    if (localImage == null && painting.imageUrl != null) {
+    if (localImage == null && customImage == null && painting.imageUrl != null) {
         LaunchedEffect(painting.imageUrl) {
             remoteFailed = false
             val loaded = MuseumRepository.loadCachedImage(painting.imageUrl)
@@ -120,7 +124,7 @@ fun PuzzleGameScreen(
         }
     }
 
-    val imageBitmap = localImage ?: remoteImage
+    val imageBitmap = localImage ?: customImage ?: remoteImage
     if (imageBitmap == null) {
         Scaffold(
             topBar = {
@@ -193,6 +197,7 @@ fun PuzzleGameScreen(
     val isCompleted = placedCount == pieces.size && pieces.isNotEmpty()
 
     LaunchedEffect(pieces, boardTheme, showGhost, isCompleted) {
+        if (painting.customImageId != null) return@LaunchedEffect
         if (isCompleted) {
             onClearSavedGame()
         } else if (pieces.isNotEmpty()) {

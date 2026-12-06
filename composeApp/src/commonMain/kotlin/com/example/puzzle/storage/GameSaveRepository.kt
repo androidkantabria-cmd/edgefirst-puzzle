@@ -60,7 +60,12 @@ object GameSaveRepository {
     )
 
     fun verifyProCode(code: String): Boolean {
-        val normalized = code.trim().uppercase()
+        val normalized = code.trim()
+            .uppercase()
+            .replace('–', '-')
+            .replace('—', '-')
+            .replace('−', '-')
+            .replace(' ', '-')
         return normalized in validProCodes
     }
 
@@ -76,11 +81,30 @@ object GameSaveRepository {
 
         val response = httpPostForm(
             url = "https://api.gumroad.com/v2/licenses/verify",
-            formBody = "product_id=$productId&license_key=$licenseKey"
+            formBody = "product_id=${encodeFormParam(productId)}&license_key=${encodeFormParam(licenseKey)}"
         ) ?: return false
 
         val parsed = SimpleJson.parseObject(response) ?: return false
         return parsed["success"] == true
+    }
+
+    private fun encodeFormParam(value: String): String {
+        val sb = StringBuilder()
+        for (byte in value.encodeToByteArray()) {
+            val ch = byte.toInt() and 0xFF
+            when {
+                ch in 'a'.code..'z'.code ||
+                    ch in 'A'.code..'Z'.code ||
+                    ch in '0'.code..'9'.code ||
+                    ch == '-'.code || ch == '_'.code || ch == '.'.code -> sb.append(ch.toChar())
+                ch == ' '.code -> sb.append('+')
+                else -> {
+                    val hex = ch.toString(16).uppercase().padStart(2, '0')
+                    sb.append('%').append(hex)
+                }
+            }
+        }
+        return sb.toString()
     }
 
     fun saveActiveGame(game: SavedPuzzleGame) {

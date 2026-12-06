@@ -14,6 +14,7 @@ data class Painting(
     val drawableRes: DrawableResource? = null,
     val thumbnailUrl: String? = null,
     val imageUrl: String? = null,
+    val customImageId: String? = null,
     val isUnlockedByDefault: Boolean = true
 )
 

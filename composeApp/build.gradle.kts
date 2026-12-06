@@ -54,6 +54,9 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
+        androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
+        }
         val desktopMain by getting {
             dependencies {
                 implementation(compose.desktop.currentOs)
