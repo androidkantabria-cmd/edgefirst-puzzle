@@ -1,0 +1,35 @@
+package com.example.puzzle.storage
+
+import java.io.File
+
+actual object PlatformStorage {
+    private val storageDir: File by lazy {
+        File(System.getProperty("user.home"), ".obras_maestras_puzzle").apply {
+            if (!exists()) mkdirs()
+        }
+    }
+
+    private fun fileFor(key: String): File {
+        val safeName = key.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        return File(storageDir, "$safeName.dat")
+    }
+
+    actual fun saveText(key: String, value: String) {
+        runCatching {
+            fileFor(key).writeText(value, Charsets.UTF_8)
+        }
+    }
+
+    actual fun loadText(key: String): String? {
+        return runCatching {
+            val f = fileFor(key)
+            if (f.exists()) f.readText(Charsets.UTF_8) else null
+        }.getOrNull()
+    }
+
+    actual fun remove(key: String) {
+        runCatching {
+            fileFor(key).delete()
+        }
+    }
+}

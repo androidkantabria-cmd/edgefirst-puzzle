@@ -1,0 +1,881 @@
+package com.example.puzzle.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Museum
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.puzzle.data.MuseumRepository
+import com.example.puzzle.data.PaintingCatalog
+import com.example.puzzle.data.StripeConfig
+import com.example.puzzle.model.BoardTheme
+import com.example.puzzle.model.DefaultBoardThemes
+import com.example.puzzle.model.DefaultDifficulties
+import com.example.puzzle.model.DifficultyLevel
+import com.example.puzzle.model.MuseumCollection
+import com.example.puzzle.model.Painting
+import com.example.puzzle.model.WorldMuseums
+import com.example.puzzle.network.openExternalUrl
+import com.example.puzzle.storage.GameSaveRepository
+import com.example.puzzle.storage.SavedPuzzleGame
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
+
+@Composable
+fun GalleryScreen(
+    isPro: Boolean,
+    unlockedIds: Set<String>,
+    hintsRemaining: Int,
+    savedGame: SavedPuzzleGame?,
+    onActivatePro: () -> Unit,
+    onResumeSavedGame: (SavedPuzzleGame) -> Unit,
+    onDiscardSavedGame: () -> Unit,
+    onStartPuzzle: (Painting, DifficultyLevel, BoardTheme, Boolean, Boolean) -> Unit
+) {
+    var activeTab by remember { mutableIntStateOf(0) } // 0 = Destacadas (Offline), 1 = Museos del Mundo
+    var selectedMuseum by remember { mutableStateOf<MuseumCollection?>(WorldMuseums.first()) }
+    var searchQuery by remember { mutableStateOf("") }
+    var museumPaintings by remember { mutableStateOf<List<Painting>>(emptyList()) }
+    var isLoadingMuseum by remember { mutableStateOf(false) }
+    var museumError by remember { mutableStateOf<String?>(null) }
+
+    var selectedPainting by remember { mutableStateOf<Painting?>(null) }
+    var showProDialog by remember { mutableStateOf(false) }
+    var showCoffeeDialog by remember { mutableStateOf(false) }
+    val coroutineScope = rememberCoroutineScope()
+
+    fun loadMuseum(museum: MuseumCollection) {
+        if (museum.isProOnly && !isPro) {
+            showProDialog = true
+            return
+        }
+        selectedMuseum = museum
+        isLoadingMuseum = true
+        museumError = null
+        coroutineScope.launch {
+            val res = MuseumRepository.fetchMuseumPaintings(museum)
+            museumPaintings = res
+            isLoadingMuseum = false
+            if (res.isEmpty()) {
+                museumError = "No se pudieron cargar obras de ${museum.name}. Verifica tu conexión."
+            }
+        }
+    }
+
+    fun runSearch() {
+        if (!isPro) {
+            showProDialog = true
+            return
+        }
+        val q = searchQuery.trim()
+        if (q.isEmpty()) return
+        selectedMuseum = null
+        isLoadingMuseum = true
+        museumError = null
+        coroutineScope.launch {
+            val res = MuseumRepository.searchPaintings(q)
+            museumPaintings = res
+            isLoadingMuseum = false
+            if (res.isEmpty()) {
+                museumError = "No se encontraron pinturas para \"$q\"."
+            }
+        }
+    }
+
+    LaunchedEffect(activeTab) {
+        if (activeTab == 1 && museumPaintings.isEmpty() && !isLoadingMuseum) {
+            selectedMuseum?.let { loadMuseum(it) }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 2.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .statusBarsPadding()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Palette,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Museo Puzzle",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isPro) "Edición Pro · Sin anuncios" else "Versión Free · Sin anuncios",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { showCoffeeDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Default.LocalCafe,
+                                contentDescription = "Invítame a un café",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Surface(
+                            onClick = { if (!isPro) showProDialog = true },
+                            shape = RoundedCornerShape(20.dp),
+                            color = if (isPro) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
+                            tonalElevation = 2.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = if (isPro) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = if (isPro) "PRO" else "Hazte Pro",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isPro) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+                    }
+
+                    PrimaryTabRow(selectedTabIndex = activeTab) {
+                        Tab(
+                            selected = activeTab == 0,
+                            onClick = { activeTab = 0 },
+                            text = { Text("Destacadas (Offline)") }
+                        )
+                        Tab(
+                            selected = activeTab == 1,
+                            onClick = { activeTab = 1 },
+                            text = { Text("Museos del Mundo") }
+                        )
+                    }
+                }
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            if (savedGame != null && activeTab == 0) {
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer
+                    ),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Partida guardada",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "${savedGame.painting.title} (${savedGame.placedCount}/${savedGame.totalPieces} piezas)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        TextButton(onClick = onDiscardSavedGame) {
+                            Text("Descartar")
+                        }
+                        Button(onClick = { onResumeSavedGame(savedGame) }) {
+                            Text("Continuar")
+                        }
+                    }
+                }
+            }
+            if (activeTab == 1) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 10.dp, bottom = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            placeholder = {
+                                Text(
+                                    if (isPro) "Buscar pintor u obra (ej. Goya, Sorolla)..."
+                                    else "Buscador libre (Versión Pro)..."
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { runSearch() }) {
+                            Icon(Icons.Default.Search, contentDescription = "Buscar")
+                        }
+                    }
+
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(WorldMuseums, key = { it.id }) { museum ->
+                            val locked = museum.isProOnly && !isPro
+                            FilterChip(
+                                selected = selectedMuseum?.id == museum.id,
+                                onClick = { loadMuseum(museum) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (locked) Icons.Default.Lock else Icons.Default.Museum,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = { Text("${museum.name} (${museum.city})") }
+                            )
+                        }
+                    }
+                }
+            }
+
+            val displayedPaintings = if (activeTab == 0) PaintingCatalog.paintings else museumPaintings
+
+            if (activeTab == 1 && isLoadingMuseum) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator()
+                        Text("Conectando con el museo...", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            } else if (activeTab == 1 && museumError != null && displayedPaintings.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = museumError ?: "",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Button(onClick = { selectedMuseum?.let { loadMuseum(it) } ?: runSearch() }) {
+                            Text("Reintentar")
+                        }
+                    }
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 240.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    items(displayedPaintings, key = { it.id }) { painting ->
+                        val isUnlocked = isPro || painting.isUnlockedByDefault || painting.id in unlockedIds
+                        PaintingCard(
+                            painting = painting,
+                            isUnlocked = isUnlocked,
+                            onClick = {
+                                if (isUnlocked) {
+                                    selectedPainting = painting
+                                } else {
+                                    showProDialog = true
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    selectedPainting?.let { painting ->
+        PuzzleSetupDialog(
+            painting = painting,
+            isPro = isPro,
+            onRequestPro = {
+                selectedPainting = null
+                showProDialog = true
+            },
+            onDismiss = { selectedPainting = null },
+            onStart = { difficulty, theme, showGhost, enableRotation ->
+                selectedPainting = null
+                onStartPuzzle(painting, difficulty, theme, showGhost, enableRotation)
+            }
+        )
+    }
+
+    if (showProDialog) {
+        ProUpgradeDialog(
+            onDismiss = { showProDialog = false },
+            onActivatePro = {
+                showProDialog = false
+                onActivatePro()
+            }
+        )
+    }
+
+    if (showCoffeeDialog) {
+        CoffeeSupportDialog(onDismiss = { showCoffeeDialog = false })
+    }
+}
+
+@Composable
+private fun CoffeeSupportDialog(onDismiss: () -> Unit) {
+    var configNotice by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.LocalCafe, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text("Invítame a un café", fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Si disfrutas armando obras clásicas en Museo Puzzle, puedes apoyar el proyecto " +
+                        "invitándome a un café de forma segura a través de Stripe."
+                )
+                if (configNotice) {
+                    Text(
+                        "Falta añadir tu enlace de Stripe en StripeConfig.COFFEE_PAYMENT_LINK " +
+                            "(crea un Payment Link en dashboard.stripe.com/payment-links).",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                if (StripeConfig.isCoffeeLinkConfigured) {
+                    openExternalUrl(StripeConfig.COFFEE_PAYMENT_LINK)
+                    onDismiss()
+                } else {
+                    configNotice = true
+                }
+            }) {
+                Text("Donar con Stripe ☕")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cerrar")
+            }
+        }
+    )
+}
+
+@Composable
+private fun ProUpgradeDialog(
+    onDismiss: () -> Unit,
+    onActivatePro: () -> Unit
+) {
+    var licenseInput by remember { mutableStateOf("") }
+    var codeError by remember { mutableStateOf(false) }
+    var stripeNotice by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text("Museo Puzzle Pro", fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Desbloquea la experiencia completa sin anuncios ni suscripciones:")
+                Text(
+                    "• Puzzles grandes de 100 hasta 1000 piezas\n" +
+                        "• Todos los museos del mundo y buscador libre\n" +
+                        "• Obras especiales (Klimt, Velázquez) y todos los fondos\n" +
+                        "• Pistas ilimitadas",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = {
+                        if (StripeConfig.isProLinkConfigured) {
+                            openExternalUrl(StripeConfig.PRO_PAYMENT_LINK)
+                        } else {
+                            stripeNotice = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Pagar con Stripe (Versión Pro)")
+                }
+                if (stripeNotice) {
+                    Text(
+                        "Pega tu enlace de Stripe en StripeConfig.PRO_PAYMENT_LINK y configura la redirección a museopuzzle://pro-unlocked.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                OutlinedTextField(
+                    value = licenseInput,
+                    onValueChange = {
+                        licenseInput = it
+                        codeError = false
+                    },
+                    label = { Text("O introduce código de licencia") },
+                    placeholder = { Text("Ej. MUSEO-PRO-2026") },
+                    isError = codeError,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (codeError) {
+                    Text(
+                        "Código no válido. Usa MUSEO-PRO-2026 para probar.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                if (GameSaveRepository.verifyProCode(licenseInput)) {
+                    onActivatePro()
+                } else {
+                    codeError = true
+                }
+            }) {
+                Text("Activar código")
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onActivatePro) {
+                    Text("Probar Pro")
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Cerrar")
+                }
+            }
+        }
+    )
+}
+
+@Composable
+private fun PaintingCard(
+    painting: Painting,
+    isUnlocked: Boolean,
+    onClick: () -> Unit
+) {
+    var remoteBitmap by remember(painting.thumbnailUrl) { mutableStateOf<ImageBitmap?>(null) }
+    val thumbUrl = painting.thumbnailUrl
+    if (painting.drawableRes == null && thumbUrl != null) {
+        LaunchedEffect(thumbUrl) {
+            remoteBitmap = MuseumRepository.loadCachedImage(thumbUrl)
+        }
+    }
+
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(4f / 3f)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                when {
+                    painting.drawableRes != null -> {
+                        Image(
+                            painter = painterResource(painting.drawableRes),
+                            contentDescription = painting.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                    remoteBitmap != null -> {
+                        remoteBitmap?.let { bmp ->
+                            Image(
+                                bitmap = bmp,
+                                contentDescription = painting.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                    else -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.65f)),
+                                startY = 120f
+                            )
+                        )
+                )
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(10.dp)
+                ) {
+                    Text(
+                        text = if (isUnlocked) painting.style else "${painting.style} · PRO",
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
+                }
+                if (!isUnlocked) {
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.72f),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(52.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = "Solo Pro",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        text = painting.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${painting.artist} · ${painting.year}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = painting.museum,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    imageVector = if (isUnlocked) Icons.Default.PlayArrow else Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PuzzleSetupDialog(
+    painting: Painting,
+    isPro: Boolean,
+    onRequestPro: () -> Unit,
+    onDismiss: () -> Unit,
+    onStart: (DifficultyLevel, BoardTheme, Boolean, Boolean) -> Unit
+) {
+    var selectedDifficulty by remember { mutableStateOf(DefaultDifficulties[2]) }
+    var selectedTheme by remember { mutableStateOf(DefaultBoardThemes[0]) }
+    var showGhost by remember { mutableStateOf(true) }
+    var enableRotation by remember { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(painting.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "${painting.artist} (${painting.year})",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = painting.description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    text = "Dificultad (${selectedDifficulty.rows}×${selectedDifficulty.cols} · ${selectedDifficulty.recommendedFor})",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    DefaultDifficulties.forEach { diff ->
+                        val locked = diff.isProOnly && !isPro
+                        FilterChip(
+                            selected = diff.id == selectedDifficulty.id,
+                            onClick = {
+                                if (locked) onRequestPro() else selectedDifficulty = diff
+                            },
+                            leadingIcon = if (locked) {
+                                {
+                                    Icon(
+                                        Icons.Default.Lock,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            } else null,
+                            label = { Text(diff.label) }
+                        )
+                    }
+                }
+
+                Text(
+                    text = "Fondo del tablero: ${selectedTheme.name}",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DefaultBoardThemes.forEach { theme ->
+                        val isSelected = theme.id == selectedTheme.id
+                        val locked = theme.isProOnly && !isPro
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(theme.boardSurfaceColor)
+                                .border(
+                                    BorderStroke(
+                                        width = if (isSelected) 3.dp else 1.dp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else theme.frameColor
+                                    ),
+                                    shape = CircleShape
+                                )
+                                .clickable {
+                                    if (locked) onRequestPro() else selectedTheme = theme
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (locked) {
+                                Icon(
+                                    imageVector = Icons.Default.Lock,
+                                    contentDescription = "Pro",
+                                    tint = if (theme.isDark) Color.White else Color.Black,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            } else if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = theme.name,
+                                    tint = if (theme.isDark) Color.White else Color.Black,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Guía visual de fondo",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            "Muestra la pintura tenue como referencia",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = showGhost, onCheckedChange = { showGhost = it })
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Rotación de piezas (90°)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            "Toca una pieza en el tablero para girarla",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = enableRotation, onCheckedChange = { enableRotation = it })
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onStart(selectedDifficulty, selectedTheme, showGhost, enableRotation) }) {
+                Text("Jugar (${selectedDifficulty.totalPieces} piezas)")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Volver")
+            }
+        }
+    )
+}

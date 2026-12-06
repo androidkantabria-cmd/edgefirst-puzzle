@@ -1,0 +1,169 @@
+package com.example.puzzle.storage
+
+import com.example.puzzle.data.PaintingCatalog
+import com.example.puzzle.model.BoardTheme
+import com.example.puzzle.model.DefaultBoardThemes
+import com.example.puzzle.model.DefaultDifficulties
+import com.example.puzzle.model.DifficultyLevel
+import com.example.puzzle.model.Painting
+import com.example.puzzle.model.PuzzlePiece
+
+data class PlayerProgress(
+    val hintsRemaining: Int = 3,
+    val unlockedIds: Set<String> = emptySet(),
+    val isPro: Boolean = false
+)
+
+data class SavedPuzzleGame(
+    val painting: Painting,
+    val difficulty: DifficultyLevel,
+    val theme: BoardTheme,
+    val showGhost: Boolean,
+    val elapsedSeconds: Int,
+    val pieces: List<PuzzlePiece>
+) {
+    val placedCount: Int get() = pieces.count { it.isPlaced }
+    val totalPieces: Int get() = pieces.size
+}
+
+object GameSaveRepository {
+    private const val PROGRESS_KEY = "player_progress"
+    private const val ACTIVE_GAME_KEY = "active_puzzle_game"
+
+    fun savePlayerProgress(progress: PlayerProgress) {
+        val unlockedStr = progress.unlockedIds.joinToString(",")
+        PlatformStorage.saveText(PROGRESS_KEY, "${progress.hintsRemaining}\n$unlockedStr\n${progress.isPro}")
+    }
+
+    fun loadPlayerProgress(): PlayerProgress {
+        val raw = PlatformStorage.loadText(PROGRESS_KEY) ?: return PlayerProgress()
+        val lines = raw.lines()
+        val hints = lines.getOrNull(0)?.toIntOrNull() ?: 3
+        val unlocked = lines.getOrNull(1)
+            ?.split(",")
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.toSet()
+            ?: emptySet()
+        val isPro = lines.getOrNull(2)?.trim()?.toBooleanStrictOrNull() ?: false
+        return PlayerProgress(hintsRemaining = hints, unlockedIds = unlocked, isPro = isPro)
+    }
+
+    fun verifyProCode(code: String): Boolean {
+        val normalized = code.trim().uppercase()
+        return normalized == "MUSEO-PRO-2026" || normalized == "PRO-PUZZLE"
+    }
+
+    fun saveActiveGame(game: SavedPuzzleGame) {
+        PlatformStorage.saveText(ACTIVE_GAME_KEY, encodeSavedGame(game))
+    }
+
+    fun loadActiveGame(): SavedPuzzleGame? {
+        val raw = PlatformStorage.loadText(ACTIVE_GAME_KEY) ?: return null
+        return decodeSavedGame(raw)
+    }
+
+    fun clearActiveGame() {
+        PlatformStorage.remove(ACTIVE_GAME_KEY)
+    }
+
+    internal fun encodeSavedGame(game: SavedPuzzleGame): String {
+        val sb = StringBuilder()
+        fun esc(s: String): String = s.replace("\t", " ").replace("\n", " ").replace("\r", " ")
+        sb.appendLine(
+            listOf(
+                esc(game.painting.id),
+                esc(game.painting.title),
+                esc(game.painting.artist),
+                esc(game.painting.year),
+                esc(game.painting.museum),
+                esc(game.painting.style),
+                esc(game.painting.imageUrl.orEmpty()),
+                esc(game.painting.thumbnailUrl.orEmpty()),
+                game.difficulty.id,
+                game.theme.id,
+                game.showGhost.toString(),
+                game.elapsedSeconds.toString()
+            ).joinToString("\t")
+        )
+        for (p in game.pieces) {
+            sb.appendLine(
+                "${p.id},${p.row},${p.col},${p.topEdge},${p.rightEdge},${p.bottomEdge},${p.leftEdge},${p.packIndex},${p.boardX},${p.boardY},${if (p.isPlaced) 1 else 0},${if (p.inTray) 1 else 0},${p.rotation}"
+            )
+        }
+        return sb.toString()
+    }
+
+    internal fun decodeSavedGame(raw: String): SavedPuzzleGame? {
+        val lines = raw.lines().filter { it.isNotBlank() }
+        if (lines.size < 2) return null
+        val header = lines[0].split("\t")
+        if (header.size < 12) return null
+
+        val paintingId = header[0]
+        val difficulty = DefaultDifficulties.find { it.id == header[8] } ?: return null
+        val theme = DefaultBoardThemes.find { it.id == header[9] } ?: DefaultBoardThemes.first()
+        val showGhost = header[10].toBooleanStrictOrNull() ?: true
+        val elapsedSeconds = header[11].toIntOrNull() ?: 0
+
+        val localPainting = PaintingCatalog.paintings.find { it.id == paintingId }
+        val painting = localPainting ?: Painting(
+            id = paintingId,
+            title = header[1],
+            artist = header[2],
+            year = header[3],
+            museum = header[4],
+            style = header[5],
+            description = "Obra guardada de ${header[4]}.",
+            drawableRes = null,
+            imageUrl = header[6].ifEmpty { null },
+            thumbnailUrl = header[7].ifEmpty { null },
+            isUnlockedByDefault = true
+        )
+
+        val pieces = ArrayList<PuzzlePiece>(lines.size - 1)
+        for (i in 1 until lines.size) {
+            val cols = lines[i].split(",")
+            if (cols.size < 12) continue
+            val id = cols[0].toIntOrNull() ?: continue
+            val row = cols[1].toIntOrNull() ?: continue
+            val col = cols[2].toIntOrNull() ?: continue
+            val top = cols[3].toIntOrNull() ?: 0
+            val right = cols[4].toIntOrNull() ?: 0
+            val bottom = cols[5].toIntOrNull() ?: 0
+            val left = cols[6].toIntOrNull() ?: 0
+            val pack = cols[7].toIntOrNull() ?: 0
+            val bx = cols[8].toFloatOrNull() ?: 0f
+            val by = cols[9].toFloatOrNull() ?: 0f
+            val placed = cols[10] == "1"
+            val inTray = cols[11] == "1"
+            val rotation = cols.getOrNull(12)?.toIntOrNull() ?: 0
+            pieces.add(
+                PuzzlePiece(
+                    id = id,
+                    row = row,
+                    col = col,
+                    topEdge = top,
+                    rightEdge = right,
+                    bottomEdge = bottom,
+                    leftEdge = left,
+                    packIndex = pack,
+                    boardX = bx,
+                    boardY = by,
+                    rotation = rotation,
+                    isPlaced = placed,
+                    inTray = inTray
+                )
+            )
+        }
+        if (pieces.isEmpty()) return null
+        return SavedPuzzleGame(
+            painting = painting,
+            difficulty = difficulty,
+            theme = theme,
+            showGhost = showGhost,
+            elapsedSeconds = elapsedSeconds,
+            pieces = pieces
+        )
+    }
+}
