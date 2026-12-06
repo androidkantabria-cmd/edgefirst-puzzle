@@ -37,6 +37,30 @@ actual suspend fun httpGetText(url: String): String? = withContext(Dispatchers.I
     downloadBytes(url)?.decodeToString()
 }
 
+actual suspend fun httpPostForm(url: String, formBody: String): String? = withContext(Dispatchers.IO) {
+    var conn: HttpURLConnection? = null
+    try {
+        conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            setRequestProperty("User-Agent", USER_AGENT)
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            connectTimeout = 12_000
+            readTimeout = 15_000
+        }
+        conn.outputStream.use { it.write(formBody.toByteArray(Charsets.UTF_8)) }
+        if (conn.responseCode in 200..299) {
+            conn.inputStream.use { it.readBytes().decodeToString() }
+        } else {
+            null
+        }
+    } catch (_: Throwable) {
+        null
+    } finally {
+        conn?.disconnect()
+    }
+}
+
 actual suspend fun httpGetImageBitmap(url: String): ImageBitmap? = withContext(Dispatchers.IO) {
     val bytes = downloadBytes(url) ?: return@withContext null
     runCatching {

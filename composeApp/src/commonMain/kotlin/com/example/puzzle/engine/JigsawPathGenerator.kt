@@ -8,10 +8,11 @@ object JigsawPathGenerator {
 
     /**
      * Generates a classic interlocking jigsaw [Path] in local piece coordinates where the
-     * core cell spans (0, 0) to (cellW, cellH), and tabs extend outward by ~22% of min(cellW, cellH).
+     * core cell spans (0, 0) to (cellW, cellH), with prominent rounded mushroom tabs
+     * extending outward by ~26% of min(cellW, cellH).
      */
     fun buildPiecePath(piece: PuzzlePiece, cellW: Float, cellH: Float): Path {
-        val tabDepth = min(cellW, cellH) * 0.22f
+        val tabDepth = min(cellW, cellH) * 0.26f
         return Path().apply {
             moveTo(0f, 0f)
 
@@ -68,21 +69,22 @@ object JigsawPathGenerator {
         }
         val dx = x1 - x0
         val d = direction * tabDepth
-        lineTo(x0 + dx * 0.34f, y)
+        // Classic narrow neck + round mushroom head
+        lineTo(x0 + dx * 0.36f, y)
         cubicTo(
-            x0 + dx * 0.39f, y,
-            x0 + dx * 0.33f, y + d * 0.85f,
-            x0 + dx * 0.42f, y + d * 0.96f
+            x0 + dx * 0.41f, y + d * 0.05f,
+            x0 + dx * 0.31f, y + d * 0.65f,
+            x0 + dx * 0.38f, y + d * 0.90f
         )
         cubicTo(
-            x0 + dx * 0.48f, y + d * 1.04f,
-            x0 + dx * 0.52f, y + d * 1.04f,
-            x0 + dx * 0.58f, y + d * 0.96f
+            x0 + dx * 0.43f, y + d * 1.06f,
+            x0 + dx * 0.57f, y + d * 1.06f,
+            x0 + dx * 0.62f, y + d * 0.90f
         )
         cubicTo(
-            x0 + dx * 0.67f, y + d * 0.85f,
-            x0 + dx * 0.61f, y,
-            x0 + dx * 0.66f, y
+            x0 + dx * 0.69f, y + d * 0.65f,
+            x0 + dx * 0.59f, y + d * 0.05f,
+            x0 + dx * 0.64f, y
         )
         lineTo(x1, y)
     }
@@ -100,21 +102,22 @@ object JigsawPathGenerator {
         }
         val dy = y1 - y0
         val d = direction * tabDepth
-        lineTo(x, y0 + dy * 0.34f)
+        // Classic narrow neck + round mushroom head
+        lineTo(x, y0 + dy * 0.36f)
         cubicTo(
-            x, y0 + dy * 0.39f,
-            x + d * 0.85f, y0 + dy * 0.33f,
-            x + d * 0.96f, y0 + dy * 0.42f
+            x + d * 0.05f, y0 + dy * 0.41f,
+            x + d * 0.65f, y0 + dy * 0.31f,
+            x + d * 0.90f, y0 + dy * 0.38f
         )
         cubicTo(
-            x + d * 1.04f, y0 + dy * 0.48f,
-            x + d * 1.04f, y0 + dy * 0.52f,
-            x + d * 0.96f, y0 + dy * 0.58f
+            x + d * 1.06f, y0 + dy * 0.43f,
+            x + d * 1.06f, y0 + dy * 0.57f,
+            x + d * 0.90f, y0 + dy * 0.62f
         )
         cubicTo(
-            x + d * 0.85f, y0 + dy * 0.67f,
-            x, y0 + dy * 0.61f,
-            x, y0 + dy * 0.66f
+            x + d * 0.65f, y0 + dy * 0.69f,
+            x + d * 0.05f, y0 + dy * 0.59f,
+            x, y0 + dy * 0.64f
         )
         lineTo(x, y1)
     }

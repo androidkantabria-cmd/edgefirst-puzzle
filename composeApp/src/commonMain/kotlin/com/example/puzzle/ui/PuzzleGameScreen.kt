@@ -842,7 +842,7 @@ private fun PieceTrayPanel(
                         ) {
                             if (path != null) {
                                 Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-                                    val padFactor = 1.48f
+                                    val padFactor = 1.60f
                                     val scale = min(
                                         size.width / (cellW * padFactor),
                                         size.height / (cellH * padFactor)

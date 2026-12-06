@@ -1,12 +1,15 @@
 package com.example.puzzle.storage
 
+import com.example.puzzle.data.GumroadConfig
 import com.example.puzzle.data.PaintingCatalog
+import com.example.puzzle.data.SimpleJson
 import com.example.puzzle.model.BoardTheme
 import com.example.puzzle.model.DefaultBoardThemes
 import com.example.puzzle.model.DefaultDifficulties
 import com.example.puzzle.model.DifficultyLevel
 import com.example.puzzle.model.Painting
 import com.example.puzzle.model.PuzzlePiece
+import com.example.puzzle.network.httpPostForm
 
 data class PlayerProgress(
     val hintsRemaining: Int = 3,
@@ -49,9 +52,35 @@ object GameSaveRepository {
         return PlayerProgress(hintsRemaining = hints, unlockedIds = unlocked, isPro = isPro)
     }
 
+    private val validProCodes = setOf(
+        "MUSEO-PRO-2026",
+        "PRO-PUZZLE",
+        "MUSEO-VIP",
+        "MUSEO-REGALO"
+    )
+
     fun verifyProCode(code: String): Boolean {
         val normalized = code.trim().uppercase()
-        return normalized == "MUSEO-PRO-2026" || normalized == "PRO-PUZZLE"
+        return normalized in validProCodes
+    }
+
+    /**
+     * Checks local/gift codes first, and if [GumroadConfig.PRODUCT_ID] is set,
+     * verifies unique Gumroad license keys via https://api.gumroad.com/v2/licenses/verify.
+     */
+    suspend fun verifyProCodeOrGumroad(code: String): Boolean {
+        if (verifyProCode(code)) return true
+        val productId = GumroadConfig.PRODUCT_ID.trim()
+        val licenseKey = code.trim()
+        if (productId.isEmpty() || licenseKey.isEmpty()) return false
+
+        val response = httpPostForm(
+            url = "https://api.gumroad.com/v2/licenses/verify",
+            formBody = "product_id=$productId&license_key=$licenseKey"
+        ) ?: return false
+
+        val parsed = SimpleJson.parseObject(response) ?: return false
+        return parsed["success"] == true
     }
 
     fun saveActiveGame(game: SavedPuzzleGame) {

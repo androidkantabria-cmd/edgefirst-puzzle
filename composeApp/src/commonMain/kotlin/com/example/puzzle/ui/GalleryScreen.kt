@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,12 +72,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.puzzle.data.GumroadConfig
 import com.example.puzzle.data.MuseumRepository
 import com.example.puzzle.data.PaintingCatalog
-import com.example.puzzle.data.StripeConfig
 import com.example.puzzle.model.BoardTheme
 import com.example.puzzle.model.DefaultBoardThemes
 import com.example.puzzle.model.DefaultDifficulties
@@ -443,12 +445,24 @@ private fun CoffeeSupportDialog(onDismiss: () -> Unit) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     "Si disfrutas armando obras clásicas en Museo Puzzle, puedes apoyar el proyecto " +
-                        "invitándome a un café de forma segura a través de Stripe."
+                        "invitándome a un café de forma segura a través de Gumroad."
                 )
+                Button(
+                    onClick = {
+                        if (GumroadConfig.isCoffeeConfigured) {
+                            openExternalUrl(GumroadConfig.COFFEE_URL)
+                            onDismiss()
+                        } else {
+                            configNotice = true
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Invitar a un café en Gumroad ☕")
+                }
                 if (configNotice) {
                     Text(
-                        "Falta añadir tu enlace de Stripe en StripeConfig.COFFEE_PAYMENT_LINK " +
-                            "(crea un Payment Link en dashboard.stripe.com/payment-links).",
+                        "Configura tu enlace de Gumroad en GumroadConfig.COFFEE_URL.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -456,18 +470,6 @@ private fun CoffeeSupportDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            Button(onClick = {
-                if (StripeConfig.isCoffeeLinkConfigured) {
-                    openExternalUrl(StripeConfig.COFFEE_PAYMENT_LINK)
-                    onDismiss()
-                } else {
-                    configNotice = true
-                }
-            }) {
-                Text("Donar con Stripe ☕")
-            }
-        },
-        dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cerrar")
             }
@@ -482,7 +484,22 @@ private fun ProUpgradeDialog(
 ) {
     var licenseInput by remember { mutableStateOf("") }
     var codeError by remember { mutableStateOf(false) }
-    var stripeNotice by remember { mutableStateOf(false) }
+    var isVerifying by remember { mutableStateOf(false) }
+    var gatewayNotice by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    @Suppress("DEPRECATION")
+    val clipboardManager = LocalClipboardManager.current
+
+    fun verifyAndActivate(code: String) {
+        if (isVerifying || code.isBlank()) return
+        isVerifying = true
+        codeError = false
+        scope.launch {
+            val ok = GameSaveRepository.verifyProCodeOrGumroad(code)
+            isVerifying = false
+            if (ok) onActivatePro() else codeError = true
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -493,7 +510,10 @@ private fun ProUpgradeDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text("Desbloquea la experiencia completa sin anuncios ni suscripciones:")
                 Text(
                     "• Puzzles grandes de 100 hasta 1000 piezas\n" +
@@ -505,38 +525,53 @@ private fun ProUpgradeDialog(
                 )
                 Button(
                     onClick = {
-                        if (StripeConfig.isProLinkConfigured) {
-                            openExternalUrl(StripeConfig.PRO_PAYMENT_LINK)
+                        if (GumroadConfig.isProConfigured) {
+                            openExternalUrl(GumroadConfig.PRO_URL)
                         } else {
-                            stripeNotice = true
+                            gatewayNotice = "Configura tu enlace de producto en GumroadConfig.PRO_URL."
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Pagar con Stripe (Versión Pro)")
+                    Text("Comprar en Gumroad (5,99 €)")
                 }
-                if (stripeNotice) {
+                gatewayNotice?.let { msg ->
                     Text(
-                        "Pega tu enlace de Stripe en StripeConfig.PRO_PAYMENT_LINK y configura la redirección a museopuzzle://pro-unlocked.",
+                        msg,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
                 OutlinedTextField(
                     value = licenseInput,
-                    onValueChange = {
-                        licenseInput = it
+                    onValueChange = { newVal ->
+                        licenseInput = newVal
                         codeError = false
+                        val trimmed = newVal.trim()
+                        if (trimmed.length >= 30 && trimmed.count { it == '-' } == 3) {
+                            verifyAndActivate(trimmed)
+                        }
                     },
-                    label = { Text("O introduce código de licencia") },
-                    placeholder = { Text("Ej. MUSEO-PRO-2026") },
+                    label = { Text("Código de licencia, Gumroad o regalo") },
+                    placeholder = { Text("Pega tu clave de Gumroad o código") },
+                    trailingIcon = {
+                        TextButton(onClick = {
+                            val clip = clipboardManager.getText()?.text?.trim().orEmpty()
+                            if (clip.isNotEmpty()) {
+                                licenseInput = clip
+                                verifyAndActivate(clip)
+                            }
+                        }) {
+                            Text("Pegar")
+                        }
+                    },
                     isError = codeError,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (codeError) {
                     Text(
-                        "Código no válido. Usa MUSEO-PRO-2026 para probar.",
+                        "Código no válido. Usa MUSEO-VIP o tu clave de Gumroad.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -544,14 +579,11 @@ private fun ProUpgradeDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                if (GameSaveRepository.verifyProCode(licenseInput)) {
-                    onActivatePro()
-                } else {
-                    codeError = true
-                }
-            }) {
-                Text("Activar código")
+            Button(
+                enabled = !isVerifying,
+                onClick = { verifyAndActivate(licenseInput) }
+            ) {
+                Text(if (isVerifying) "Verificando..." else "Activar código")
             }
         },
         dismissButton = {

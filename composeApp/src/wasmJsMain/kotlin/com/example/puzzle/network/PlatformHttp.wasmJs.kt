@@ -8,12 +8,29 @@ import org.jetbrains.skia.Image
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Int8Array
 import org.khronos.webgl.get
+import org.w3c.fetch.RequestInit
 import org.w3c.fetch.Response
 import kotlin.js.JsAny
 
 actual suspend fun httpGetText(url: String): String? {
     return runCatching {
         val response: Response = window.fetch(url).await()
+        if (!response.ok) return null
+        val text: JsString = response.text().await()
+        text.toString()
+    }.getOrNull()
+}
+
+private fun formUrlEncodedHeaders(): JsAny = js("({ 'Content-Type': 'application/x-www-form-urlencoded' })")
+
+actual suspend fun httpPostForm(url: String, formBody: String): String? {
+    return runCatching {
+        val init = RequestInit(
+            method = "POST",
+            headers = formUrlEncodedHeaders(),
+            body = formBody.toJsString()
+        )
+        val response: Response = window.fetch(url, init).await()
         if (!response.ok) return null
         val text: JsString = response.text().await()
         text.toString()

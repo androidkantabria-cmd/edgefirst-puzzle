@@ -111,4 +111,12 @@ class PuzzleEngineTest {
         assertTrue(decoded.pieces.first().isPlaced)
         assertFalse(decoded.pieces.first().inTray)
     }
+
+    @Test
+    fun proCodesIncludePurchaseAndUniversalGiftCodes() {
+        assertTrue(GameSaveRepository.verifyProCode("MUSEO-PRO-2026"))
+        assertTrue(GameSaveRepository.verifyProCode("museo-vip"))
+        assertTrue(GameSaveRepository.verifyProCode(" MUSEO-REGALO "))
+        assertFalse(GameSaveRepository.verifyProCode("INVALIDO"))
+    }
 }
