@@ -6,14 +6,28 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import kotlinx.browser.document
 import org.jetbrains.skia.Image
-import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Int8Array
 import org.khronos.webgl.get
-import org.w3c.dom.HTMLInputElement
-import org.w3c.files.FileReader
-import org.w3c.files.get
+
+@OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+private fun openBrowserImagePicker(onLoaded: (Int8Array, String) -> Unit): Unit = js(
+    """{
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.addEventListener('change', () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.addEventListener('load', () => {
+            onLoaded(new Int8Array(reader.result), file.name || 'Mi foto');
+        });
+        reader.readAsArrayBuffer(file);
+    });
+    input.click();
+}"""
+)
 
 @Composable
 actual fun rememberPhotoPickerLauncher(
@@ -24,26 +38,14 @@ actual fun rememberPhotoPickerLauncher(
     return remember {
         object : PhotoPickerLauncher {
             override fun launch() {
-                val input = document.createElement("input") as HTMLInputElement
-                input.type = "file"
-                input.accept = "image/*"
-                input.onchange = {
-                    val file = input.files?.get(0)
-                    if (file != null) {
-                        val reader = FileReader()
-                        reader.onload = {
-                            runCatching {
-                                val buffer = reader.result as ArrayBuffer
-                                val int8 = Int8Array(buffer)
-                                val bytes = ByteArray(int8.length) { i -> int8[i] }
-                                val bmp = Image.makeFromEncoded(bytes).toComposeImageBitmap()
-                                currentCallback(bmp, file.name.substringBeforeLast('.'))
-                            }
-                        }
-                        reader.readAsArrayBuffer(file)
+                openBrowserImagePicker { int8, rawName ->
+                    runCatching {
+                        val bytes = ByteArray(int8.length) { i -> int8[i] }
+                        val bmp = Image.makeFromEncoded(bytes).toComposeImageBitmap()
+                        val cleanName = rawName.substringBeforeLast('.')
+                        currentCallback(bmp, cleanName)
                     }
                 }
-                input.click()
             }
         }
     }
