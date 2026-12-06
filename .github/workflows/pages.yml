@@ -23,17 +23,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - name: Build Compose Web (wasmJs)
-        run: ./gradlew :composeApp:wasmJsBrowserDistribution --no-daemon
-      - name: Copy Web Play Bundle
-        run: |
-          mkdir -p web/play
-          cp -r composeApp/build/dist/wasmJs/productionExecutable/* web/play/
+      - name: Prepare Pages folder
+        run: rm -rf web/downloads
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
