@@ -558,7 +558,7 @@ private fun ProUpgradeDialog(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Comprar en Gumroad (5,99 €)")
+                    Text("Comprar en Gumroad (7,90 €)")
                 }
                 gatewayNotice?.let { msg ->
                     Text(

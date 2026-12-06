@@ -9,14 +9,19 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,14 +29,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
@@ -61,6 +77,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -76,6 +93,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.example.puzzle.LocalFullscreenController
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.MuseumRepository
 import com.example.puzzle.engine.JigsawPathGenerator
@@ -87,7 +105,9 @@ import com.example.puzzle.model.Painting
 import com.example.puzzle.model.PuzzlePiece
 import com.example.puzzle.model.TrayFilter
 import com.example.puzzle.storage.SavedPuzzleGame
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.imageResource
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -128,7 +148,11 @@ fun PuzzleGameScreen(
     if (imageBitmap == null) {
         Scaffold(
             topBar = {
-                Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+                val filterRowState = rememberLazyListState()
+    val trayRowState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
+
+    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -184,6 +208,7 @@ fun PuzzleGameScreen(
 
     var trayFilter by remember { mutableStateOf(TrayFilter.ALL) }
     var selectedPack by remember { mutableIntStateOf(0) }
+    var isTrayVisible by remember { mutableStateOf(true) }
     val totalPacks = remember(pieces) {
         (pieces.maxOfOrNull { it.packIndex } ?: 0) + 1
     }
@@ -227,6 +252,7 @@ fun PuzzleGameScreen(
     var panOffset by remember { mutableStateOf(Offset.Zero) }
     var activeDragPieceId by remember { mutableStateOf<Int?>(null) }
     var selectedPieceId by remember { mutableStateOf<Int?>(null) }
+    var longPressPieceId by remember { mutableStateOf<Int?>(null) }
     var dropCounter by remember { mutableIntStateOf(0) }
 
     // Fit board nicely when canvas size is first measured
@@ -234,10 +260,10 @@ fun PuzzleGameScreen(
     LaunchedEffect(canvasSize) {
         if (!didInitialFit && canvasSize.width > 0 && canvasSize.height > 0) {
             val fitScale = min(
-                (canvasSize.width * 0.88f) / boardWidth,
-                (canvasSize.height * 0.88f) / boardHeight
+                (canvasSize.width * 0.98f) / boardWidth,
+                (canvasSize.height * 0.98f) / boardHeight
             )
-            zoom = fitScale.coerceIn(0.25f, 2.5f)
+            zoom = fitScale.coerceIn(0.25f, 3.0f)
             panOffset = Offset(
                 (canvasSize.width - boardWidth * zoom) / 2f,
                 (canvasSize.height - boardHeight * zoom) / 2f
@@ -249,10 +275,10 @@ fun PuzzleGameScreen(
     fun resetView() {
         if (canvasSize.width > 0 && canvasSize.height > 0) {
             val fitScale = min(
-                (canvasSize.width * 0.88f) / boardWidth,
-                (canvasSize.height * 0.88f) / boardHeight
+                (canvasSize.width * 0.98f) / boardWidth,
+                (canvasSize.height * 0.98f) / boardHeight
             )
-            zoom = fitScale.coerceIn(0.25f, 2.5f)
+            zoom = fitScale.coerceIn(0.25f, 3.0f)
             panOffset = Offset(
                 (canvasSize.width - boardWidth * zoom) / 2f,
                 (canvasSize.height - boardHeight * zoom) / 2f
@@ -293,6 +319,16 @@ fun PuzzleGameScreen(
         }
     }
 
+    fun returnPieceToTray(pieceId: Int) {
+        pieces = pieces.map { p ->
+            if (p.id == pieceId && !p.isPlaced) {
+                p.copy(inTray = true, boardX = 0f, boardY = 0f)
+            } else p
+        }
+        if (selectedPieceId == pieceId) selectedPieceId = null
+        if (longPressPieceId == pieceId) longPressPieceId = null
+    }
+
     fun applyHint() {
         val nextUnplaced = pieces.firstOrNull { !it.isPlaced } ?: return
         pieces = pieces.map { p ->
@@ -310,7 +346,11 @@ fun PuzzleGameScreen(
 
     Scaffold(
         topBar = {
-            Surface(
+            val filterRowState = rememberLazyListState()
+    val trayRowState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
+
+    Surface(
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 3.dp
             ) {
@@ -395,6 +435,15 @@ fun PuzzleGameScreen(
                             Spacer(Modifier.width(3.dp))
                             Text(if (isPro) "∞" else "$hintsRemaining", style = MaterialTheme.typography.labelMedium)
                         }
+
+                        LocalFullscreenController.current?.let { fullscreen ->
+                            IconButton(onClick = fullscreen.onToggle) {
+                                Icon(
+                                    imageVector = if (fullscreen.isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                    contentDescription = if (fullscreen.isFullscreen) "Salir de pantalla completa" else "Pantalla completa"
+                                )
+                            }
+                        }
                     }
                     LinearProgressIndicator(
                         progress = { if (pieces.isEmpty()) 0f else placedCount.toFloat() / pieces.size },
@@ -404,24 +453,24 @@ fun PuzzleGameScreen(
             }
         }
     ) { innerPadding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .background(boardTheme.backgroundColor)
         ) {
-            // Main interactive puzzle board
-            val currentPieces by rememberUpdatedState(pieces)
-            val currentZoom by rememberUpdatedState(zoom)
-            val currentPanOffset by rememberUpdatedState(panOffset)
-            val currentCellW by rememberUpdatedState(cellW)
-            val currentCellH by rememberUpdatedState(cellH)
+            val useSideTray = maxWidth >= 560.dp
 
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .onSizeChanged { canvasSize = it }
+            val boardArea: @Composable (Modifier) -> Unit = { boardModifier ->
+                val currentPieces by rememberUpdatedState(pieces)
+                val currentZoom by rememberUpdatedState(zoom)
+                val currentPanOffset by rememberUpdatedState(panOffset)
+                val currentCellW by rememberUpdatedState(cellW)
+                val currentCellH by rememberUpdatedState(cellH)
+
+                Box(
+                    modifier = boardModifier
+                        .onSizeChanged { canvasSize = it }
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             val firstDown = awaitFirstDown(requireUnconsumed = false)
@@ -451,9 +500,23 @@ fun PuzzleGameScreen(
 
                             var totalDistance = 0f
                             val touchSlop = viewConfiguration.touchSlop
+                            var longPressTriggered = false
+                            val longPressTimeout = viewConfiguration.longPressTimeoutMillis
 
                             while (true) {
-                                val event = awaitPointerEvent()
+                                val event = if (dragPieceId != null && totalDistance <= touchSlop) {
+                                    withTimeoutOrNull(longPressTimeout) { awaitPointerEvent() }
+                                } else {
+                                    awaitPointerEvent()
+                                }
+                                if (event == null) {
+                                    // Long-press on piece without dragging
+                                    longPressTriggered = true
+                                    longPressPieceId = dragPieceId
+                                    dragPieceId = null
+                                    activeDragPieceId = null
+                                    break
+                                }
                                 val pressedChanges = event.changes.filter { it.pressed }
                                 if (pressedChanges.isEmpty()) break
 
@@ -497,7 +560,7 @@ fun PuzzleGameScreen(
 
                             val releasedId = dragPieceId
                             activeDragPieceId = null
-                            if (releasedId != null) {
+                            if (!longPressTriggered && releasedId != null) {
                                 if (totalDistance <= touchSlop) {
                                     rotatePiece(releasedId)
                                 } else {
@@ -511,13 +574,13 @@ fun PuzzleGameScreen(
                                         } else p
                                     }
                                 }
-                            } else if (totalDistance <= touchSlop) {
+                            } else if (!longPressTriggered && totalDistance <= touchSlop) {
                                 selectedPieceId = null
                             }
                         }
                     }
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
+                Canvas(modifier = Modifier.fillMaxSize().clipToBounds()) {
                     withTransform({
                         translate(left = panOffset.x, top = panOffset.y)
                         scale(scaleX = zoom, scaleY = zoom, pivot = Offset.Zero)
@@ -619,7 +682,11 @@ fun PuzzleGameScreen(
                 }
 
                 // Zoom controls overlay (handy on Desktop & for 1000-piece puzzles)
-                Surface(
+                val filterRowState = rememberLazyListState()
+    val trayRowState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
+
+    Surface(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                     shape = RoundedCornerShape(24.dp),
                     tonalElevation = 4.dp,
@@ -649,16 +716,75 @@ fun PuzzleGameScreen(
                     }
                 }
 
-                // Floating Rotate button for selected piece (or tap directly on piece)
+                // Floating Rotate & Save-to-Tray buttons for selected piece
                 val selectedFloating = pieces.firstOrNull { it.id == selectedPieceId && !it.inTray && !it.isPlaced }
                 if (selectedFloating != null) {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            onClick = { returnPieceToTray(selectedFloating.id) },
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = RoundedCornerShape(24.dp),
+                            tonalElevation = 6.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.ArrowDownward,
+                                    contentDescription = "Guardar en bandeja",
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Guardar",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = { rotatePiece(selectedFloating.id) },
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(24.dp),
+                            tonalElevation = 6.dp
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.RotateRight,
+                                    contentDescription = "Girar 90°",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Girar 90°",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
+                if (!isTrayVisible) {
                     Surface(
-                        onClick = { rotatePiece(selectedFloating.id) },
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                        onClick = { isTrayVisible = true },
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                         shape = RoundedCornerShape(24.dp),
                         tonalElevation = 6.dp,
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
+                            .align(Alignment.BottomStart)
                             .padding(12.dp)
                     ) {
                         Row(
@@ -667,39 +793,95 @@ fun PuzzleGameScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.RotateRight,
-                                contentDescription = "Girar 90°",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                imageVector = Icons.Default.KeyboardArrowUp,
+                                contentDescription = "Mostrar piezas",
                                 modifier = Modifier.size(20.dp)
                             )
                             Text(
-                                text = "Girar 90°",
+                                text = "Piezas (${pieces.count { it.inTray }})",
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
                 }
             }
+            }
 
-            // Bottom Tray with Piece Packets ("Paquetes de fichas")
-            PieceTrayPanel(
-                pieces = pieces,
-                trayFilter = trayFilter,
-                selectedPack = selectedPack,
-                totalPacks = totalPacks,
-                piecePaths = piecePaths,
-                imageBitmap = imageBitmap,
-                boardWidth = boardWidth,
-                boardHeight = boardHeight,
-                cellW = cellW,
-                cellH = cellH,
-                onFilterChange = { trayFilter = it },
-                onPackChange = { selectedPack = it },
-                onPickPiece = { pieceId -> bringPieceToBoard(pieceId) }
-            )
+            if (useSideTray) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    boardArea(Modifier.weight(1f).fillMaxHeight())
+                    if (isTrayVisible) {
+                        PieceTrayPanel(
+                            pieces = pieces,
+                            trayFilter = trayFilter,
+                            selectedPack = selectedPack,
+                            totalPacks = totalPacks,
+                            piecePaths = piecePaths,
+                            imageBitmap = imageBitmap,
+                            boardWidth = boardWidth,
+                            boardHeight = boardHeight,
+                            cellW = cellW,
+                            cellH = cellH,
+                            isSidePanel = true,
+                            onFilterChange = { trayFilter = it },
+                            onPackChange = { selectedPack = it },
+                            onPickPiece = { pieceId -> bringPieceToBoard(pieceId) },
+                            onHideTray = { isTrayVisible = false }
+                        )
+                    }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    boardArea(Modifier.weight(1f).fillMaxWidth())
+                    if (isTrayVisible) {
+                        PieceTrayPanel(
+                            pieces = pieces,
+                            trayFilter = trayFilter,
+                            selectedPack = selectedPack,
+                            totalPacks = totalPacks,
+                            piecePaths = piecePaths,
+                            imageBitmap = imageBitmap,
+                            boardWidth = boardWidth,
+                            boardHeight = boardHeight,
+                            cellW = cellW,
+                            cellH = cellH,
+                            isSidePanel = false,
+                            onFilterChange = { trayFilter = it },
+                            onPackChange = { selectedPack = it },
+                            onPickPiece = { pieceId -> bringPieceToBoard(pieceId) },
+                            onHideTray = { isTrayVisible = false }
+                        )
+                    }
+                }
+            }
         }
+    }
+
+    longPressPieceId?.let { targetId ->
+        AlertDialog(
+            onDismissRequest = { longPressPieceId = null },
+            title = { Text("Opciones de pieza") },
+            text = { Text("¿Quieres guardar esta pieza de vuelta en la bandeja o girarla?") },
+            confirmButton = {
+                Button(onClick = { returnPieceToTray(targetId) }) {
+                    Text("Guardar en bandeja")
+                }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = {
+                        longPressPieceId = null
+                        rotatePiece(targetId)
+                    }) {
+                        Text("Girar 90°")
+                    }
+                    TextButton(onClick = { longPressPieceId = null }) {
+                        Text("Cancelar")
+                    }
+                }
+            }
+        )
     }
 
     if (showHintProPrompt) {
@@ -760,9 +942,11 @@ private fun PieceTrayPanel(
     boardHeight: Float,
     cellW: Float,
     cellH: Float,
+    isSidePanel: Boolean,
     onFilterChange: (TrayFilter) -> Unit,
     onPackChange: (Int) -> Unit,
-    onPickPiece: (Int) -> Unit
+    onPickPiece: (Int) -> Unit,
+    onHideTray: () -> Unit
 ) {
     val trayPieces = remember(pieces, trayFilter, selectedPack) {
         pieces.filter { p ->
@@ -774,43 +958,62 @@ private fun PieceTrayPanel(
         }
     }
 
+    val filterRowState = rememberLazyListState()
+    val trayRowState = rememberLazyListState()
+    val scrollScope = rememberCoroutineScope()
+
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 6.dp,
-        modifier = Modifier.fillMaxWidth()
+        modifier = if (isSidePanel) Modifier.width(212.dp).fillMaxHeight() else Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(vertical = 8.dp)) {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                item {
-                    FilterChip(
-                        selected = trayFilter == TrayFilter.ALL,
-                        onClick = { onFilterChange(TrayFilter.ALL) },
-                        label = { Text("Todas (${pieces.count { it.inTray }})") }
-                    )
-                }
-                item {
-                    FilterChip(
-                        selected = trayFilter == TrayFilter.EDGES,
-                        onClick = { onFilterChange(TrayFilter.EDGES) },
-                        label = { Text("Bordes (${pieces.count { it.inTray && it.isEdgePiece }})") }
-                    )
-                }
-                if (totalPacks > 1) {
-                    items((0 until totalPacks).toList()) { packIdx ->
-                        val remainingInPack = pieces.count { it.inTray && it.packIndex == packIdx }
+                LazyRow(
+                    state = filterRowState,
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalWheelScroll(filterRowState, scrollScope),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    item {
                         FilterChip(
-                            selected = trayFilter == TrayFilter.PACK && selectedPack == packIdx,
-                            onClick = {
-                                onFilterChange(TrayFilter.PACK)
-                                onPackChange(packIdx)
-                            },
-                            label = { Text("Paquete ${packIdx + 1} ($remainingInPack)") }
+                            selected = trayFilter == TrayFilter.ALL,
+                            onClick = { onFilterChange(TrayFilter.ALL) },
+                            label = { Text("Todas (${pieces.count { it.inTray }})") }
                         )
                     }
+                    item {
+                        FilterChip(
+                            selected = trayFilter == TrayFilter.EDGES,
+                            onClick = { onFilterChange(TrayFilter.EDGES) },
+                            label = { Text("Bordes (${pieces.count { it.inTray && it.isEdgePiece }})") }
+                        )
+                    }
+                    if (totalPacks > 1) {
+                        items((0 until totalPacks).toList()) { packIdx ->
+                            val remainingInPack = pieces.count { it.inTray && it.packIndex == packIdx }
+                            FilterChip(
+                                selected = trayFilter == TrayFilter.PACK && selectedPack == packIdx,
+                                onClick = {
+                                    onFilterChange(TrayFilter.PACK)
+                                    onPackChange(packIdx)
+                                },
+                                label = { Text("Paquete ${packIdx + 1} ($remainingInPack)") }
+                            )
+                        }
+                    }
+                }
+                IconButton(onClick = onHideTray) {
+                    Icon(
+                        imageVector = if (isSidePanel) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Default.KeyboardArrowDown,
+                        contentDescription = "Ocultar barra de piezas"
+                    )
                 }
             }
 
@@ -818,9 +1021,7 @@ private fun PieceTrayPanel(
 
             if (trayPieces.isEmpty()) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(84.dp),
+                    modifier = if (isSidePanel) Modifier.fillMaxSize().padding(12.dp) else Modifier.fillMaxWidth().height(84.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -829,61 +1030,126 @@ private fun PieceTrayPanel(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            } else if (isSidePanel) {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    gridItems(trayPieces, key = { it.id }) { piece ->
+                        TrayPieceItem(
+                            piece = piece,
+                            path = piecePaths[piece.id],
+                            imageBitmap = imageBitmap,
+                            boardWidth = boardWidth,
+                            boardHeight = boardHeight,
+                            cellW = cellW,
+                            cellH = cellH,
+                            onClick = { onPickPiece(piece.id) }
+                        )
+                    }
+                }
             } else {
                 LazyRow(
+                    state = trayRowState,
                     contentPadding = PaddingValues(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.height(88.dp)
+                    modifier = Modifier
+                        .height(88.dp)
+                        .horizontalWheelScroll(trayRowState, scrollScope)
                 ) {
                     items(trayPieces, key = { it.id }) { piece ->
-                        val path = piecePaths[piece.id]
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            modifier = Modifier
-                                .size(82.dp)
-                                .clickable { onPickPiece(piece.id) }
-                        ) {
-                            if (path != null) {
-                                Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-                                    val padFactor = 1.60f
-                                    val scale = min(
-                                        size.width / (cellW * padFactor),
-                                        size.height / (cellH * padFactor)
-                                    )
-                                    val offsetX = (size.width - cellW * scale) / 2f
-                                    val offsetY = (size.height - cellH * scale) / 2f
-                                    withTransform({
-                                        translate(left = offsetX, top = offsetY)
-                                        scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
-                                        if (piece.rotation != 0) {
-                                            rotate(
-                                                degrees = piece.rotation.toFloat(),
-                                                pivot = Offset(cellW / 2f, cellH / 2f)
-                                            )
-                                        }
-                                    }) {
-                                        clipPath(path) {
-                                            drawImage(
-                                                image = imageBitmap,
-                                                dstOffset = IntOffset(
-                                                    (-piece.col * cellW).roundToInt(),
-                                                    (-piece.row * cellH).roundToInt()
-                                                ),
-                                                dstSize = IntSize(boardWidth.roundToInt(), boardHeight.roundToInt())
-                                            )
-                                        }
-                                        drawPath(
-                                            path = path,
-                                            color = Color.Black.copy(alpha = 0.45f),
-                                            style = Stroke(width = 2f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        TrayPieceItem(
+                            piece = piece,
+                            path = piecePaths[piece.id],
+                            imageBitmap = imageBitmap,
+                            boardWidth = boardWidth,
+                            boardHeight = boardHeight,
+                            cellW = cellW,
+                            cellH = cellH,
+                            onClick = { onPickPiece(piece.id) }
+                        )
                     }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.horizontalWheelScroll(
+    listState: LazyListState,
+    scope: CoroutineScope
+): Modifier = pointerInput(listState) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            if (event.type == PointerEventType.Scroll) {
+                val delta = event.changes.firstOrNull()?.scrollDelta ?: Offset.Zero
+                val move = (if (delta.y != 0f) delta.y else delta.x) * 56f
+                if (move != 0f) {
+                    scope.launch { listState.scrollBy(move) }
+                    event.changes.forEach { it.consume() }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrayPieceItem(
+    piece: PuzzlePiece,
+    path: Path?,
+    imageBitmap: ImageBitmap,
+    boardWidth: Float,
+    boardHeight: Float,
+    cellW: Float,
+    cellH: Float,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        modifier = Modifier
+            .size(82.dp)
+            .clickable(onClick = onClick)
+    ) {
+        if (path != null) {
+            Canvas(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+                val padFactor = 1.60f
+                val scale = min(
+                    size.width / (cellW * padFactor),
+                    size.height / (cellH * padFactor)
+                )
+                val offsetX = (size.width - cellW * scale) / 2f
+                val offsetY = (size.height - cellH * scale) / 2f
+                withTransform({
+                    translate(left = offsetX, top = offsetY)
+                    scale(scaleX = scale, scaleY = scale, pivot = Offset.Zero)
+                    if (piece.rotation != 0) {
+                        rotate(
+                            degrees = piece.rotation.toFloat(),
+                            pivot = Offset(cellW / 2f, cellH / 2f)
+                        )
+                    }
+                }) {
+                    clipPath(path) {
+                        drawImage(
+                            image = imageBitmap,
+                            dstOffset = IntOffset(
+                                (-piece.col * cellW).roundToInt(),
+                                (-piece.row * cellH).roundToInt()
+                            ),
+                            dstSize = IntSize(boardWidth.roundToInt(), boardHeight.roundToInt())
+                        )
+                    }
+                    drawPath(
+                        path = path,
+                        color = Color.Black.copy(alpha = 0.45f),
+                        style = Stroke(width = 2f)
+                    )
                 }
             }
         }

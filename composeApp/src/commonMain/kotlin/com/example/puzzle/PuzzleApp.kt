@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +39,13 @@ private val MuseumColorScheme = darkColorScheme(
     surface = Color(0xFF1E1B18),
     surfaceVariant = Color(0xFF2D2823)
 )
+
+data class FullscreenController(
+    val isFullscreen: Boolean,
+    val onToggle: () -> Unit
+)
+
+val LocalFullscreenController = compositionLocalOf<FullscreenController?> { null }
 
 @Composable
 fun PuzzleApp(externalProSignal: Int = 0) {
