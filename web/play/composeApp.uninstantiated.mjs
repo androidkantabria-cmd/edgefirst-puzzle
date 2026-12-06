@@ -4926,7 +4926,7 @@ export async function instantiate(imports={}, runInitializer=true) {
       throw "Supported JS engine not detected";
     }
 
-    const wasmFilePath = './composeApp.wasm';
+    const wasmFilePath = './composeApp.wasm?v=3';
 
     const importObject = {
         js_code,
@@ -4965,7 +4965,7 @@ export async function instantiate(imports={}, runInitializer=true) {
       }
       
       if (isBrowser) {
-        wasmInstance = (await WebAssembly.instantiateStreaming(fetch(new URL('./composeApp.wasm',import.meta.url).href), importObject, { builtins: [''] })).instance;
+        wasmInstance = (await WebAssembly.instantiateStreaming(fetch(new URL('./composeApp.wasm?v=3',import.meta.url).href), importObject, { builtins: [''] })).instance;
       }
     } catch (e) {
       if (e instanceof WebAssembly.CompileError) {
