@@ -502,6 +502,27 @@ export async function instantiate(imports={}, runInitializer=true) {
         ,
         'org.jetbrains.compose.resources.jsExportBlobAsArrayBuffer' : (blob) => blob.arrayBuffer(),
         'org.jetbrains.compose.resources.supportsCacheApi' : () => Boolean(window.caches),
+        'com.example.puzzle.audio.jsPlayTone' : (startFreq, endFreq, durationSec, gainVal) => {
+                try {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) return;
+                    if (!window.__museoAudioCtx) window.__museoAudioCtx = new Ctx();
+                    const ctx = window.__museoAudioCtx;
+                    if (ctx.state === 'suspended') ctx.resume();
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(startFreq, now);
+                    osc.frequency.exponentialRampToValueAtTime(endFreq, now + durationSec);
+                    gain.gain.setValueAtTime(gainVal, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + durationSec);
+                } catch (e) {}
+            },
         'com.example.puzzle.network.formUrlEncodedHeaders' : () => ({ 'Content-Type': 'application/x-www-form-urlencoded' }),
         'com.example.puzzle.network.openBrowserImagePicker' : (onLoaded) => {
             const input = document.createElement('input');
