@@ -205,7 +205,7 @@ fun GalleryScreen(
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = if (isPro) "Edición Pro · Sin anuncios" else "Versión Free · Sin anuncios",
+                                text = if (isPro) "Edición Pro · Sin anuncios" else "Versión Free · Con anuncios",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

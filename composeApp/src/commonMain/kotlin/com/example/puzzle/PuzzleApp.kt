@@ -46,6 +46,7 @@ data class FullscreenController(
 )
 
 val LocalFullscreenController = compositionLocalOf<FullscreenController?> { null }
+val LocalShowInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 fun PuzzleApp(externalProSignal: Int = 0) {

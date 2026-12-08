@@ -2,13 +2,19 @@ package com.example.puzzle.data
 
 import com.example.puzzle.model.Painting
 import puzzle.composeapp.generated.resources.Res
+import puzzle.composeapp.generated.resources.painting_birth_venus
+import puzzle.composeapp.generated.resources.painting_garden_delights
 import puzzle.composeapp.generated.resources.painting_great_wave
 import puzzle.composeapp.generated.resources.painting_las_meninas
 import puzzle.composeapp.generated.resources.painting_mona_lisa
+import puzzle.composeapp.generated.resources.painting_night_watch
 import puzzle.composeapp.generated.resources.painting_pearl_earring
+import puzzle.composeapp.generated.resources.painting_school_athens
 import puzzle.composeapp.generated.resources.painting_starry_night
+import puzzle.composeapp.generated.resources.painting_sunflowers
 import puzzle.composeapp.generated.resources.painting_the_kiss
 import puzzle.composeapp.generated.resources.painting_the_scream
+import puzzle.composeapp.generated.resources.painting_wanderer
 import puzzle.composeapp.generated.resources.painting_water_lilies
 
 object PaintingCatalog {
@@ -21,6 +27,7 @@ object PaintingCatalog {
             museum = "Museo de Orsay, París",
             style = "Postimpresionismo",
             description = "Reflejos dorados de las luces de gas sobre el río Ródano bajo un cielo estrellado profundo.",
+            story = "Van Gogh pintó esta escena al aire libre en septiembre de 1888, a pocos pasos de la Casa Amarilla de Arlés. Fascinado por los nuevos faroles de gas que iluminaban el muelle, utilizó pinceladas gruesas y contrastes de azul cobalto y amarillo para capturar la quietud nocturna antes de sufrir su crisis de diciembre. En primer plano aparece una pareja paseando bajo la Osa Mayor.",
             drawableRes = Res.drawable.painting_starry_night,
             isUnlockedByDefault = true
         ),
@@ -32,6 +39,7 @@ object PaintingCatalog {
             museum = "Museo del Louvre, París",
             style = "Renacimiento",
             description = "El retrato más célebre de la historia, famoso por su enigmática sonrisa y el sfumato.",
+            story = "Leonardo comenzó el retrato de Lisa Gherardini hacia 1503 en Florencia y lo llevó consigo hasta Francia, retocándolo durante años con finísimas capas de óleo (sfumato) sin contornos duros. Su fama mundial se disparó en 1911 cuando Vincenzo Peruggia la robó del Louvre y la mantuvo oculta dos años creyendo devolverla a Italia.",
             drawableRes = Res.drawable.painting_mona_lisa,
             isUnlockedByDefault = true
         ),
@@ -43,6 +51,7 @@ object PaintingCatalog {
             museum = "Colección Ukiyo-e",
             style = "Ukiyo-e japonés",
             description = "Icónica estampa japonesa donde una ola gigante amenaza barcas con el monte Fuji al fondo.",
+            story = "Creada por Hokusai a los 70 años como primera estampa de la serie 'Treinta y seis vistas del monte Fuji', fue una de las primeras obras japonesas en usar el recién importado azul de Prusia. Su composición de garras de espuma influyó profundamente en impresionistas europeos como Monet, Van Gogh y Debussy.",
             drawableRes = Res.drawable.painting_great_wave,
             isUnlockedByDefault = true
         ),
@@ -54,6 +63,7 @@ object PaintingCatalog {
             museum = "Mauritshuis, La Haya",
             style = "Barroco holandés",
             description = "Conocida como la 'Mona Lisa del Norte' por el brillo de la perla y su mirada directa.",
+            story = "Más que un retrato concreto, es un 'tronie': un estudio de expresión y vestimenta exótica con turbante azul y amarillo. Vermeer logró la ilusión de una enorme perla con apenas dos pinceladas de blanco plomo sobre un fondo oscuro. En 1881 fue vendida en una subasta por apenas dos florines antes de ser redescubierta como obra maestra.",
             drawableRes = Res.drawable.painting_pearl_earring,
             isUnlockedByDefault = true
         ),
@@ -65,6 +75,7 @@ object PaintingCatalog {
             museum = "Art Institute of Chicago",
             style = "Impresionismo",
             description = "Estudio luminoso del estanque de Giverny donde el agua y el cielo se funden en color.",
+            story = "Durante los últimos treinta años de su vida, Monet convirtió su jardín acuático de Giverny en su único gran tema, pintando más de 250 lienzos de nenúfares. Eliminó la línea del horizonte para sumergir al espectador en los reflejos del cielo y las nubes sobre el agua, anticipando el arte abstracto moderno.",
             drawableRes = Res.drawable.painting_water_lilies,
             isUnlockedByDefault = true
         ),
@@ -76,7 +87,80 @@ object PaintingCatalog {
             museum = "Museo Nacional de Noruega",
             style = "Expresionismo",
             description = "Obra maestra expresionista con cielo ondulante naranja y rojo sobre el fiordo de Oslo.",
+            story = "Munch escribió en su diario que paseaba al atardecer con dos amigos cuando el cielo se tiñó de rojo sangre y sintió 'un grito infinito que atravesaba la naturaleza'. Algunos científicos relacionan aquel cielo ardiente sobre Oslo con las cenizas de la erupción del volcán Krakatoa en 1883.",
             drawableRes = Res.drawable.painting_the_scream,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "sunflowers",
+            title = "Los girasoles",
+            artist = "Vincent van Gogh",
+            year = "1889",
+            museum = "Museo Van Gogh, Ámsterdam",
+            style = "Postimpresionismo",
+            description = "Ramo vibrante en tonos amarillos y ocres que simboliza la luz del sur de Francia.",
+            story = "Van Gogh pintó esta serie de girasoles en Arlés para decorar la habitación de su amigo Paul Gauguin en la Casa Amarilla. Utilizó prácticamente toda la gama de amarillos disponibles en su época —incluido el amarillo de cromo— para transmitir gratitud, amistad y vitalidad.",
+            drawableRes = Res.drawable.painting_sunflowers,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "birth_of_venus",
+            title = "El nacimiento de Venus",
+            artist = "Sandro Botticelli",
+            year = "1485",
+            museum = "Galería Uffizi, Florencia",
+            style = "Renacimiento temprano",
+            description = "La diosa Venus emerge del mar sobre una concha impulsada por los vientos.",
+            story = "Encargada probablemente por la familia Médici, fue una de las primeras pinturas mitológicas de gran formato del Renacimiento sobre lienzo en lugar de tabla. Botticelli priorizó la gracia lineal y la armonía poética sobre la anatomía estricta para representar la belleza ideal.",
+            drawableRes = Res.drawable.painting_birth_venus,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "night_watch",
+            title = "La ronda de noche",
+            artist = "Rembrandt van Rijn",
+            year = "1642",
+            museum = "Rijksmuseum, Ámsterdam",
+            style = "Barroco holandés",
+            description = "Retrato grupal lleno de movimiento y claroscuro de la milicia cívica de Ámsterdam.",
+            story = "Lejos de ser una escena nocturna, el título nació siglos después cuando el barniz oscurecido ocultaba la luz diurna original. Rembrandt revolucionó los retratos de grupo al mostrar a los arcabuceros en plena acción en lugar de posando en fila, destacando a la misteriosa niña iluminada en dorado.",
+            drawableRes = Res.drawable.painting_night_watch,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "wanderer_sea_fog",
+            title = "El caminante sobre el mar de nubes",
+            artist = "Caspar David Friedrich",
+            year = "1818",
+            museum = "Kunsthalle de Hamburgo",
+            style = "Romanticismo",
+            description = "Un viajero solitario contempla desde la cima un paisaje envuelto en niebla.",
+            story = "Icono absoluto del Romanticismo alemán, muestra a un hombre de espaldas frente a las montañas de la Suiza sajona. Al ocultar su rostro, Friedrich invita al espectador a ocupar su lugar y sentir la inmensidad sublime de la naturaleza.",
+            drawableRes = Res.drawable.painting_wanderer,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "school_of_athens",
+            title = "La escuela de Atenas",
+            artist = "Rafael Sanzio",
+            year = "1511",
+            museum = "Museos Vaticanos, Roma",
+            style = "Alto Renacimiento",
+            description = "Reunión monumental de los grandes filósofos de la Antigüedad bajo bóvedas clásicas.",
+            story = "Pintado al fresco en la Stanza della Segnatura del Vaticano, reúne a Platón (con el rostro de Leonardo da Vinci) señalando el cielo y a Aristóteles señalando la tierra. Rafael incluyó su propio autorretrato discretamente entre los sabios del lado derecho.",
+            drawableRes = Res.drawable.painting_school_athens,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "garden_of_earthly_delights",
+            title = "El jardín de las delicias",
+            artist = "El Bosco (Hieronymus Bosch)",
+            year = "1505",
+            museum = "Museo del Prado, Madrid",
+            style = "Renacimiento flamenco",
+            description = "Tríptico onírico repleto de figuras fantásticas, frutas gigantes y simbolismo moral.",
+            story = "Adquirido por Felipe II y conservado en el Prado, este célebre tríptico recorre el Paraíso, la lujuria humana en el panel central y el Infierno musical a la derecha. Cinco siglos después, su desbordante imaginación sigue inspirando a historiadores y artistas surrealistas.",
+            drawableRes = Res.drawable.painting_garden_delights,
             isUnlockedByDefault = true
         ),
         Painting(
@@ -87,6 +171,7 @@ object PaintingCatalog {
             museum = "Palacio Belvedere, Viena",
             style = "Modernismo / Art Nouveau",
             description = "Célebre obra dorada de la época de oro de Klimt con motivos geométricos y pan de oro.",
+            story = "Pintada en el apogeo del 'periodo dorado' de Klimt tras su viaje a los mosaicos bizantinos de Rávena, la obra combina óleo con auténticas láminas de pan de oro, plata y platino. El Estado austríaco la compró antes incluso de terminar la exposición de 1908 por una cifra récord para la época.",
             drawableRes = Res.drawable.painting_the_kiss,
             isUnlockedByDefault = false
         ),
@@ -98,6 +183,7 @@ object PaintingCatalog {
             museum = "Museo del Prado, Madrid",
             style = "Barroco español",
             description = "Composición magistral de luz, perspectiva y espejos en la corte de Felipe IV.",
+            story = "Velázquez pintó esta escena en su taller del Alcázar de Madrid retratando a la infanta Margarita rodeada de sus damas de honor (meninas), mientras los reyes Felipe IV y Mariana de Austria aparecen reflejados en el espejo del fondo. La cruz de la Orden de Santiago en el pecho del pintor se añadió tras su muerte por orden del rey.",
             drawableRes = Res.drawable.painting_las_meninas,
             isUnlockedByDefault = false
         )

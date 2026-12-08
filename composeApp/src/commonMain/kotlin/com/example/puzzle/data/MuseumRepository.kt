@@ -53,7 +53,9 @@ object MuseumRepository {
         val encoded = encodeUrlParam(rawSearch)
         val apiUrl = "https://commons.wikimedia.org/w/api.php" +
             "?action=query&generator=search&gsrsearch=$encoded" +
-            "&gsrnamespace=6&gsrlimit=18&prop=imageinfo&iiprop=url|size&iiurlwidth=900&format=json&origin=*"
+            "&gsrnamespace=6&gsrlimit=18&prop=imageinfo&iiprop=url|size|extmetadata" +
+            "&iiextmetadatafilter=Artist|DateTimeOriginal|ImageDescription&iiextmetadatalanguage=es" +
+            "&iiurlwidth=900&format=json&origin=*"
 
         val body = httpGetText(apiUrl) ?: return emptyList()
         val root = SimpleJson.parseObject(body) ?: return emptyList()
@@ -75,15 +77,21 @@ object MuseumRepository {
             val boardUrl = thumbUrl ?: fullUrl ?: continue
 
             val cleanTitle = cleanCommonsTitle(rawTitle)
+            val extMeta = info["extmetadata"] as? Map<String, Any?>
+            val metaArtist = extractMetaText(extMeta, "Artist")?.take(80) ?: "Colección de Museo"
+            val metaYear = extractMetaText(extMeta, "DateTimeOriginal")?.take(32) ?: "Dominio público"
+            val metaDesc = extractMetaText(extMeta, "ImageDescription")?.take(420)
+                ?: "Obra obtenida de $museumLabel a través de Wikimedia Commons."
             items.add(
                 Painting(
                     id = "wiki_$pageId",
                     title = cleanTitle,
-                    artist = "Colección de Museo",
-                    year = "Dominio público",
+                    artist = metaArtist,
+                    year = metaYear,
                     museum = museumLabel,
                     style = "Obra de Museo",
-                    description = "Obra obtenida de $museumLabel a través de Wikimedia Commons.",
+                    description = metaDesc,
+                    story = metaDesc,
                     drawableRes = null,
                     thumbnailUrl = thumbUrl ?: fullUrl,
                     imageUrl = boardUrl,
@@ -92,6 +100,20 @@ object MuseumRepository {
             )
         }
         return items.sortedBy { it.title }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun extractMetaText(extMeta: Map<String, Any?>?, key: String): String? {
+        val entry = extMeta?.get(key) as? Map<String, Any?> ?: return null
+        val raw = entry["value"] as? String ?: return null
+        val stripped = raw
+            .replace(Regex("<[^>]*>"), " ")
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&quot;", "\"")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        return stripped.takeIf { it.isNotBlank() }
     }
 
     private fun cleanCommonsTitle(rawTitle: String): String {

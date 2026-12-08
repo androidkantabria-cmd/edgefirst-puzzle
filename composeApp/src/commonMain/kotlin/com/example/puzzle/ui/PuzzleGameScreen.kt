@@ -36,7 +36,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -94,6 +96,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.puzzle.LocalFullscreenController
+import com.example.puzzle.LocalShowInterstitialAd
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.MuseumRepository
 import com.example.puzzle.engine.JigsawPathGenerator
@@ -344,13 +347,11 @@ fun PuzzleGameScreen(
         }
     }
 
+    val showInterstitialAd = LocalShowInterstitialAd.current
+
     Scaffold(
         topBar = {
-            val filterRowState = rememberLazyListState()
-    val trayRowState = rememberLazyListState()
-    val scrollScope = rememberCoroutineScope()
-
-    Surface(
+            Surface(
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 3.dp
             ) {
@@ -375,6 +376,7 @@ fun PuzzleGameScreen(
                                     )
                                 )
                             }
+                            if (!isPro) showInterstitialAd?.invoke()
                             onBack()
                         }) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
@@ -900,26 +902,60 @@ fun PuzzleGameScreen(
     }
 
     if (isCompleted) {
+        val storyText = painting.story.ifBlank { painting.description }
         AlertDialog(
             onDismissRequest = {},
             title = { Text("¡Obra completada!") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Has completado \"${painting.title}\" (${pieces.size} piezas) en ${formatTime(elapsedSeconds)}.")
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Text(
-                        "${painting.artist} · ${painting.museum}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        "Has completado \"${painting.title}\" (${pieces.size} piezas) en ${formatTime(elapsedSeconds)}.",
+                        fontWeight = FontWeight.Medium
                     )
+                    Text(
+                        "${painting.artist} · ${painting.year} · ${painting.museum}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    if (storyText.isNotBlank()) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = "Historia de la obra (${painting.style})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = storyText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = {
-                Button(onClick = onBack) {
+                Button(onClick = {
+                    if (!isPro) showInterstitialAd?.invoke()
+                    onBack()
+                }) {
                     Text("Elegir otra obra")
                 }
             },
             dismissButton = {
                 TextButton(onClick = {
+                    if (!isPro) showInterstitialAd?.invoke()
                     elapsedSeconds = 0
                     pieces = PuzzleEngine.generatePieces(difficulty, enableRotation = enableRotation)
                 }) {

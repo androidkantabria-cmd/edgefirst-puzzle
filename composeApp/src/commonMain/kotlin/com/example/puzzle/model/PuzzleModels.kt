@@ -11,6 +11,7 @@ data class Painting(
     val museum: String,
     val style: String,
     val description: String,
+    val story: String = "",
     val drawableRes: DrawableResource? = null,
     val thumbnailUrl: String? = null,
     val imageUrl: String? = null,
