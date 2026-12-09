@@ -11,7 +11,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.example.puzzle.data.OnlineRoomState
 import com.example.puzzle.model.BoardTheme
+import com.example.puzzle.model.DefaultBoardThemes
 import com.example.puzzle.model.DifficultyLevel
 import com.example.puzzle.model.Painting
 import com.example.puzzle.model.PuzzlePiece
@@ -28,7 +30,8 @@ private data class ActiveGameSession(
     val showGhost: Boolean,
     val enableRotation: Boolean = true,
     val initialPieces: List<PuzzlePiece>? = null,
-    val initialElapsedSeconds: Int = 0
+    val initialElapsedSeconds: Int = 0,
+    val onlineRoom: OnlineRoomState? = null
 )
 
 private val MuseumColorScheme = darkColorScheme(
@@ -105,6 +108,16 @@ fun PuzzleApp(externalProSignal: Int = 0) {
                 },
                 onStartPuzzle = { painting, difficulty, theme, showGhost, enableRotation ->
                     activeGame = ActiveGameSession(painting, difficulty, theme, showGhost, enableRotation)
+                },
+                onStartOnlineMatch = { room, painting, difficulty ->
+                    activeGame = ActiveGameSession(
+                        painting = painting,
+                        difficulty = difficulty,
+                        theme = DefaultBoardThemes.first(),
+                        showGhost = true,
+                        enableRotation = false,
+                        onlineRoom = room
+                    )
                 }
             )
         } else {
@@ -116,6 +129,7 @@ fun PuzzleApp(externalProSignal: Int = 0) {
                 enableRotation = currentSession.enableRotation,
                 initialPieces = currentSession.initialPieces,
                 initialElapsedSeconds = currentSession.initialElapsedSeconds,
+                onlineRoom = currentSession.onlineRoom,
                 isPro = isPro,
                 hintsRemaining = hintsRemaining,
                 onConsumeHint = {

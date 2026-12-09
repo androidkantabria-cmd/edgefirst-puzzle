@@ -40,6 +40,7 @@ import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Museum
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
@@ -76,6 +77,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,6 +85,8 @@ import androidx.compose.ui.unit.dp
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.GumroadConfig
 import com.example.puzzle.data.MuseumRepository
+import com.example.puzzle.data.OnlineMatchRepository
+import com.example.puzzle.data.OnlineRoomState
 import com.example.puzzle.data.PaintingCatalog
 import com.example.puzzle.model.BoardTheme
 import com.example.puzzle.model.DefaultBoardThemes
@@ -107,7 +111,8 @@ fun GalleryScreen(
     onActivatePro: () -> Unit,
     onResumeSavedGame: (SavedPuzzleGame) -> Unit,
     onDiscardSavedGame: () -> Unit,
-    onStartPuzzle: (Painting, DifficultyLevel, BoardTheme, Boolean, Boolean) -> Unit
+    onStartPuzzle: (Painting, DifficultyLevel, BoardTheme, Boolean, Boolean) -> Unit,
+    onStartOnlineMatch: (OnlineRoomState, Painting, DifficultyLevel) -> Unit = { _, _, _ -> }
 ) {
     var activeTab by remember { mutableIntStateOf(0) } // 0 = Destacadas (Offline), 1 = Museos del Mundo
     var selectedMuseum by remember { mutableStateOf<MuseumCollection?>(WorldMuseums.first()) }
@@ -119,6 +124,7 @@ fun GalleryScreen(
     var selectedPainting by remember { mutableStateOf<Painting?>(null) }
     var showProDialog by remember { mutableStateOf(false) }
     var showCoffeeDialog by remember { mutableStateOf(false) }
+    var showOnlineDialog by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
     val photoPicker = rememberPhotoPickerLauncher { bitmap, fileName ->
@@ -208,6 +214,13 @@ fun GalleryScreen(
                                 text = if (isPro) "Edición Pro · Sin anuncios" else "Versión Free · Con anuncios",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        IconButton(onClick = { showOnlineDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Public,
+                                contentDescription = "Competición Online 1v1",
+                                tint = MaterialTheme.colorScheme.secondary
                             )
                         }
                         IconButton(onClick = { photoPicker.launch() }) {
@@ -486,6 +499,17 @@ fun GalleryScreen(
     if (showCoffeeDialog) {
         CoffeeSupportDialog(onDismiss = { showCoffeeDialog = false })
     }
+
+    if (showOnlineDialog) {
+        OnlineCompetitionDialog(
+            isPro = isPro,
+            onDismiss = { showOnlineDialog = false },
+            onStartMatch = { room, painting, difficulty ->
+                showOnlineDialog = false
+                onStartOnlineMatch(room, painting, difficulty)
+            }
+        )
+    }
 }
 
 @Composable
@@ -503,7 +527,7 @@ private fun CoffeeSupportDialog(onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Si disfrutas armando obras clásicas en Museo Puzzle, puedes apoyar el proyecto " +
+                    "Si disfrutas armando puzzles en PanoraMix Puzzle, puedes apoyar el proyecto " +
                         "invitándome a un café de forma segura a través de Gumroad."
                 )
                 Button(
@@ -961,6 +985,223 @@ private fun PuzzleSetupDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("Volver")
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OnlineCompetitionDialog(
+    isPro: Boolean,
+    onDismiss: () -> Unit,
+    onStartMatch: (OnlineRoomState, Painting, DifficultyLevel) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
+    var playerName by remember { mutableStateOf("Jugador") }
+    var roomCodeInput by remember { mutableStateOf("") }
+    var selectedPainting by remember { mutableStateOf(PaintingCatalog.paintings.first()) }
+    var selectedDifficulty by remember { mutableStateOf(DefaultDifficulties[2]) } // 16 piezas
+    var createdRoom by remember { mutableStateOf<OnlineRoomState?>(null) }
+    var isBusy by remember { mutableStateOf(false) }
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+
+    fun resolveRoomPaintingAndDifficulty(room: OnlineRoomState): Pair<Painting, DifficultyLevel> {
+        val catalogMatch = PaintingCatalog.paintings.firstOrNull { it.id == room.paintingId }
+        val painting = catalogMatch ?: if (room.paintingImageUrl.isNotBlank()) {
+            Painting(
+                id = room.paintingId.ifBlank { "online_${room.roomCode}" },
+                title = room.paintingTitle,
+                artist = "Competición Online",
+                year = "1 vs 1",
+                museum = "Sala ${room.roomCode}",
+                style = "Online",
+                description = "Partida online 1 vs 1",
+                thumbnailUrl = room.paintingImageUrl,
+                imageUrl = room.paintingImageUrl,
+                isUnlockedByDefault = true
+            )
+        } else {
+            PaintingCatalog.paintings.first()
+        }
+        val diff = DefaultDifficulties.firstOrNull { it.id == room.difficultyId }
+            ?: DifficultyLevel(
+                id = room.difficultyId,
+                label = "${room.totalPieces} piezas",
+                rows = room.rows,
+                cols = room.cols,
+                recommendedFor = "Online 1v1"
+            )
+        return painting to diff
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Public, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                Text("Competición Online 1 vs 1", fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = playerName,
+                    onValueChange = { playerName = it },
+                    label = { Text("Tu nombre") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("Puzzle para la carrera:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(PaintingCatalog.paintings.take(12), key = { it.id }) { p ->
+                        FilterChip(
+                            selected = selectedPainting.id == p.id,
+                            onClick = { selectedPainting = p },
+                            label = { Text(p.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        )
+                    }
+                }
+
+                Text("Piezas:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    DefaultDifficulties.filter { isPro || !it.isProOnly }.take(6).forEach { diff ->
+                        FilterChip(
+                            selected = selectedDifficulty.id == diff.id,
+                            onClick = { selectedDifficulty = diff },
+                            label = { Text(diff.label) }
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        isBusy = true
+                        statusMessage = "Buscando rival disponible..."
+                        scope.launch {
+                            val res = OnlineMatchRepository.findMatch(playerName, selectedPainting, selectedDifficulty)
+                            isBusy = false
+                            if (res.room != null) {
+                                val (p, d) = resolveRoomPaintingAndDifficulty(res.room)
+                                onStartMatch(res.room, p, d)
+                            } else {
+                                statusMessage = res.error ?: "No se pudo conectar con el servidor online."
+                            }
+                        }
+                    },
+                    enabled = !isBusy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("⚡ Buscar rival automático")
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        isBusy = true
+                        statusMessage = "Creando sala privada..."
+                        scope.launch {
+                            val res = OnlineMatchRepository.createRoom(playerName, selectedPainting, selectedDifficulty, isPublic = false)
+                            isBusy = false
+                            if (res.room != null) {
+                                createdRoom = res.room
+                                statusMessage = "Sala creada: ${res.room.roomCode}. Comparte este ID con tu rival."
+                            } else {
+                                statusMessage = res.error ?: "Error al crear sala."
+                            }
+                        }
+                    },
+                    enabled = !isBusy,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Crear sala privada con ID")
+                }
+
+                createdRoom?.let { room ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "ID de tu sala: ${room.roomCode}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { clipboard.setText(AnnotatedString(room.roomCode)) }) {
+                                    Text("Copiar ID")
+                                }
+                                Button(onClick = { onStartMatch(room, selectedPainting, selectedDifficulty) }) {
+                                    Text("Entrar al tablero")
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = roomCodeInput,
+                        onValueChange = { roomCodeInput = it.uppercase() },
+                        label = { Text("ID de sala del rival") },
+                        placeholder = { Text("Ej. PX482A") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(
+                        onClick = {
+                            isBusy = true
+                            statusMessage = "Uniéndose a sala ${roomCodeInput.trim().uppercase()}..."
+                            scope.launch {
+                                val res = OnlineMatchRepository.joinRoom(roomCodeInput, playerName)
+                                isBusy = false
+                                if (res.room != null) {
+                                    val (p, d) = resolveRoomPaintingAndDifficulty(res.room)
+                                    onStartMatch(res.room, p, d)
+                                } else {
+                                    statusMessage = res.error ?: "Sala no encontrada."
+                                }
+                            }
+                        },
+                        enabled = !isBusy && roomCodeInput.isNotBlank()
+                    ) {
+                        Text("Unirse")
+                    }
+                }
+
+                if (isBusy) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text(statusMessage ?: "Conectando...", style = MaterialTheme.typography.bodySmall)
+                    }
+                } else if (!statusMessage.isNullOrBlank()) {
+                    Text(
+                        text = statusMessage ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cerrar")
             }
         }
     )

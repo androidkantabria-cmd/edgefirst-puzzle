@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "panoramix-online",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-09",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "PuzzleRoomDO"
+      },
+      {
+        "name": "LOBBY",
+        "class_name": "MatchmakerDO"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["PuzzleRoomDO", "MatchmakerDO"]
+    }
+  ]
+}

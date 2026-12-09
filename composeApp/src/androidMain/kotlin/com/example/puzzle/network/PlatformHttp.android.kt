@@ -37,18 +37,18 @@ actual suspend fun httpGetText(url: String): String? = withContext(Dispatchers.I
     downloadBytes(url)?.decodeToString()
 }
 
-actual suspend fun httpPostForm(url: String, formBody: String): String? = withContext(Dispatchers.IO) {
+private fun postWithContentType(url: String, body: String, contentType: String): String? {
     var conn: HttpURLConnection? = null
-    try {
+    return try {
         conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             doOutput = true
             setRequestProperty("User-Agent", USER_AGENT)
-            setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
+            setRequestProperty("Content-Type", contentType)
             connectTimeout = 12_000
             readTimeout = 15_000
         }
-        conn.outputStream.use { it.write(formBody.toByteArray(Charsets.UTF_8)) }
+        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
         if (conn.responseCode in 200..299) {
             conn.inputStream.use { it.readBytes().decodeToString() }
         } else {
@@ -59,6 +59,14 @@ actual suspend fun httpPostForm(url: String, formBody: String): String? = withCo
     } finally {
         conn?.disconnect()
     }
+}
+
+actual suspend fun httpPostForm(url: String, formBody: String): String? = withContext(Dispatchers.IO) {
+    postWithContentType(url, formBody, "application/x-www-form-urlencoded")
+}
+
+actual suspend fun httpPostJson(url: String, jsonBody: String): String? = withContext(Dispatchers.IO) {
+    postWithContentType(url, jsonBody, "application/json; charset=utf-8")
 }
 
 actual suspend fun httpGetImageBitmap(url: String): ImageBitmap? = withContext(Dispatchers.IO) {

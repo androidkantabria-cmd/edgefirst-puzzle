@@ -357,12 +357,14 @@ export async function instantiate(imports={}, runInitializer=true) {
         'org.jetbrains.skiko.createContext_$external_fun' : (_this, p0, p1) => _this.createContext(p0, p1),
         'org.jetbrains.skiko.makeContextCurrent_$external_fun' : (_this, p0) => _this.makeContextCurrent(p0),
         'org.jetbrains.skiko.w3c.language_$external_prop_getter' : (_this) => _this.language,
+        'org.jetbrains.skiko.w3c.clipboard_$external_prop_getter' : (_this) => _this.clipboard,
         'org.jetbrains.skiko.w3c.userAgent_$external_prop_getter' : (_this) => _this.userAgent,
         'org.jetbrains.skiko.w3c.navigator_$external_prop_getter' : (_this) => _this.navigator,
         'org.jetbrains.skiko.w3c.performance_$external_prop_getter' : (_this) => _this.performance,
         'org.jetbrains.skiko.w3c.requestAnimationFrame_$external_fun' : (_this, p0) => _this.requestAnimationFrame(p0),
         'org.jetbrains.skiko.w3c.window_$external_object_getInstance' : () => window,
         'org.jetbrains.skiko.w3c.now_$external_fun' : (_this, ) => _this.now(),
+        'org.jetbrains.skiko.w3c.writeText_$external_fun' : (_this, p0) => _this.writeText(p0),
         'org.jetbrains.skiko.w3c.width_$external_prop_getter' : (_this) => _this.width,
         'org.jetbrains.skiko.w3c.height_$external_prop_getter' : (_this) => _this.height,
         'org.jetbrains.skiko.w3c.HTMLCanvasElement_$external_class_instanceof' : (x) => x instanceof HTMLCanvasElement,
@@ -524,6 +526,7 @@ export async function instantiate(imports={}, runInitializer=true) {
                 } catch (e) {}
             },
         'com.example.puzzle.network.formUrlEncodedHeaders' : () => ({ 'Content-Type': 'application/x-www-form-urlencoded' }),
+        'com.example.puzzle.network.jsonHeaders' : () => ({ 'Content-Type': 'application/json; charset=utf-8' }),
         'com.example.puzzle.network.openBrowserImagePicker' : (onLoaded) => {
             const input = document.createElement('input');
             input.type = 'file';

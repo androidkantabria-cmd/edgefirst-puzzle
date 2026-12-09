@@ -107,6 +107,8 @@ import com.example.puzzle.LocalShowInterstitialAd
 import com.example.puzzle.audio.PlatformSound
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.MuseumRepository
+import com.example.puzzle.data.OnlineMatchRepository
+import com.example.puzzle.data.OnlineRoomState
 import com.example.puzzle.engine.JigsawPathGenerator
 import com.example.puzzle.engine.PuzzleEngine
 import com.example.puzzle.model.BoardTheme
@@ -133,6 +135,7 @@ fun PuzzleGameScreen(
     enableRotation: Boolean = true,
     initialPieces: List<PuzzlePiece>? = null,
     initialElapsedSeconds: Int = 0,
+    onlineRoom: OnlineRoomState? = null,
     isPro: Boolean = false,
     hintsRemaining: Int,
     onConsumeHint: () -> Boolean,
@@ -291,6 +294,33 @@ fun PuzzleGameScreen(
     LaunchedEffect(isCompleted) {
         if (isCompleted) {
             PlatformSound.playComplete()
+        }
+    }
+
+    var liveOnlineRoom by remember(onlineRoom?.roomCode) { mutableStateOf(onlineRoom) }
+
+    if (onlineRoom != null) {
+        LaunchedEffect(onlineRoom.roomCode, placedCount, isCompleted) {
+            val updated = OnlineMatchRepository.sendProgress(
+                roomCode = onlineRoom.roomCode,
+                role = onlineRoom.role,
+                placedCount = placedCount,
+                elapsedSeconds = elapsedSeconds,
+                completed = isCompleted
+            )
+            if (updated != null) {
+                liveOnlineRoom = updated
+            }
+        }
+
+        LaunchedEffect(onlineRoom.roomCode) {
+            while (liveOnlineRoom?.status != "finished") {
+                delay(2500)
+                val updated = OnlineMatchRepository.fetchRoomState(onlineRoom.roomCode, onlineRoom.role)
+                if (updated != null) {
+                    liveOnlineRoom = updated
+                }
+            }
         }
     }
 
@@ -668,6 +698,47 @@ fun PuzzleGameScreen(
                 .background(boardTheme.backgroundColor)
                 .onGloballyPositioned { containerRootPos = it.positionInRoot() }
         ) {
+            liveOnlineRoom?.let { room ->
+                val opp = room.opponent
+                val winnerText = when (room.winner) {
+                    room.role -> "🏆 ¡Has ganado!"
+                    null -> null
+                    else -> "🏁 Ganó ${opp?.name ?: "el rival"}"
+                }
+                Surface(
+                    color = Color(0xFF181512).copy(alpha = 0.88f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f)),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = "Sala ${room.roomCode}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Text(
+                            text = if (winnerText != null) {
+                                winnerText
+                            } else if (opp == null) {
+                                "Esperando rival..."
+                            } else {
+                                "Tú $placedCount/${pieces.size} · ${opp.name} ${opp.placedCount}/${room.totalPieces}"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFF3ECE2)
+                        )
+                    }
+                }
+            }
             val boardArea: @Composable (Modifier) -> Unit = { boardModifier ->
                 val currentPieces by rememberUpdatedState(pieces)
                 val currentZoom by rememberUpdatedState(zoom)

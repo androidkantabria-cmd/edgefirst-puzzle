@@ -23,12 +23,14 @@ actual suspend fun httpGetText(url: String): String? {
 
 private fun formUrlEncodedHeaders(): JsAny = js("({ 'Content-Type': 'application/x-www-form-urlencoded' })")
 
-actual suspend fun httpPostForm(url: String, formBody: String): String? {
+private fun jsonHeaders(): JsAny = js("({ 'Content-Type': 'application/json; charset=utf-8' })")
+
+private suspend fun postText(url: String, headers: JsAny, body: String): String? {
     return runCatching {
         val init = RequestInit(
             method = "POST",
-            headers = formUrlEncodedHeaders(),
-            body = formBody.toJsString()
+            headers = headers,
+            body = body.toJsString()
         )
         val response: Response = window.fetch(url, init).await()
         if (!response.ok) return null
@@ -36,6 +38,12 @@ actual suspend fun httpPostForm(url: String, formBody: String): String? {
         text.toString()
     }.getOrNull()
 }
+
+actual suspend fun httpPostForm(url: String, formBody: String): String? =
+    postText(url, formUrlEncodedHeaders(), formBody)
+
+actual suspend fun httpPostJson(url: String, jsonBody: String): String? =
+    postText(url, jsonHeaders(), jsonBody)
 
 actual suspend fun httpGetImageBitmap(url: String): ImageBitmap? {
     return runCatching {

@@ -6,4 +6,6 @@ expect suspend fun httpGetText(url: String): String?
 
 expect suspend fun httpPostForm(url: String, formBody: String): String?
 
+expect suspend fun httpPostJson(url: String, jsonBody: String): String?
+
 expect suspend fun httpGetImageBitmap(url: String): ImageBitmap?
