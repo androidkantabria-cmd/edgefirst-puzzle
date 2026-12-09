@@ -141,7 +141,7 @@ object GameSaveRepository {
         )
         for (p in game.pieces) {
             sb.appendLine(
-                "${p.id},${p.row},${p.col},${p.topEdge},${p.rightEdge},${p.bottomEdge},${p.leftEdge},${p.packIndex},${p.boardX},${p.boardY},${if (p.isPlaced) 1 else 0},${if (p.inTray) 1 else 0},${p.rotation}"
+                "${p.id},${p.row},${p.col},${p.topEdge},${p.rightEdge},${p.bottomEdge},${p.leftEdge},${p.packIndex},${p.boardX},${p.boardY},${if (p.isPlaced) 1 else 0},${if (p.inTray) 1 else 0},${p.rotation},${p.boxIndex}"
             )
         }
         return sb.toString()
@@ -191,6 +191,7 @@ object GameSaveRepository {
             val placed = cols[10] == "1"
             val inTray = cols[11] == "1"
             val rotation = cols.getOrNull(12)?.toIntOrNull() ?: 0
+            val boxIndex = cols.getOrNull(13)?.toIntOrNull() ?: 0
             pieces.add(
                 PuzzlePiece(
                     id = id,
@@ -205,7 +206,8 @@ object GameSaveRepository {
                     boardY = by,
                     rotation = rotation,
                     isPlaced = placed,
-                    inTray = inTray
+                    inTray = inTray,
+                    boxIndex = boxIndex
                 )
             )
         }

@@ -29,6 +29,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
@@ -75,6 +77,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.puzzle.data.CustomPhotoStore
@@ -152,12 +155,9 @@ fun GalleryScreen(
     }
 
     fun runSearch() {
-        if (!isPro) {
-            showProDialog = true
-            return
-        }
         val q = searchQuery.trim()
         if (q.isEmpty()) return
+        activeTab = 1
         selectedMuseum = null
         isLoadingMuseum = true
         museumError = null
@@ -166,7 +166,7 @@ fun GalleryScreen(
             museumPaintings = res
             isLoadingMuseum = false
             if (res.isEmpty()) {
-                museumError = "No se encontraron pinturas para \"$q\"."
+                museumError = "No se encontraron imágenes para \"$q\"."
             }
         }
     }
@@ -200,7 +200,7 @@ fun GalleryScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Museo Puzzle",
+                                text = "PanoraMix Puzzle",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold
                             )
@@ -261,7 +261,7 @@ fun GalleryScreen(
                         Tab(
                             selected = activeTab == 1,
                             onClick = { activeTab = 1 },
-                            text = { Text("Museos del Mundo") }
+                            text = { Text("Explorar HD y Museos") }
                         )
                     }
                 }
@@ -311,37 +311,36 @@ fun GalleryScreen(
                     }
                 }
             }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = {
+                        Text("Buscar paisajes, NASA, ciudades, Goya, Van Gogh...")
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { runSearch() }),
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { runSearch() }) {
+                    Icon(Icons.Default.Search, contentDescription = "Buscar")
+                }
+            }
+
             if (activeTab == 1) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp, bottom = 4.dp),
+                        .padding(bottom = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = {
-                                Text(
-                                    if (isPro) "Buscar pintor u obra (ej. Goya, Sorolla)..."
-                                    else "Buscador libre (Versión Pro)..."
-                                )
-                            },
-                            singleLine = true,
-                            modifier = Modifier.weight(1f)
-                        )
-                        IconButton(onClick = { runSearch() }) {
-                            Icon(Icons.Default.Search, contentDescription = "Buscar")
-                        }
-                    }
-
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -362,10 +361,45 @@ fun GalleryScreen(
                             )
                         }
                     }
+
+                    val famousTopics = remember {
+                        listOf(
+                            "Nebulosa NASA", "Paisaje 16:9", "Montañas", "Atardecer",
+                            "Cómics Clásicos", "Little Nemo", "París", "Tokio",
+                            "Goya", "Velázquez", "Sorolla", "Van Gogh", "Monet",
+                            "Rembrandt", "Leonardo da Vinci", "Botticelli",
+                            "Klimt", "Dalí", "Picasso"
+                        )
+                    }
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(famousTopics) { topic ->
+                            FilterChip(
+                                selected = selectedMuseum == null && searchQuery.equals(topic, ignoreCase = true),
+                                onClick = {
+                                    searchQuery = topic
+                                    runSearch()
+                                },
+                                label = { Text(topic) }
+                            )
+                        }
+                    }
                 }
             }
 
-            val displayedPaintings = if (activeTab == 0) PaintingCatalog.paintings else museumPaintings
+            val localFiltered = remember(searchQuery) {
+                val q = searchQuery.trim().lowercase()
+                if (q.isEmpty()) PaintingCatalog.paintings
+                else PaintingCatalog.paintings.filter { p ->
+                    p.title.lowercase().contains(q) ||
+                        p.artist.lowercase().contains(q) ||
+                        p.museum.lowercase().contains(q) ||
+                        p.style.lowercase().contains(q)
+                }
+            }
+            val displayedPaintings = if (activeTab == 0) localFiltered else museumPaintings
 
             if (activeTab == 1 && isLoadingMuseum) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -596,7 +630,7 @@ private fun ProUpgradeDialog(
                 )
                 if (codeError) {
                     Text(
-                        "Código no válido. Usa MUSEO-VIP o tu clave de Gumroad.",
+                        "Código no válido. Introduce tu clave de licencia de Gumroad.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -612,13 +646,8 @@ private fun ProUpgradeDialog(
             }
         },
         dismissButton = {
-            Row {
-                TextButton(onClick = onActivatePro) {
-                    Text("Probar Pro")
-                }
-                TextButton(onClick = onDismiss) {
-                    Text("Cerrar")
-                }
+            TextButton(onClick = onDismiss) {
+                Text("Cerrar")
             }
         }
     )

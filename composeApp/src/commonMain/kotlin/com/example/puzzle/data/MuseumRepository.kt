@@ -20,13 +20,26 @@ object MuseumRepository {
         return loaded
     }
 
+    // Optional API key for Pixabay (https://pixabay.com/api/docs/) to add extra 16:9 stock photos
+    var pixabayApiKey: String = ""
+
     suspend fun fetchMuseumPaintings(museum: MuseumCollection): List<Painting> {
         val cacheKey = "museum:${museum.id}"
         searchCache[cacheKey]?.let { return it }
-        val results = queryWikimedia(
-            rawSearch = museum.searchQuery,
-            museumLabel = "${museum.name}, ${museum.city}"
-        )
+        val results = when (museum.id) {
+            "nasa_space" -> queryNasa(query = museum.searchQuery, limit = 18)
+            "wiki_landscapes", "wiki_cities", "wiki_animals", "wiki_ocean" -> queryWikimedia(
+                rawSearch = museum.searchQuery,
+                museumLabel = museum.name,
+                onlyLandscape = true
+            )
+            "artic" -> queryArtInstituteChicago(query = museum.searchQuery, limit = 18)
+            "cleveland" -> queryCleveland(query = museum.searchQuery, limit = 18)
+            else -> queryWikimedia(
+                rawSearch = museum.searchQuery,
+                museumLabel = "${museum.name}, ${museum.city}"
+            )
+        }
         if (results.isNotEmpty()) {
             searchCache[cacheKey] = results
         }
@@ -38,24 +51,224 @@ object MuseumRepository {
         if (trimmed.isEmpty()) return emptyList()
         val cacheKey = "search:${trimmed.lowercase()}"
         searchCache[cacheKey]?.let { return it }
-        val results = queryWikimedia(
-            rawSearch = "filetype:bitmap painting $trimmed",
-            museumLabel = "Wikimedia Commons"
-        )
-        if (results.isNotEmpty()) {
-            searchCache[cacheKey] = results
+
+        val nasaResults = runCatching { queryNasa(query = trimmed, limit = 8) }.getOrDefault(emptyList())
+        val pixabayResults = if (pixabayApiKey.isNotBlank()) {
+            runCatching { queryPixabay(query = trimmed, limit = 10) }.getOrDefault(emptyList())
+        } else {
+            emptyList()
         }
-        return results
+        val wikiLandscape = runCatching {
+            queryWikimedia(
+                rawSearch = "filetype:bitmap $trimmed",
+                museumLabel = "Wikimedia Commons (16:9)",
+                onlyLandscape = true
+            )
+        }.getOrDefault(emptyList())
+        val articResults = runCatching { queryArtInstituteChicago(query = trimmed, limit = 8) }.getOrDefault(emptyList())
+        val clevelandResults = runCatching { queryCleveland(query = trimmed, limit = 8) }.getOrDefault(emptyList())
+        val wikiFallback = if (wikiLandscape.size + nasaResults.size + pixabayResults.size + articResults.size + clevelandResults.size >= 4) {
+            emptyList()
+        } else {
+            runCatching {
+                queryWikimedia(
+                    rawSearch = "filetype:bitmap $trimmed",
+                    museumLabel = "Wikimedia Commons"
+                )
+            }.getOrDefault(emptyList())
+        }
+
+        val combined = (pixabayResults + wikiLandscape + nasaResults + articResults + clevelandResults + wikiFallback)
+            .distinctBy { it.title.lowercase() }
+        if (combined.isNotEmpty()) {
+            searchCache[cacheKey] = combined
+        }
+        return combined
     }
 
     @Suppress("UNCHECKED_CAST")
-    private suspend fun queryWikimedia(rawSearch: String, museumLabel: String): List<Painting> {
+    private suspend fun queryArtInstituteChicago(query: String, limit: Int = 12): List<Painting> {
+        val encoded = encodeUrlParam(query)
+        val apiUrl = "https://api.artic.edu/api/v1/artworks/search" +
+            "?q=$encoded&fields=id,title,artist_title,date_display,image_id,style_title,description&limit=$limit"
+        val body = httpGetText(apiUrl) ?: return emptyList()
+        val root = SimpleJson.parseObject(body) ?: return emptyList()
+        val data = root["data"] as? List<Any?> ?: return emptyList()
+
+        val items = mutableListOf<Painting>()
+        for (rawItem in data) {
+            val item = rawItem as? Map<String, Any?> ?: continue
+            val imageId = item["image_id"] as? String ?: continue
+            if (imageId.isBlank()) continue
+            val id = item["id"]?.toString() ?: imageId
+            val title = (item["title"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: continue
+            val artist = (item["artist_title"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: "Art Institute of Chicago"
+            val year = (item["date_display"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: "Dominio público"
+            val style = (item["style_title"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: "Obra de Museo"
+            val desc = stripHtml(item["description"] as? String)?.take(420)
+                ?: "Obra de la colección del Art Institute of Chicago."
+            items.add(
+                Painting(
+                    id = "artic_$id",
+                    title = title,
+                    artist = artist,
+                    year = year,
+                    museum = "Art Institute of Chicago",
+                    style = style,
+                    description = desc,
+                    story = desc,
+                    drawableRes = null,
+                    thumbnailUrl = "https://www.artic.edu/iiif/2/$imageId/full/400,/0/default.jpg",
+                    imageUrl = "https://www.artic.edu/iiif/2/$imageId/full/843,/0/default.jpg",
+                    isUnlockedByDefault = true
+                )
+            )
+        }
+        return items
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun queryCleveland(query: String, limit: Int = 12): List<Painting> {
+        val encoded = encodeUrlParam(query)
+        val apiUrl = "https://openaccess-api.clevelandart.org/api/artworks/?q=$encoded&has_image=1&cc0=1&limit=$limit"
+        val body = httpGetText(apiUrl) ?: return emptyList()
+        val root = SimpleJson.parseObject(body) ?: return emptyList()
+        val data = root["data"] as? List<Any?> ?: return emptyList()
+
+        val items = mutableListOf<Painting>()
+        for (rawItem in data) {
+            val item = rawItem as? Map<String, Any?> ?: continue
+            val images = item["images"] as? Map<String, Any?> ?: continue
+            val webImg = images["web"] as? Map<String, Any?> ?: continue
+            val webUrl = (webImg["url"] as? String)?.takeIf { it.isNotBlank() } ?: continue
+            val id = item["id"]?.toString() ?: webUrl
+            val title = (item["title"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: continue
+            val creators = item["creators"] as? List<Any?>
+            val firstCreator = creators?.firstOrNull() as? Map<String, Any?>
+            val artist = (firstCreator?.get("description") as? String)?.trim()?.takeIf { it.isNotBlank() }
+                ?: "Cleveland Museum of Art"
+            val year = (item["creation_date"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: "Dominio público"
+            val style = (item["technique"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: "Obra de Museo"
+            val rawDesc = (item["fun_fact"] as? String)?.takeIf { it.isNotBlank() }
+                ?: (item["description"] as? String)
+            val desc = stripHtml(rawDesc)?.take(420)
+                ?: "Obra de acceso abierto del Cleveland Museum of Art."
+            items.add(
+                Painting(
+                    id = "clev_$id",
+                    title = title,
+                    artist = artist,
+                    year = year,
+                    museum = "Cleveland Museum of Art",
+                    style = style,
+                    description = desc,
+                    story = desc,
+                    drawableRes = null,
+                    thumbnailUrl = webUrl,
+                    imageUrl = webUrl,
+                    isUnlockedByDefault = true
+                )
+            )
+        }
+        return items
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun queryNasa(query: String, limit: Int = 18): List<Painting> {
+        val encoded = encodeUrlParam(query)
+        val apiUrl = "https://images-api.nasa.gov/search?q=$encoded&media_type=image"
+        val body = httpGetText(apiUrl) ?: return emptyList()
+        val root = SimpleJson.parseObject(body) ?: return emptyList()
+        val collection = root["collection"] as? Map<String, Any?> ?: return emptyList()
+        val rawItems = collection["items"] as? List<Any?> ?: return emptyList()
+
+        val items = mutableListOf<Painting>()
+        for (rawItem in rawItems) {
+            if (items.size >= limit) break
+            val item = rawItem as? Map<String, Any?> ?: continue
+            val dataList = item["data"] as? List<Any?> ?: continue
+            val meta = dataList.firstOrNull() as? Map<String, Any?> ?: continue
+            val links = item["links"] as? List<Any?> ?: continue
+            val linkObj = links.firstOrNull() as? Map<String, Any?> ?: continue
+            val thumbHref = (linkObj["href"] as? String)?.takeIf { it.startsWith("http") } ?: continue
+            val nasaId = (meta["nasa_id"] as? String)?.takeIf { it.isNotBlank() } ?: thumbHref
+            val title = (meta["title"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: continue
+            val center = (meta["center"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: "NASA"
+            val year = (meta["date_created"] as? String)?.take(4) ?: "NASA"
+            val desc = stripHtml(meta["description"] as? String)?.take(420)
+                ?: "Fotografía espacial de dominio público de la NASA."
+            items.add(
+                Painting(
+                    id = "nasa_$nasaId",
+                    title = title,
+                    artist = center,
+                    year = year,
+                    museum = "NASA Image Library",
+                    style = "Espacio · 16:9",
+                    description = desc,
+                    story = desc,
+                    drawableRes = null,
+                    thumbnailUrl = thumbHref,
+                    imageUrl = thumbHref,
+                    isUnlockedByDefault = true
+                )
+            )
+        }
+        return items
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun queryPixabay(query: String, limit: Int = 18): List<Painting> {
+        if (pixabayApiKey.isBlank()) return emptyList()
+        val encoded = encodeUrlParam(query)
+        val apiUrl = "https://pixabay.com/api/?key=${encodeUrlParam(pixabayApiKey)}&q=$encoded" +
+            "&image_type=photo&orientation=horizontal&safesearch=true&per_page=$limit"
+        val body = httpGetText(apiUrl) ?: return emptyList()
+        val root = SimpleJson.parseObject(body) ?: return emptyList()
+        val hits = root["hits"] as? List<Any?> ?: return emptyList()
+
+        val items = mutableListOf<Painting>()
+        for (rawHit in hits) {
+            val hit = rawHit as? Map<String, Any?> ?: continue
+            val id = hit["id"]?.toString() ?: continue
+            val preview = (hit["webformatURL"] as? String)?.takeIf { it.isNotBlank() } ?: continue
+            val full = (hit["largeImageURL"] as? String)?.takeIf { it.isNotBlank() } ?: preview
+            val tags = (hit["tags"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: "Fotografía HD"
+            val user = (hit["user"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: "Pixabay"
+            items.add(
+                Painting(
+                    id = "pixabay_$id",
+                    title = tags.replaceFirstChar { it.uppercase() },
+                    artist = user,
+                    year = "HD 16:9",
+                    museum = "Pixabay",
+                    style = "Fotografía Panorámica",
+                    description = "Fotografía panorámica libre de derechos ($tags).",
+                    story = "Fotografía panorámica libre de derechos ($tags).",
+                    drawableRes = null,
+                    thumbnailUrl = preview,
+                    imageUrl = full,
+                    isUnlockedByDefault = true
+                )
+            )
+        }
+        return items
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private suspend fun queryWikimedia(
+        rawSearch: String,
+        museumLabel: String,
+        onlyLandscape: Boolean = false
+    ): List<Painting> {
         val encoded = encodeUrlParam(rawSearch)
+        val thumbW = if (onlyLandscape) 1400 else 900
+        val limit = if (onlyLandscape) 28 else 18
         val apiUrl = "https://commons.wikimedia.org/w/api.php" +
             "?action=query&generator=search&gsrsearch=$encoded" +
-            "&gsrnamespace=6&gsrlimit=18&prop=imageinfo&iiprop=url|size|extmetadata" +
+            "&gsrnamespace=6&gsrlimit=$limit&prop=imageinfo&iiprop=url|size|extmetadata" +
             "&iiextmetadatafilter=Artist|DateTimeOriginal|ImageDescription&iiextmetadatalanguage=es" +
-            "&iiurlwidth=900&format=json&origin=*"
+            "&iiurlwidth=$thumbW&format=json&origin=*"
 
         val body = httpGetText(apiUrl) ?: return emptyList()
         val root = SimpleJson.parseObject(body) ?: return emptyList()
@@ -72,16 +285,22 @@ object MuseumRepository {
             val infoList = page["imageinfo"] as? List<Any?> ?: continue
             val info = infoList.firstOrNull() as? Map<String, Any?> ?: continue
 
+            if (onlyLandscape) {
+                val w = (info["width"] as? Number)?.toDouble() ?: 0.0
+                val h = (info["height"] as? Number)?.toDouble() ?: 0.0
+                if (w <= 0.0 || h <= 0.0 || (w / h) < 1.35) continue
+            }
+
             val thumbUrl = info["thumburl"] as? String
             val fullUrl = info["url"] as? String
             val boardUrl = thumbUrl ?: fullUrl ?: continue
 
             val cleanTitle = cleanCommonsTitle(rawTitle)
             val extMeta = info["extmetadata"] as? Map<String, Any?>
-            val metaArtist = extractMetaText(extMeta, "Artist")?.take(80) ?: "Colección de Museo"
+            val metaArtist = extractMetaText(extMeta, "Artist")?.take(80) ?: "Colección abierta"
             val metaYear = extractMetaText(extMeta, "DateTimeOriginal")?.take(32) ?: "Dominio público"
             val metaDesc = extractMetaText(extMeta, "ImageDescription")?.take(420)
-                ?: "Obra obtenida de $museumLabel a través de Wikimedia Commons."
+                ?: "Imagen obtenida de $museumLabel a través de Wikimedia Commons."
             items.add(
                 Painting(
                     id = "wiki_$pageId",
@@ -89,7 +308,7 @@ object MuseumRepository {
                     artist = metaArtist,
                     year = metaYear,
                     museum = museumLabel,
-                    style = "Obra de Museo",
+                    style = if (onlyLandscape) "Panorámica 16:9" else "Obra de Museo",
                     description = metaDesc,
                     story = metaDesc,
                     drawableRes = null,
@@ -106,11 +325,17 @@ object MuseumRepository {
     private fun extractMetaText(extMeta: Map<String, Any?>?, key: String): String? {
         val entry = extMeta?.get(key) as? Map<String, Any?> ?: return null
         val raw = entry["value"] as? String ?: return null
+        return stripHtml(raw)
+    }
+
+    private fun stripHtml(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
         val stripped = raw
             .replace(Regex("<[^>]*>"), " ")
             .replace("&nbsp;", " ")
             .replace("&amp;", "&")
             .replace("&quot;", "\"")
+            .replace("&#39;", "'")
             .replace(Regex("\\s+"), " ")
             .trim()
         return stripped.takeIf { it.isNotBlank() }

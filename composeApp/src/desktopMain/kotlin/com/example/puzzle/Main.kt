@@ -14,7 +14,7 @@ import androidx.compose.ui.window.rememberWindowState
 import javax.imageio.ImageIO
 
 fun main() = application {
-    val windowState = rememberWindowState(placement = WindowPlacement.Maximized)
+    val windowState = rememberWindowState(placement = WindowPlacement.Fullscreen)
     val appIcon = remember {
         Thread.currentThread().contextClassLoader
             .getResourceAsStream("app_icon.png")
@@ -30,7 +30,7 @@ fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
         state = windowState,
-        title = "Museo Puzzle",
+        title = "PanoraMix Puzzle",
         icon = appIcon,
         onKeyEvent = { event ->
             if (event.key == Key.F11 && event.type == KeyEventType.KeyDown) {

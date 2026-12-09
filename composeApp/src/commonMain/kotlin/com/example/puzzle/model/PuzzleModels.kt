@@ -28,13 +28,26 @@ data class MuseumCollection(
 )
 
 val WorldMuseums = listOf(
+    MuseumCollection("nasa_space", "NASA Universo 4K (16:9)", "Espacio · Dominio Público", "nebula galaxy earth", isProOnly = false),
+    MuseumCollection("wiki_landscapes", "Paisajes Panorámicos HD (16:9)", "Wikimedia Commons", "filetype:bitmap landscape mountains sunset lake", isProOnly = false),
+    MuseumCollection("wiki_cities", "Ciudades y Monumentos (16:9)", "Wikimedia Commons", "filetype:bitmap skyline panorama city architecture", isProOnly = false),
+    MuseumCollection("wiki_animals", "Fauna Salvaje HD (16:9)", "Wikimedia Commons", "filetype:bitmap wildlife animal nature", isProOnly = true),
+    MuseumCollection("wiki_ocean", "Océanos y Costas (16:9)", "Wikimedia Commons", "filetype:bitmap ocean coast sunset waves", isProOnly = true),
+    MuseumCollection("wiki_comics", "Cómics Clásicos (Sin Copyright)", "Dominio Público", "filetype:bitmap comic book cover vintage golden age", isProOnly = false),
     MuseumCollection("prado", "Museo del Prado", "Madrid", "filetype:bitmap painting Museo del Prado", isProOnly = false),
     MuseumCollection("louvre", "Museo del Louvre", "París", "filetype:bitmap painting Louvre", isProOnly = false),
+    MuseumCollection("artic", "Art Institute of Chicago", "Chicago", "painting", isProOnly = true),
+    MuseumCollection("cleveland", "Cleveland Museum of Art", "Cleveland", "painting", isProOnly = true),
     MuseumCollection("orsay", "Museo de Orsay", "París", "filetype:bitmap painting Musée d'Orsay", isProOnly = true),
     MuseumCollection("rijksmuseum", "Rijksmuseum", "Ámsterdam", "filetype:bitmap painting Rijksmuseum", isProOnly = true),
     MuseumCollection("uffizi", "Galería Uffizi", "Florencia", "filetype:bitmap painting Uffizi", isProOnly = true),
     MuseumCollection("national_gallery", "National Gallery", "Londres", "filetype:bitmap painting National Gallery London", isProOnly = true),
-    MuseumCollection("van_gogh", "Museo Van Gogh", "Ámsterdam", "filetype:bitmap Van Gogh Museum painting", isProOnly = true)
+    MuseumCollection("van_gogh", "Museo Van Gogh", "Ámsterdam", "filetype:bitmap Van Gogh Museum painting", isProOnly = true),
+    MuseumCollection("met", "Metropolitan Museum (The Met)", "Nueva York", "filetype:bitmap painting Metropolitan Museum of Art", isProOnly = true),
+    MuseumCollection("thyssen", "Museo Thyssen-Bornemisza", "Madrid", "filetype:bitmap painting Thyssen-Bornemisza", isProOnly = true),
+    MuseumCollection("vatican", "Museos Vaticanos", "Roma", "filetype:bitmap painting Vatican Museums", isProOnly = true),
+    MuseumCollection("belvedere", "Galería Belvedere", "Viena", "filetype:bitmap painting Belvedere Vienna", isProOnly = true),
+    MuseumCollection("reina_sofia", "Museo Reina Sofía", "Madrid", "filetype:bitmap painting Reina Sofia Madrid", isProOnly = true)
 )
 
 data class DifficultyLevel(
@@ -137,7 +150,8 @@ data class PuzzlePiece(
     val boardY: Float = 0f,
     val rotation: Int = 0,
     val isPlaced: Boolean = false,
-    val inTray: Boolean = true
+    val inTray: Boolean = true,
+    val boxIndex: Int = 0
 ) {
     val isEdgePiece: Boolean
         get() = topEdge == 0 || rightEdge == 0 || bottomEdge == 0 || leftEdge == 0
@@ -146,5 +160,6 @@ data class PuzzlePiece(
 enum class TrayFilter {
     ALL,
     EDGES,
-    PACK
+    PACK,
+    BOX
 }
