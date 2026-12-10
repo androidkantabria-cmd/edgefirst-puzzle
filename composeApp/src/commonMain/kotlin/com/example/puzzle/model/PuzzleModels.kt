@@ -28,28 +28,25 @@ data class MuseumCollection(
 )
 
 val WorldCollections = listOf(
-    MuseumCollection("nasa_space", "Espacio y Universo 4K", "NASA · 16:9", "nebula galaxy planet cosmos", isProOnly = false),
-    MuseumCollection("nasa_earth", "Planeta Tierra HD", "NASA · 16:9", "earth astronaut orbit horizon", isProOnly = false),
-    MuseumCollection("wiki_landscapes", "Paisajes del Mundo", "Panorámica 16:9", "filetype:bitmap landscape mountains sunset lake", isProOnly = false),
-    MuseumCollection("wiki_cities", "Ciudades y Monumentos", "Panorámica 16:9", "filetype:bitmap skyline panorama city architecture", isProOnly = false),
-    MuseumCollection("wiki_skyscrapers", "Rascacielos y Puentes", "Panorámica 16:9", "filetype:bitmap skyscraper skyline bridge night", isProOnly = false),
-    MuseumCollection("wiki_beaches", "Playas e Islas", "Panorámica 16:9", "filetype:bitmap tropical island beach turquoise lagoon", isProOnly = false),
-    MuseumCollection("wiki_ships", "Barcos y Veleros", "Panorámica 16:9", "filetype:bitmap sailing ship boat harbor sea", isProOnly = false),
-    MuseumCollection("wiki_cars", "Coches y Motos", "Motor 16:9", "filetype:bitmap sports car motorcycle classic racing", isProOnly = false),
-    MuseumCollection("wiki_mountains", "Montañas, Valles y Países", "Panorámica 16:9", "filetype:bitmap mountain valley alps landscape panorama", isProOnly = false),
-    MuseumCollection("wiki_maps", "Mapas del Mundo", "Cartografía", "filetype:bitmap world map vintage atlas geography", isProOnly = false),
-    MuseumCollection("wiki_comics", "Cómics Clásicos", "Dominio Público", "filetype:bitmap comic book cover vintage golden age", isProOnly = false),
-    MuseumCollection("wiki_animals", "Fauna Salvaje HD", "Naturaleza 16:9", "filetype:bitmap wildlife animal nature", isProOnly = true),
-    MuseumCollection("wiki_ocean", "Océanos y Costas", "Panorámica 16:9", "filetype:bitmap ocean coast sunset waves", isProOnly = true),
-    MuseumCollection("wiki_forests", "Bosques y Otoño", "Panorámica 16:9", "filetype:bitmap forest autumn trees mist", isProOnly = true),
-    MuseumCollection("wiki_aurora", "Auroras y Cielos", "Panorámica 16:9", "filetype:bitmap aurora borealis milky way night sky", isProOnly = true),
-    MuseumCollection("wiki_castles", "Castillos y Palacios", "Historia 16:9", "filetype:bitmap castle palace historic landscape", isProOnly = true),
-    MuseumCollection("wiki_flowers", "Flores y Jardines", "Color 16:9", "filetype:bitmap flowers garden botanical colorful", isProOnly = true),
-    MuseumCollection("wiki_art", "Pinturas Clásicas", "Arte 16:9", "filetype:bitmap landscape oil painting classic", isProOnly = true),
-    MuseumCollection("wiki_japan", "Japón y Oriente", "Panorámica 16:9", "filetype:bitmap japan temple mount fuji sakura", isProOnly = true),
-    MuseumCollection("wiki_vehicles", "Trenes, Barcos y Aviones", "Vintage 16:9", "filetype:bitmap vintage train sailing ship aircraft", isProOnly = true),
-    MuseumCollection("wiki_fantasy", "Ilustraciones y Mapas", "Retro · Sin copyright", "filetype:bitmap vintage illustration map poster", isProOnly = true),
-    MuseumCollection("wiki_deserts", "Desiertos y Cañones", "Panorámica 16:9", "filetype:bitmap desert canyon dunes sunset", isProOnly = true)
+    MuseumCollection("nasa_space", "Espacio y Universo 4K", "NASA · 16:9", "nebula", isProOnly = false),
+    MuseumCollection("nasa_earth", "Planeta Tierra HD", "NASA · 16:9", "earth", isProOnly = false),
+    MuseumCollection("wiki_landscapes", "Paisajes del Mundo", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" mountain OR sunset OR lake OR valley", isProOnly = false),
+    MuseumCollection("wiki_cities", "Ciudades y Monumentos", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" skyline OR cityscape OR bridge", isProOnly = false),
+    MuseumCollection("wiki_skyscrapers", "Rascacielos y Puentes", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" skyscraper OR skyline OR suspension bridge", isProOnly = false),
+    MuseumCollection("wiki_beaches", "Playas e Islas", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" beach OR island OR lagoon", isProOnly = false),
+    MuseumCollection("wiki_ships", "Barcos y Veleros", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" ship OR sailboat OR harbor", isProOnly = false),
+    MuseumCollection("wiki_cars", "Coches y Motos", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" car OR motorcycle OR ferrari OR porsche", isProOnly = false),
+    MuseumCollection("wiki_mountains", "Montañas, Valles y Países", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" alps OR canyon OR waterfall OR valley", isProOnly = false),
+    MuseumCollection("wiki_maps", "Mapas del Mundo", "Cartografía HD", "filetype:bitmap world map vintage atlas", isProOnly = false),
+    MuseumCollection("wiki_comics", "Cómics Clásicos", "Dominio Público", "filetype:bitmap comic book cover golden age", isProOnly = false),
+    MuseumCollection("wiki_animals", "Fauna Salvaje HD", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" wildlife OR lion OR eagle OR tiger", isProOnly = true),
+    MuseumCollection("wiki_ocean", "Océanos y Costas", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" ocean OR waves OR lighthouse OR coast", isProOnly = true),
+    MuseumCollection("wiki_forests", "Bosques y Otoño", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" forest OR autumn OR trees", isProOnly = true),
+    MuseumCollection("wiki_aurora", "Auroras y Cielos", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" aurora OR milky way OR night sky", isProOnly = true),
+    MuseumCollection("wiki_castles", "Castillos y Palacios", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" castle OR palace", isProOnly = true),
+    MuseumCollection("wiki_flowers", "Flores y Jardines", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" flower OR garden OR tulip", isProOnly = true),
+    MuseumCollection("wiki_japan", "Japón y Oriente", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" japan OR tokyo OR kyoto", isProOnly = true),
+    MuseumCollection("wiki_deserts", "Desiertos y Cañones", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" desert OR dunes OR canyon", isProOnly = true)
 )
 
 val WorldMuseums = WorldCollections
@@ -77,7 +74,7 @@ val DefaultDifficulties = listOf(
     DifficultyLevel("256", "256 piezas", 16, 16, "Tablet / PC", isProOnly = true),
     DifficultyLevel("400", "400 piezas", 20, 20, "PC / Tablet", isProOnly = true),
     DifficultyLevel("625", "625 piezas", 25, 25, "PC / Tablet", isProOnly = true),
-    DifficultyLevel("1000", "1000 piezas", 25, 40, "Museo · PC / Tablet", isProOnly = true)
+    DifficultyLevel("1000", "1000 piezas", 25, 40, "Ultra · PC / Tablet", isProOnly = true)
 )
 
 data class BoardTheme(
@@ -93,49 +90,49 @@ data class BoardTheme(
 
 val DefaultBoardThemes = listOf(
     BoardTheme(
-        id = "walnut",
-        name = "Madera de Nogal",
-        backgroundColor = Color(0xFF2B1E16),
-        boardSurfaceColor = Color(0xFF3B2A1F),
-        frameColor = Color(0xFF8C6239),
-        gridLineColor = Color(0x33D7B899),
-        isDark = true
+        id = "studio_light",
+        name = "Luz Moderna",
+        backgroundColor = Color(0xFFE8EEF6),
+        boardSurfaceColor = Color(0xFFF8FAFD),
+        frameColor = Color(0xFFCBD5E1),
+        gridLineColor = Color(0x30475569),
+        isDark = false
     ),
     BoardTheme(
-        id = "felt",
-        name = "Tapete Clásico",
-        backgroundColor = Color(0xFF143627),
-        boardSurfaceColor = Color(0xFF1B4734),
-        frameColor = Color(0xFFA67C52),
-        gridLineColor = Color(0x3399D5B8),
-        isDark = true
+        id = "warm_sand",
+        name = "Arena Luminosa",
+        backgroundColor = Color(0xFFEEECE6),
+        boardSurfaceColor = Color(0xFFFAF9F5),
+        frameColor = Color(0xFFD6CEC0),
+        gridLineColor = Color(0x2E57534E),
+        isDark = false
     ),
     BoardTheme(
-        id = "gallery",
-        name = "Galería Oscura",
-        backgroundColor = Color(0xFF121318),
-        boardSurfaceColor = Color(0xFF1C1E26),
-        frameColor = Color(0xFF4A4E5A),
-        gridLineColor = Color(0x28FFFFFF),
-        isDark = true
+        id = "sky_breeze",
+        name = "Cielo Claro",
+        backgroundColor = Color(0xFFE0F0FA),
+        boardSurfaceColor = Color(0xFFF2F9FF),
+        frameColor = Color(0xFF93C5FD),
+        gridLineColor = Color(0x2E0369A1),
+        isDark = false
     ),
     BoardTheme(
-        id = "canvas",
-        name = "Lienzo Crema",
-        backgroundColor = Color(0xFFEAE3D5),
-        boardSurfaceColor = Color(0xFFF6F2EA),
-        frameColor = Color(0xFFB39B7D),
-        gridLineColor = Color(0x285A4B3C),
-        isDark = false,
+        id = "midnight_slate",
+        name = "Pizarra Nocturna",
+        backgroundColor = Color(0xFF0B1220),
+        boardSurfaceColor = Color(0xFF131D33),
+        frameColor = Color(0xFF334155),
+        gridLineColor = Color(0x2894A3B8),
+        isDark = true,
         isProOnly = true
     ),
     BoardTheme(
-        id = "midnight",
-        name = "Azul Noche",
-        backgroundColor = Color(0xFF0E1729),
-        boardSurfaceColor = Color(0xFF16233D),
-        frameColor = Color(0xFF5D76A9),
-        gridLineColor = Color(0x30A5C0F0),
+        id = "emerald_glass",
+        name = "Esmeralda Oscuro",
+        backgroundColor = Color(0xFF0A1F1C),
+        boardSurfaceColor = Color(0xFF102E29),
+        frameColor = Color(0xFF10B981),
+        gridLineColor = Color(0x2834D399),
         isDark = true,
         isProOnly = true
     )

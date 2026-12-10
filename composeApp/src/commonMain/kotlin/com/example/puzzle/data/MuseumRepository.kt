@@ -61,28 +61,28 @@ object MuseumRepository {
         } else {
             emptyList()
         }
-        val wikiLandscape = runCatching {
+        val wikiQuality = runCatching {
             queryWikimedia(
-                rawSearch = "filetype:bitmap $trimmed",
-                museumLabel = "Galería 16:9",
+                rawSearch = "filetype:bitmap incategory:\"Quality images\" $trimmed",
+                museumLabel = "Galería Quality HD",
                 onlyLandscape = true,
                 offset = offset
             )
         }.getOrDefault(emptyList())
-        val wikiFallback = if (wikiLandscape.size + nasaResults.size + pixabayResults.size >= 8) {
+        val wikiFallback = if (wikiQuality.size + nasaResults.size + pixabayResults.size >= 8) {
             emptyList()
         } else {
             runCatching {
                 queryWikimedia(
                     rawSearch = "filetype:bitmap $trimmed",
-                    museumLabel = "Galería Mundial",
-                    onlyLandscape = false,
+                    museumLabel = "Galería HD 16:9",
+                    onlyLandscape = true,
                     offset = offset
                 )
             }.getOrDefault(emptyList())
         }
 
-        val combined = (pixabayResults + wikiLandscape + nasaResults + wikiFallback)
+        val combined = (pixabayResults + wikiQuality + nasaResults + wikiFallback)
             .distinctBy { it.title.lowercase() }
         if (combined.isNotEmpty()) {
             searchCache[cacheKey] = combined
@@ -177,6 +177,20 @@ object MuseumRepository {
         return items
     }
 
+    private val junkKeywords = listOf(
+        "diagram", "chart", "graph", "logo", "icon", "flag", "locator",
+        "screenshot", "scan", "document", "stub", "banner", "coat of arms",
+        "emblem", "signature", "badge", "patch", "briefing", "conference",
+        "ceremony", "award", "signing", "blueprint", "schematic", "portrait"
+    )
+
+    private fun isGoodPuzzleTitle(title: String): Boolean {
+        val lower = title.lowercase()
+        if (junkKeywords.any { lower.contains(it) }) return false
+        if (lower.startsWith("img ") || lower.startsWith("dsc ") || lower.startsWith("dscn")) return false
+        return true
+    }
+
     @Suppress("UNCHECKED_CAST")
     private suspend fun queryNasa(query: String, limit: Int = 100, page: Int = 1): List<Painting> {
         val encoded = encodeUrlParam(query)
@@ -194,20 +208,22 @@ object MuseumRepository {
             val meta = dataList.firstOrNull() as? Map<String, Any?> ?: continue
             val links = item["links"] as? List<Any?> ?: continue
             val linkObj = links.firstOrNull() as? Map<String, Any?> ?: continue
-            val thumbHref = (linkObj["href"] as? String)?.takeIf { it.startsWith("http") } ?: continue
+            val thumbHref = (linkObj["href"] as? String)?.takeIf {
+                it.startsWith("http") && (it.endsWith(".jpg", true) || it.endsWith(".jpeg", true))
+            } ?: continue
             val nasaId = (meta["nasa_id"] as? String)?.takeIf { it.isNotBlank() } ?: thumbHref
-            val title = (meta["title"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: continue
+            val title = (meta["title"] as? String)?.trim()?.takeIf { it.isNotBlank() && isGoodPuzzleTitle(it) } ?: continue
             val center = (meta["center"] as? String)?.trim()?.takeIf { it.isNotBlank() } ?: "NASA"
             val year = (meta["date_created"] as? String)?.take(4) ?: "NASA"
             val desc = stripHtml(meta["description"] as? String)?.take(420)
-                ?: "Fotografía espacial de dominio público de la NASA."
+                ?: "Fotografía espacial HD de la NASA."
             items.add(
                 Painting(
                     id = "nasa_$nasaId",
                     title = title,
                     artist = center,
                     year = year,
-                    museum = "NASA Image Library",
+                    museum = "NASA Espacio HD",
                     style = "Espacio · 16:9",
                     description = desc,
                     story = desc,
@@ -284,28 +300,31 @@ object MuseumRepository {
         for ((pageId, rawPage) in pages) {
             val page = rawPage as? Map<String, Any?> ?: continue
             val rawTitle = page["title"] as? String ?: continue
-            if (rawTitle.endsWith(".svg", ignoreCase = true) || rawTitle.endsWith(".tif", ignoreCase = true)) {
+            if (!(rawTitle.endsWith(".jpg", true) || rawTitle.endsWith(".jpeg", true) || rawTitle.endsWith(".webp", true))) {
                 continue
             }
+            val cleanTitle = cleanCommonsTitle(rawTitle)
+            if (!isGoodPuzzleTitle(cleanTitle)) continue
             val infoList = page["imageinfo"] as? List<Any?> ?: continue
             val info = infoList.firstOrNull() as? Map<String, Any?> ?: continue
 
+            val w = (info["width"] as? Number)?.toDouble() ?: 0.0
+            val h = (info["height"] as? Number)?.toDouble() ?: 0.0
+            if (w < 1000.0 || h < 600.0) continue
             if (onlyLandscape) {
-                val w = (info["width"] as? Number)?.toDouble() ?: 0.0
-                val h = (info["height"] as? Number)?.toDouble() ?: 0.0
-                if (w <= 0.0 || h <= 0.0 || (w / h) < 1.35) continue
+                val ratio = w / h
+                if (ratio < 1.25 || ratio > 2.35) continue
             }
 
             val thumbUrl = info["thumburl"] as? String
             val fullUrl = info["url"] as? String
             val boardUrl = thumbUrl ?: fullUrl ?: continue
 
-            val cleanTitle = cleanCommonsTitle(rawTitle)
             val extMeta = info["extmetadata"] as? Map<String, Any?>
-            val metaArtist = extractMetaText(extMeta, "Artist")?.take(80) ?: "Colección abierta"
+            val metaArtist = extractMetaText(extMeta, "Artist")?.take(80) ?: "Colección HD"
             val metaYear = extractMetaText(extMeta, "DateTimeOriginal")?.take(32) ?: "Dominio público"
             val metaDesc = extractMetaText(extMeta, "ImageDescription")?.take(420)
-                ?: "Imagen obtenida de $museumLabel a través de Wikimedia Commons."
+                ?: "Fotografía HD de $museumLabel."
             items.add(
                 Painting(
                     id = "wiki_$pageId",

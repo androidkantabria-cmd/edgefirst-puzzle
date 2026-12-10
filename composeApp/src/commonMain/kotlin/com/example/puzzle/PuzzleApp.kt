@@ -1,7 +1,7 @@
 package com.example.puzzle
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -34,13 +34,22 @@ private data class ActiveGameSession(
     val onlineRoom: OnlineRoomState? = null
 )
 
-private val MuseumColorScheme = darkColorScheme(
-    primary = Color(0xFFE0B46B),
-    onPrimary = Color(0xFF281A04),
-    secondary = Color(0xFF9EC5AB),
-    background = Color(0xFF141210),
-    surface = Color(0xFF1E1B18),
-    surfaceVariant = Color(0xFF2D2823)
+private val PanoraMixColorScheme = lightColorScheme(
+    primary = Color(0xFF0284C7),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE0F2FE),
+    onPrimaryContainer = Color(0xFF0C4A6E),
+    secondary = Color(0xFF0D9488),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFCCFBF1),
+    onSecondaryContainer = Color(0xFF134E4A),
+    tertiary = Color(0xFFD97706),
+    background = Color(0xFFF3F6FB),
+    onBackground = Color(0xFF0F172A),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF0F172A),
+    surfaceVariant = Color(0xFFE6EDF6),
+    onSurfaceVariant = Color(0xFF475569)
 )
 
 data class FullscreenController(
@@ -53,7 +62,7 @@ val LocalShowInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 fun PuzzleApp(externalProSignal: Int = 0) {
-    MaterialTheme(colorScheme = MuseumColorScheme) {
+    MaterialTheme(colorScheme = PanoraMixColorScheme) {
         val initialProgress = remember { GameSaveRepository.loadPlayerProgress() }
         var unlockedIds by remember { mutableStateOf(initialProgress.unlockedIds) }
         var hintsRemaining by remember { mutableIntStateOf(initialProgress.hintsRemaining) }

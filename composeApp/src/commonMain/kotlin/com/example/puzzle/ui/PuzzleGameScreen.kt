@@ -602,7 +602,7 @@ fun PuzzleGameScreen(
                                 onClick = { showThemeMenu = true },
                                 shape = RoundedCornerShape(18.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                border = BorderStroke(1.dp, Color(0xFF4A3F32))
+                                border = BorderStroke(1.dp, Color(0xFFCBD5E1))
                             ) {
                                 Box(modifier = Modifier.padding(8.dp)) {
                                     Icon(
@@ -637,7 +637,7 @@ fun PuzzleGameScreen(
                                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                             border = BorderStroke(
                                 1.dp,
-                                if (showGhost) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else Color(0xFF4A3F32)
+                                if (showGhost) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else Color(0xFFCBD5E1)
                             ),
                             modifier = Modifier.padding(horizontal = 2.dp)
                         ) {
@@ -690,7 +690,7 @@ fun PuzzleGameScreen(
                                 onClick = fullscreen.onToggle,
                                 shape = RoundedCornerShape(18.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                border = BorderStroke(1.dp, Color(0xFF4A3F32)),
+                                border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
                                 modifier = Modifier.padding(start = 2.dp)
                             ) {
                                 Box(modifier = Modifier.padding(8.dp)) {
@@ -707,7 +707,7 @@ fun PuzzleGameScreen(
                                 onClick = { showTopBarOnDesktop = false },
                                 shape = RoundedCornerShape(18.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                border = BorderStroke(1.dp, Color(0xFF4A3F32)),
+                                border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
                                 modifier = Modifier.padding(start = 4.dp)
                             ) {
                                 Text(
@@ -747,7 +747,7 @@ fun PuzzleGameScreen(
                     else -> "🏁 Ganó ${opp?.name ?: "el rival"}"
                 }
                 Surface(
-                    color = Color(0xFF181512).copy(alpha = 0.88f),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                     shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f)),
                     modifier = Modifier
@@ -775,7 +775,7 @@ fun PuzzleGameScreen(
                             },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFFF3ECE2)
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -995,7 +995,7 @@ fun PuzzleGameScreen(
                                 srcSize = cropSrcSize,
                                 dstOffset = IntOffset.Zero,
                                 dstSize = IntSize(boardWidth.roundToInt(), boardHeight.roundToInt()),
-                                alpha = 0.20f
+                                alpha = 0.28f
                             )
                         }
 
@@ -1130,9 +1130,9 @@ fun PuzzleGameScreen(
 
                 // Zoom controls overlay (handy on Desktop & for 1000-piece puzzles)
                 Surface(
-                    color = Color(0xFF1B1714).copy(alpha = 0.92f),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                     shape = RoundedCornerShape(24.dp),
-                    border = BorderStroke(1.dp, Color(0xFF4A3F32)),
+                    border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
                     tonalElevation = 4.dp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -1291,9 +1291,9 @@ fun PuzzleGameScreen(
 
                     if (!showTopBarOnDesktop) {
                         Surface(
-                            color = Color(0xFF181512).copy(alpha = 0.78f),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
                             shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, Color(0xFF4A3F32)),
+                            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .padding(8.dp)
@@ -1305,7 +1305,7 @@ fun PuzzleGameScreen(
                             ) {
                                 Text(
                                     text = "←",
-                                    color = Color(0xFFE8DFD3),
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier
@@ -1314,7 +1314,7 @@ fun PuzzleGameScreen(
                                 )
                                 Text(
                                     text = "$placedCount/${pieces.size} · ${formatTime(elapsedSeconds)}",
-                                    color = Color(0xFFE8DFD3),
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -1372,9 +1372,9 @@ fun PuzzleGameScreen(
 
                         // Compact bottom-right BrainsBreaker-style boxes & group-move dock
                         Surface(
-                            color = Color(0xFF181512).copy(alpha = 0.94f),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, Color(0xFF4A3F32)),
+                            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
                             shadowElevation = 6.dp
                         ) {
                             Row(
@@ -1451,7 +1451,7 @@ fun PuzzleGameScreen(
                                             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
                                         border = BorderStroke(
                                             1.dp,
-                                            if (isSel) MaterialTheme.colorScheme.primary else Color(0xFF4A3F32)
+                                            if (isSel) MaterialTheme.colorScheme.primary else Color(0xFFCBD5E1)
                                         )
                                     ) {
                                         Row(
@@ -1685,7 +1685,7 @@ fun PuzzleGameScreen(
                     if (!isPro) showInterstitialAd?.invoke()
                     onBack()
                 }) {
-                    Text("Elegir otra obra")
+                    Text("Elegir otro puzzle")
                 }
             },
             dismissButton = {
@@ -1745,11 +1745,11 @@ private fun PieceTrayPanel(
     val scrollScope = rememberCoroutineScope()
 
     Surface(
-        color = Color(0xFF181512).copy(alpha = 0.96f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
         shape = if (isSidePanel) RoundedCornerShape(14.dp) else RoundedCornerShape(0.dp),
         tonalElevation = 8.dp,
         shadowElevation = if (isSidePanel) 10.dp else 0.dp,
-        border = BorderStroke(1.dp, Color(0xFF4A3F32)),
+        border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
         modifier = if (isSidePanel) Modifier.width(310.dp).heightIn(max = 265.dp) else Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(vertical = 8.dp)) {
@@ -1943,7 +1943,7 @@ private fun TrayGroupPill(
             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
         border = BorderStroke(
             width = 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else Color(0xFF4A3F32)
+            color = if (selected) MaterialTheme.colorScheme.primary else Color(0xFFCBD5E1)
         )
     ) {
         Text(

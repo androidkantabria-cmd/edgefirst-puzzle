@@ -115,8 +115,8 @@ fun GalleryScreen(
     onStartPuzzle: (Painting, DifficultyLevel, BoardTheme, Boolean, Boolean) -> Unit,
     onStartOnlineMatch: (OnlineRoomState, Painting, DifficultyLevel) -> Unit = { _, _, _ -> }
 ) {
-    var activeTab by remember { mutableIntStateOf(0) } // 0 = Destacadas (Offline), 1 = Galería (+1000 HD)
-    var selectedMuseum by remember { mutableStateOf<MuseumCollection?>(WorldCollections.first()) }
+    var activeTab by remember { mutableIntStateOf(1) } // 0 = Pack Offline, 1 = Galería HD (+1000)
+    var selectedMuseum by remember { mutableStateOf<MuseumCollection?>(WorldCollections.getOrNull(2) ?: WorldCollections.first()) }
     var searchQuery by remember { mutableStateOf("") }
     var museumPaintings by remember { mutableStateOf<List<Painting>>(emptyList()) }
     var currentPage by remember { mutableIntStateOf(1) }
@@ -289,12 +289,12 @@ fun GalleryScreen(
                         Tab(
                             selected = activeTab == 0,
                             onClick = { activeTab = 0 },
-                            text = { Text("Destacadas (Offline)") }
+                            text = { Text("Pack Offline") }
                         )
                         Tab(
                             selected = activeTab == 1,
                             onClick = { activeTab = 1 },
-                            text = { Text("Galería (+1000 HD)") }
+                            text = { Text("Galería HD (+1000)") }
                         )
                     }
                 }
@@ -355,7 +355,7 @@ fun GalleryScreen(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     placeholder = {
-                        Text("Buscar paisajes, NASA, ciudades, Goya, Van Gogh...")
+                        Text("Buscar paisajes, playas, rascacielos, coches, barcos, mapas...")
                     },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -402,7 +402,7 @@ fun GalleryScreen(
                             "Montañas", "Valles", "Mapas", "Atardecer",
                             "Bosques", "Océano", "Auroras", "Animales",
                             "Castillos", "Cómics Clásicos", "París", "Tokio",
-                            "Flores", "Planetas", "Pintura Clásica"
+                            "Flores", "Planetas"
                         )
                     }
                     LazyRow(
