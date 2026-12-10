@@ -34,19 +34,39 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BeachAccess
+import androidx.compose.material.icons.filled.Castle
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
+import androidx.compose.material.icons.filled.DirectionsBoat
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Park
+import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -54,6 +74,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -76,6 +97,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -84,12 +106,18 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.puzzle.data.CustomPhotoStore
+import com.example.puzzle.data.DailyChallengeInfo
 import com.example.puzzle.data.GumroadConfig
 import com.example.puzzle.data.MuseumRepository
 import com.example.puzzle.data.OnlineMatchRepository
 import com.example.puzzle.data.OnlineRoomState
 import com.example.puzzle.data.PaintingCatalog
+import com.example.puzzle.data.SharedPuzzleData
+import com.example.puzzle.i18n.AppLanguage
+import com.example.puzzle.i18n.LocalAppLanguage
+import com.example.puzzle.i18n.LocalAppStrings
 import com.example.puzzle.model.BoardTheme
+import com.example.puzzle.model.CutStyle
 import com.example.puzzle.model.DefaultBoardThemes
 import com.example.puzzle.model.DefaultDifficulties
 import com.example.puzzle.model.DifficultyLevel
@@ -109,15 +137,26 @@ fun GalleryScreen(
     unlockedIds: Set<String>,
     hintsRemaining: Int,
     savedGame: SavedPuzzleGame?,
+    soundEnabled: Boolean = true,
+    playerDisplayName: String = "Jugador",
+    onChangeLanguage: (AppLanguage) -> Unit = {},
+    onToggleSound: (Boolean) -> Unit = {},
+    onChangePlayerName: (String) -> Unit = {},
     onActivatePro: () -> Unit,
     onResumeSavedGame: (SavedPuzzleGame) -> Unit,
     onDiscardSavedGame: () -> Unit,
-    onStartPuzzle: (Painting, DifficultyLevel, BoardTheme, Boolean, Boolean) -> Unit,
-    onStartOnlineMatch: (OnlineRoomState, Painting, DifficultyLevel) -> Unit = { _, _, _ -> }
+    onStartPuzzle: (Painting, DifficultyLevel, BoardTheme, Boolean, Boolean, CutStyle) -> Unit,
+    onStartDailyChallenge: (DailyChallengeInfo, Painting, DifficultyLevel, String) -> Unit = { _, _, _, _ -> },
+    onStartSharedPuzzle: (SharedPuzzleData, Painting, DifficultyLevel) -> Unit = { _, _, _ -> },
+    onStartOnlineMatch: (OnlineRoomState, Painting, DifficultyLevel, String) -> Unit = { _, _, _, _ -> }
 ) {
+    val strings = LocalAppStrings.current
+    val currentLanguage = LocalAppLanguage.current
+
     var activeTab by remember { mutableIntStateOf(1) } // 0 = Pack Offline, 1 = Galería HD (+1000)
-    var selectedMuseum by remember { mutableStateOf<MuseumCollection?>(WorldCollections.getOrNull(2) ?: WorldCollections.first()) }
+    var selectedMuseum by remember { mutableStateOf<MuseumCollection?>(null) } // null = Explore Collections visual view
     var searchQuery by remember { mutableStateOf("") }
+    var activeSearchTerm by remember { mutableStateOf("") }
     var museumPaintings by remember { mutableStateOf<List<Painting>>(emptyList()) }
     var currentPage by remember { mutableIntStateOf(1) }
     var isLoadingMore by remember { mutableStateOf(false) }
@@ -128,14 +167,24 @@ fun GalleryScreen(
     var showProDialog by remember { mutableStateOf(false) }
     var showCoffeeDialog by remember { mutableStateOf(false) }
     var showOnlineDialog by remember { mutableStateOf(false) }
+    var showDailyDialog by remember { mutableStateOf(false) }
+    var showShareCodeDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+
+    var dailyInfo by remember { mutableStateOf<DailyChallengeInfo?>(null) }
+    val (dailyStreak, _) = remember(savedGame, showDailyDialog) { GameSaveRepository.loadDailyStreak() }
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        dailyInfo = OnlineMatchRepository.fetchDailyChallenge()
+    }
 
     val photoPicker = rememberPhotoPickerLauncher { bitmap, fileName ->
         val customId = CustomPhotoStore.register(bitmap)
         selectedPainting = Painting(
             id = customId,
             title = fileName.ifBlank { "Mi foto" },
-            artist = "Tu galería / archivo",
+            artist = "Galería / archivo",
             year = "Personalizada",
             museum = "Imagen propia",
             style = "Foto propia",
@@ -150,6 +199,8 @@ fun GalleryScreen(
             showProDialog = true
             return
         }
+        activeTab = 1
+        activeSearchTerm = ""
         selectedMuseum = museum
         currentPage = 1
         isLoadingMuseum = true
@@ -159,16 +210,22 @@ fun GalleryScreen(
             museumPaintings = res
             isLoadingMuseum = false
             if (res.isEmpty()) {
-                museumError = "No se pudieron cargar imágenes de ${museum.name}. Verifica tu conexión."
+                museumError = "No se pudieron cargar imágenes de ${strings.collectionName(museum.id, museum.name)}."
             }
         }
     }
 
-    fun runSearch() {
-        val q = searchQuery.trim()
-        if (q.isEmpty()) return
+    fun runSearch(explicitQuery: String? = null) {
+        val q = (explicitQuery ?: searchQuery).trim()
+        if (q.isEmpty()) {
+            activeSearchTerm = ""
+            if (selectedMuseum == null) museumPaintings = emptyList()
+            return
+        }
+        searchQuery = q
         activeTab = 1
         selectedMuseum = null
+        activeSearchTerm = q
         currentPage = 1
         isLoadingMuseum = true
         museumError = null
@@ -188,7 +245,7 @@ fun GalleryScreen(
         isLoadingMore = true
         coroutineScope.launch {
             val extra = selectedMuseum?.let { MuseumRepository.fetchMuseumPaintings(it, page = nextPage) }
-                ?: MuseumRepository.searchPaintings(searchQuery.trim(), page = nextPage)
+                ?: MuseumRepository.searchPaintings(activeSearchTerm.ifBlank { searchQuery.trim() }, page = nextPage)
             if (extra.isNotEmpty()) {
                 currentPage = nextPage
                 museumPaintings = (museumPaintings + extra).distinctBy { it.id }
@@ -197,64 +254,96 @@ fun GalleryScreen(
         }
     }
 
-    LaunchedEffect(activeTab) {
-        if (activeTab == 1 && museumPaintings.isEmpty() && !isLoadingMuseum) {
-            selectedMuseum?.let { loadMuseum(it) }
-        }
-    }
-
     Scaffold(
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 tonalElevation = 2.dp,
+                shadowElevation = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
                     Row(
                         modifier = Modifier
                             .statusBarsPadding()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Extension,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(Modifier.width(12.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.size(38.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Extension,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "PanoraMix Puzzle",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
+                                text = strings.appTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = if (isPro) "Edición Pro · Sin anuncios" else "Versión Free · Con anuncios",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = if (isPro) strings.proEdition else strings.freeEdition,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
                             )
                         }
-                        IconButton(onClick = { showOnlineDialog = true }) {
+
+                        HeaderActionPill(
+                            icon = Icons.Default.EmojiEvents,
+                            label = strings.dailyBtn,
+                            tint = Color(0xFFD97706),
+                            onClick = { showDailyDialog = true }
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        HeaderActionPill(
+                            icon = Icons.Default.Groups,
+                            label = strings.onlineBtn,
+                            tint = MaterialTheme.colorScheme.secondary,
+                            onClick = { showOnlineDialog = true }
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        IconButton(onClick = { showShareCodeDialog = true }, modifier = Modifier.size(36.dp)) {
                             Icon(
-                                imageVector = Icons.Default.Public,
-                                contentDescription = "Competición Online 1v1",
-                                tint = MaterialTheme.colorScheme.secondary
+                                imageVector = Icons.Default.Share,
+                                contentDescription = strings.codeBtn,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                        IconButton(onClick = { photoPicker.launch() }) {
+                        IconButton(onClick = { photoPicker.launch() }, modifier = Modifier.size(36.dp)) {
                             Icon(
                                 imageVector = Icons.Default.AddPhotoAlternate,
-                                contentDescription = "Elegir foto propia",
-                                tint = MaterialTheme.colorScheme.primary
+                                contentDescription = strings.photoBtn,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                        IconButton(onClick = { showCoffeeDialog = true }) {
+                        IconButton(onClick = { showSettingsDialog = true }, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = strings.settingsBtn,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        IconButton(onClick = { showCoffeeDialog = true }, modifier = Modifier.size(34.dp)) {
                             Icon(
                                 imageVector = Icons.Default.LocalCafe,
-                                contentDescription = "Invítame a un café",
-                                tint = MaterialTheme.colorScheme.primary
+                                contentDescription = "Café",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                         Spacer(Modifier.width(4.dp))
@@ -265,19 +354,19 @@ fun GalleryScreen(
                             tonalElevation = 2.dp
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Star,
                                     contentDescription = null,
                                     tint = if (isPro) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.size(16.dp)
+                                    modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = if (isPro) "PRO" else "Hazte Pro",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    text = if (isPro) strings.proBadge else strings.goPro,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isPro) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer
                                 )
@@ -289,12 +378,12 @@ fun GalleryScreen(
                         Tab(
                             selected = activeTab == 0,
                             onClick = { activeTab = 0 },
-                            text = { Text("Pack Offline") }
+                            text = { Text(strings.tabOffline) }
                         )
                         Tab(
                             selected = activeTab == 1,
                             onClick = { activeTab = 1 },
-                            text = { Text("Galería HD (+1000)") }
+                            text = { Text(strings.tabGalleryHd) }
                         )
                     }
                 }
@@ -306,29 +395,29 @@ fun GalleryScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (savedGame != null && activeTab == 0) {
+            if (savedGame != null) {
                 Card(
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Partida guardada",
-                                style = MaterialTheme.typography.labelMedium,
+                                text = strings.savedGameTitle,
+                                style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = "${savedGame.painting.title} (${savedGame.placedCount}/${savedGame.totalPieces} piezas)",
+                                text = "${savedGame.painting.title} (${savedGame.placedCount}/${savedGame.totalPieces})",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 maxLines = 1,
@@ -336,14 +425,16 @@ fun GalleryScreen(
                             )
                         }
                         TextButton(onClick = onDiscardSavedGame) {
-                            Text("Descartar")
+                            Text(strings.discardBtn)
                         }
                         Button(onClick = { onResumeSavedGame(savedGame) }) {
-                            Text("Continuar")
+                            Text(strings.continueBtn)
                         }
                     }
                 }
             }
+
+            // Capsule modern search bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -355,148 +446,231 @@ fun GalleryScreen(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     placeholder = {
-                        Text("Buscar paisajes, playas, rascacielos, coches, barcos, mapas...")
+                        Text(strings.searchHint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty() || activeSearchTerm.isNotEmpty()) {
+                            IconButton(onClick = {
+                                searchQuery = ""
+                                activeSearchTerm = ""
+                                if (selectedMuseum == null) {
+                                    museumPaintings = emptyList()
+                                    museumError = null
+                                }
+                            }) {
+                                Icon(Icons.Default.Close, contentDescription = "Limpiar")
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(28.dp),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { runSearch() }),
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = { runSearch() }) {
-                    Icon(Icons.Default.Search, contentDescription = "Buscar")
+                Button(
+                    onClick = { runSearch() },
+                    shape = RoundedCornerShape(24.dp),
+                    modifier = Modifier.height(50.dp)
+                ) {
+                    Icon(Icons.Default.Search, contentDescription = strings.searchHint)
                 }
             }
 
-            if (activeTab == 1) {
-                Column(
+            val isExploreHome = activeTab == 1 && selectedMuseum == null && activeSearchTerm.isBlank()
+
+            if (activeTab == 1 && !isExploreHome) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        onClick = {
+                            selectedMuseum = null
+                            activeSearchTerm = ""
+                            searchQuery = ""
+                            museumPaintings = emptyList()
+                            museumError = null
+                        },
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, Color(0xFFCBD5E1))
                     ) {
-                        items(WorldCollections, key = { it.id }) { museum ->
-                            val locked = museum.isProOnly && !isPro
-                            FilterChip(
-                                selected = selectedMuseum?.id == museum.id,
-                                onClick = { loadMuseum(museum) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = if (locked) Icons.Default.Lock else Icons.Default.Collections,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                },
-                                label = { Text("${museum.name} · ${museum.city}") }
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = strings.backToCollections,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }
 
-                    val famousTopics = remember {
-                        listOf(
-                            "Nebulosa NASA", "Paisaje 16:9", "Rascacielos", "Playas",
-                            "Islas", "Barcos", "Coches", "Motos",
-                            "Montañas", "Valles", "Mapas", "Atardecer",
-                            "Bosques", "Océano", "Auroras", "Animales",
-                            "Castillos", "Cómics Clásicos", "París", "Tokio",
-                            "Flores", "Planetas"
-                        )
-                    }
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        items(famousTopics) { topic ->
+                        items(WorldCollections.take(10), key = { it.id }) { col ->
                             FilterChip(
-                                selected = selectedMuseum == null && searchQuery.equals(topic, ignoreCase = true),
-                                onClick = {
-                                    searchQuery = topic
-                                    runSearch()
-                                },
-                                label = { Text(topic) }
+                                selected = selectedMuseum?.id == col.id,
+                                onClick = { loadMuseum(col) },
+                                label = { Text(strings.collectionName(col.id, col.name)) }
                             )
                         }
                     }
                 }
             }
 
-            val localFiltered = remember(searchQuery) {
-                val q = searchQuery.trim().lowercase()
-                if (q.isEmpty()) PaintingCatalog.paintings
-                else PaintingCatalog.paintings.filter { p ->
-                    p.title.lowercase().contains(q) ||
-                        p.artist.lowercase().contains(q) ||
-                        p.museum.lowercase().contains(q) ||
-                        p.style.lowercase().contains(q)
-                }
-            }
-            val displayedPaintings = if (activeTab == 0) localFiltered else museumPaintings
-
-            if (activeTab == 1 && isLoadingMuseum) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        CircularProgressIndicator()
-                        Text("Cargando galería HD...", style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            } else if (activeTab == 1 && museumError != null && displayedPaintings.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
-                    contentAlignment = Alignment.Center
+            if (isExploreHome) {
+                // Modern Explore Home with Daily Challenge Hero Card + Iconic Visual Collection Tiles
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 195.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Text(
-                            text = museumError ?: "",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        DailyChallengeHeroCard(
+                            dailyInfo = dailyInfo,
+                            streak = dailyStreak,
+                            onPlayToday = {
+                                val resolvedDaily = dailyInfo ?: DailyChallengeInfo(
+                                    dateKey = "hoy",
+                                    seed = 20261210,
+                                    paintingIndex = 0,
+                                    difficultyId = "36"
+                                )
+                                val p = PaintingCatalog.paintings[resolvedDaily.paintingIndex % PaintingCatalog.paintings.size]
+                                val diff = DefaultDifficulties.firstOrNull { it.id == resolvedDaily.difficultyId }
+                                    ?: DefaultDifficulties[4]
+                                onStartDailyChallenge(resolvedDaily, p, diff, playerDisplayName)
+                            },
+                            onOpenLeaderboard = { showDailyDialog = true }
                         )
-                        Button(onClick = { selectedMuseum?.let { loadMuseum(it) } ?: runSearch() }) {
-                            Text("Reintentar")
+                    }
+
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                        ) {
+                            Text(
+                                text = strings.exploreCollectionsTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                text = "${WorldCollections.size} temas",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
+                    }
+
+                    items(WorldCollections, key = { it.id }) { collection ->
+                        val locked = collection.isProOnly && !isPro
+                        ModernCollectionCard(
+                            collection = collection,
+                            localizedName = strings.collectionName(collection.id, collection.name),
+                            locked = locked,
+                            onClick = { loadMuseum(collection) }
+                        )
                     }
                 }
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 240.dp),
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(displayedPaintings, key = { it.id }) { painting ->
-                        val isUnlocked = isPro || painting.isUnlockedByDefault || painting.id in unlockedIds
-                        PaintingCard(
-                            painting = painting,
-                            isUnlocked = isUnlocked,
-                            onClick = {
-                                if (isUnlocked) {
-                                    selectedPainting = painting
-                                } else {
-                                    showProDialog = true
-                                }
-                            }
-                        )
+                val localFiltered = remember(searchQuery) {
+                    val q = searchQuery.trim().lowercase()
+                    if (q.isEmpty()) PaintingCatalog.paintings
+                    else PaintingCatalog.paintings.filter { p ->
+                        p.title.lowercase().contains(q) ||
+                            p.artist.lowercase().contains(q) ||
+                            p.museum.lowercase().contains(q) ||
+                            p.style.lowercase().contains(q)
                     }
-                    if (activeTab == 1 && displayedPaintings.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                OutlinedButton(
-                                    onClick = { loadMore() },
-                                    enabled = !isLoadingMore
+                }
+                val displayedPaintings = if (activeTab == 0) localFiltered else museumPaintings
+
+                if (activeTab == 1 && isLoadingMuseum) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CircularProgressIndicator()
+                            Text(strings.loadingGallery, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                } else if (activeTab == 1 && museumError != null && displayedPaintings.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = museumError ?: "",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Button(onClick = { selectedMuseum?.let { loadMuseum(it) } ?: runSearch(activeSearchTerm) }) {
+                                Text(strings.retryBtn)
+                            }
+                        }
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 230.dp),
+                        contentPadding = PaddingValues(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(displayedPaintings, key = { it.id }) { painting ->
+                            val isUnlocked = isPro || painting.isUnlockedByDefault || painting.id in unlockedIds
+                            PaintingCard(
+                                painting = painting,
+                                isUnlocked = isUnlocked,
+                                onClick = {
+                                    if (isUnlocked) {
+                                        selectedPainting = painting
+                                    } else {
+                                        showProDialog = true
+                                    }
+                                }
+                            )
+                        }
+                        if (activeTab == 1 && displayedPaintings.isNotEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Box(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Text(if (isLoadingMore) "Cargando más imágenes..." else "Cargar más imágenes (+50)")
+                                    OutlinedButton(
+                                        onClick = { loadMore() },
+                                        enabled = !isLoadingMore
+                                    ) {
+                                        Text(if (isLoadingMore) strings.loadingMoreBtn else strings.loadMoreBtn)
+                                    }
                                 }
                             }
                         }
@@ -515,9 +689,48 @@ fun GalleryScreen(
                 showProDialog = true
             },
             onDismiss = { selectedPainting = null },
-            onStart = { difficulty, theme, showGhost, enableRotation ->
+            onStart = { difficulty, theme, showGhost, enableRotation, cutStyle ->
                 selectedPainting = null
-                onStartPuzzle(painting, difficulty, theme, showGhost, enableRotation)
+                onStartPuzzle(painting, difficulty, theme, showGhost, enableRotation, cutStyle)
+            }
+        )
+    }
+
+    if (showSettingsDialog) {
+        SettingsDialog(
+            currentLanguage = currentLanguage,
+            soundEnabled = soundEnabled,
+            playerName = playerDisplayName,
+            onChangeLanguage = onChangeLanguage,
+            onToggleSound = onToggleSound,
+            onChangePlayerName = onChangePlayerName,
+            onDismiss = { showSettingsDialog = false }
+        )
+    }
+
+    if (showDailyDialog) {
+        DailyChallengeDialog(
+            dailyInfo = dailyInfo,
+            streak = dailyStreak,
+            defaultPlayerName = playerDisplayName,
+            onRefresh = {
+                coroutineScope.launch { dailyInfo = OnlineMatchRepository.fetchDailyChallenge() }
+            },
+            onDismiss = { showDailyDialog = false },
+            onStartDaily = { resolvedDaily, painting, diff, pName ->
+                showDailyDialog = false
+                onChangePlayerName(pName)
+                onStartDailyChallenge(resolvedDaily, painting, diff, pName)
+            }
+        )
+    }
+
+    if (showShareCodeDialog) {
+        OpenShareCodeDialog(
+            onDismiss = { showShareCodeDialog = false },
+            onOpenShared = { shared, painting, diff ->
+                showShareCodeDialog = false
+                onStartSharedPuzzle(shared, painting, diff)
             }
         )
     }
@@ -539,13 +752,503 @@ fun GalleryScreen(
     if (showOnlineDialog) {
         OnlineCompetitionDialog(
             isPro = isPro,
+            defaultPlayerName = playerDisplayName,
             onDismiss = { showOnlineDialog = false },
-            onStartMatch = { room, painting, difficulty ->
+            onStartMatch = { room, painting, difficulty, pName ->
                 showOnlineDialog = false
-                onStartOnlineMatch(room, painting, difficulty)
+                onChangePlayerName(pName)
+                onStartOnlineMatch(room, painting, difficulty, pName)
             }
         )
     }
+}
+
+@Composable
+private fun HeaderActionPill(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = tint.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.30f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(imageVector = icon, contentDescription = label, tint = tint, modifier = Modifier.size(16.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = tint,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun DailyChallengeHeroCard(
+    dailyInfo: DailyChallengeInfo?,
+    streak: Int,
+    onPlayToday: () -> Unit,
+    onOpenLeaderboard: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val gradient = Brush.linearGradient(
+        colors = listOf(Color(0xFF0F172A), Color(0xFF0369A1), Color(0xFF0D9488))
+    )
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        shadowElevation = 6.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(gradient)
+                .padding(18.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Surface(
+                    color = Color.White.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.size(52.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.EmojiEvents,
+                            contentDescription = null,
+                            tint = Color(0xFFFBBF24),
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = strings.dailyHeroTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Surface(
+                            color = Color(0xFFFBBF24).copy(alpha = 0.22f),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = "🔥 ${strings.streakLabel}: $streak",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFFFDE68A),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = dailyInfo?.dateKey?.let { "${strings.dailyHeroSubtitle} · $it" }
+                            ?: strings.dailyHeroSubtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                OutlinedButton(
+                    onClick = onOpenLeaderboard,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
+                ) {
+                    Text(strings.rankingBtn)
+                }
+                Button(
+                    onClick = onPlayToday,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color(0xFF0F172A)
+                    )
+                ) {
+                    Text(strings.playDailyNow, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+private fun collectionIconFor(id: String): ImageVector = when (id) {
+    "monuments_iconic" -> Icons.Default.AccountBalance
+    "fountains_iconic" -> Icons.Default.WaterDrop
+    "bridges_iconic" -> Icons.Default.Public
+    "wonders_plazas" -> Icons.Default.AutoAwesome
+    "castles_palaces" -> Icons.Default.Castle
+    "wiki_skyscrapers" -> Icons.Default.Apartment
+    "wiki_beaches" -> Icons.Default.BeachAccess
+    "wiki_ships" -> Icons.Default.DirectionsBoat
+    "wiki_cars" -> Icons.Default.DirectionsCar
+    "wiki_mountains" -> Icons.Default.Landscape
+    "nasa_space" -> Icons.Default.Star
+    "wiki_maps" -> Icons.Default.Map
+    "wiki_comics" -> Icons.Default.MenuBook
+    "wiki_animals" -> Icons.Default.Pets
+    "wiki_forests" -> Icons.Default.Park
+    "wiki_flowers" -> Icons.Default.LocalFlorist
+    else -> Icons.Default.Collections
+}
+
+@Composable
+private fun ModernCollectionCard(
+    collection: MuseumCollection,
+    localizedName: String,
+    locked: Boolean,
+    onClick: () -> Unit
+) {
+    val gradient = Brush.linearGradient(
+        colors = listOf(Color(collection.accentStart), Color(collection.accentEnd))
+    )
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(132.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(gradient)
+                .padding(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().align(Alignment.TopStart),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    color = Color.White.copy(alpha = 0.20f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = collectionIconFor(collection.id),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                }
+                Surface(
+                    color = Color.Black.copy(alpha = 0.26f),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        if (locked) {
+                            Icon(Icons.Default.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+                        }
+                        Text(
+                            text = collection.badge,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            Column(modifier = Modifier.align(Alignment.BottomStart)) {
+                Text(
+                    text = localizedName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = collection.city,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsDialog(
+    currentLanguage: AppLanguage,
+    soundEnabled: Boolean,
+    playerName: String,
+    onChangeLanguage: (AppLanguage) -> Unit,
+    onToggleSound: (Boolean) -> Unit,
+    onChangePlayerName: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    var nameDraft by remember(playerName) { mutableStateOf(playerName) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Settings, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(strings.settingsTitle, fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = strings.languageSectionTitle,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AppLanguage.entries.forEach { lang ->
+                        FilterChip(
+                            selected = lang == currentLanguage,
+                            onClick = { onChangeLanguage(lang) },
+                            leadingIcon = if (lang == currentLanguage) {
+                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            } else null,
+                            label = { Text("${lang.shortTag} · ${lang.nativeName}") }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.soundSectionTitle,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = strings.soundSectionSubtitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = soundEnabled, onCheckedChange = onToggleSound)
+                }
+
+                OutlinedTextField(
+                    value = nameDraft,
+                    onValueChange = {
+                        nameDraft = it
+                        onChangePlayerName(it)
+                    },
+                    label = { Text(strings.playerNameLabel) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) {
+                Text(strings.closeBtn)
+            }
+        }
+    )
+}
+
+@Composable
+private fun DailyChallengeDialog(
+    dailyInfo: DailyChallengeInfo?,
+    streak: Int,
+    defaultPlayerName: String,
+    onRefresh: () -> Unit,
+    onDismiss: () -> Unit,
+    onStartDaily: (DailyChallengeInfo, Painting, DifficultyLevel, String) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    var playerName by remember(defaultPlayerName) { mutableStateOf(defaultPlayerName) }
+    val resolvedDaily = dailyInfo ?: DailyChallengeInfo(
+        dateKey = "hoy",
+        seed = 20261210,
+        paintingIndex = 0,
+        difficultyId = "36"
+    )
+    val dailyPainting = PaintingCatalog.paintings[resolvedDaily.paintingIndex % PaintingCatalog.paintings.size]
+    val dailyDiff = DefaultDifficulties.firstOrNull { it.id == resolvedDaily.difficultyId }
+        ?: DefaultDifficulties[4]
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = Color(0xFFD97706))
+                Text(strings.dailyHeroTitle, fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "${dailyPainting.title} · ${dailyDiff.label} (${resolvedDaily.dateKey})",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = "🔥 ${strings.streakLabel}: $streak",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                OutlinedTextField(
+                    value = playerName,
+                    onValueChange = { playerName = it },
+                    label = { Text(strings.yourNameLabel) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(strings.rankingBtn, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = onRefresh) { Text("↻") }
+                }
+                if (resolvedDaily.leaderboard.isEmpty()) {
+                    Text(
+                        text = "Sé el primero en registrar un tiempo hoy.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    resolvedDaily.leaderboard.take(10).forEachIndexed { idx, entry ->
+                        val mins = entry.elapsedSeconds / 60
+                        val secs = entry.elapsedSeconds % 60
+                        val tStr = "${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}"
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("#${idx + 1} ${entry.playerName}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                            Text(tStr, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onStartDaily(resolvedDaily, dailyPainting, dailyDiff, playerName.ifBlank { "Jugador" }) }) {
+                Text(strings.playDailyNow)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(strings.closeBtn) }
+        }
+    )
+}
+
+@Composable
+private fun OpenShareCodeDialog(
+    onDismiss: () -> Unit,
+    onOpenShared: (SharedPuzzleData, Painting, DifficultyLevel) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val scope = rememberCoroutineScope()
+    var codeInput by remember { mutableStateOf("") }
+    var isBusy by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Default.Share, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(strings.enterCodeTitle, fontWeight = FontWeight.Bold)
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = codeInput,
+                    onValueChange = {
+                        codeInput = it.uppercase()
+                        errorMsg = null
+                    },
+                    label = { Text(strings.codeBtn) },
+                    placeholder = { Text("Ej. K7M2PX") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                errorMsg?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = !isBusy && codeInput.isNotBlank(),
+                onClick = {
+                    isBusy = true
+                    errorMsg = null
+                    scope.launch {
+                        val (shared, err) = OnlineMatchRepository.fetchSharedPuzzle(codeInput)
+                        isBusy = false
+                        if (shared != null) {
+                            val painting = Painting(
+                                id = "shared_${shared.code}",
+                                title = shared.title,
+                                artist = shared.artist,
+                                year = "Compartido",
+                                museum = "Código ${shared.code}",
+                                style = CutStyle.fromId(shared.cutStyleId).label,
+                                description = "Puzzle compartido mediante código ${shared.code}",
+                                thumbnailUrl = shared.imageUrl,
+                                imageUrl = shared.imageUrl,
+                                isUnlockedByDefault = true
+                            )
+                            val diff = DefaultDifficulties.firstOrNull { it.id == shared.difficultyId }
+                                ?: DifficultyLevel(shared.difficultyId, "${shared.rows * shared.cols} piezas", shared.rows, shared.cols, "Compartido")
+                            onOpenShared(shared, painting, diff)
+                        } else {
+                            errorMsg = err ?: "No encontrado."
+                        }
+                    }
+                }
+            ) {
+                Text(if (isBusy) "..." else strings.openPuzzleBtn)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(strings.closeBtn) }
+        }
+    )
 }
 
 @Composable
@@ -625,7 +1328,7 @@ private fun ProUpgradeDialog(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Museo Puzzle Pro", fontWeight = FontWeight.Bold)
+                Text("PanoraMix Puzzle Pro", fontWeight = FontWeight.Bold)
             }
         },
         text = {
@@ -636,8 +1339,8 @@ private fun ProUpgradeDialog(
                 Text("Desbloquea la experiencia completa sin anuncios ni suscripciones:")
                 Text(
                     "• Puzzles grandes de 100 hasta 1000 piezas\n" +
-                        "• Todos los museos del mundo y buscador libre\n" +
-                        "• Obras especiales (Klimt, Velázquez) y todos los fondos\n" +
+                        "• Todas las colecciones HD del mundo y buscador libre\n" +
+                        "• Todos los estilos de corte y fondos de tablero\n" +
                         "• Pistas ilimitadas",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -875,12 +1578,20 @@ private fun PuzzleSetupDialog(
     isPro: Boolean,
     onRequestPro: () -> Unit,
     onDismiss: () -> Unit,
-    onStart: (DifficultyLevel, BoardTheme, Boolean, Boolean) -> Unit
+    onStart: (DifficultyLevel, BoardTheme, Boolean, Boolean, CutStyle) -> Unit
 ) {
+    val strings = LocalAppStrings.current
+    val scope = rememberCoroutineScope()
+    @Suppress("DEPRECATION")
+    val clipboard = LocalClipboardManager.current
+
     var selectedDifficulty by remember { mutableStateOf(DefaultDifficulties[2]) }
     var selectedTheme by remember { mutableStateOf(DefaultBoardThemes[0]) }
+    var selectedCutStyle by remember { mutableStateOf(CutStyle.CLASSIC) }
     var showGhost by remember { mutableStateOf(true) }
     var enableRotation by remember { mutableStateOf(true) }
+    var shareStatus by remember { mutableStateOf<String?>(null) }
+    var isSharing by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -908,7 +1619,7 @@ private fun PuzzleSetupDialog(
                 )
 
                 Text(
-                    text = "Dificultad (${selectedDifficulty.rows}×${selectedDifficulty.cols} · ${selectedDifficulty.recommendedFor})",
+                    text = "${strings.difficultyTitle} (${selectedDifficulty.rows}×${selectedDifficulty.cols} · ${selectedDifficulty.recommendedFor})",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -938,7 +1649,28 @@ private fun PuzzleSetupDialog(
                 }
 
                 Text(
-                    text = "Fondo del tablero: ${selectedTheme.name}",
+                    text = strings.cutStyleTitle,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CutStyle.entries.forEach { style ->
+                        FilterChip(
+                            selected = style == selectedCutStyle,
+                            onClick = {
+                                selectedCutStyle = style
+                                if (style == CutStyle.EXPERT) showGhost = false
+                            },
+                            label = { Text(strings.cutStyleLabel(style)) }
+                        )
+                    }
+                }
+
+                Text(
+                    text = "${strings.boardThemeTitle}: ${selectedTheme.name}",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -992,17 +1724,21 @@ private fun PuzzleSetupDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Guía visual de fondo",
+                            strings.ghostGuideTitle,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            "Muestra la pintura tenue como referencia",
+                            strings.ghostGuideSubtitle,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(checked = showGhost, onCheckedChange = { showGhost = it })
+                    Switch(
+                        checked = showGhost && selectedCutStyle != CutStyle.EXPERT,
+                        enabled = selectedCutStyle != CutStyle.EXPERT,
+                        onCheckedChange = { showGhost = it }
+                    )
                 }
 
                 Row(
@@ -1012,28 +1748,56 @@ private fun PuzzleSetupDialog(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Rotación de piezas (90°)",
+                            strings.rotationTitle,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            "Toca una pieza en el tablero para girarla",
+                            strings.rotationSubtitle,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Switch(checked = enableRotation, onCheckedChange = { enableRotation = it })
                 }
+
+                if (!(painting.imageUrl ?: painting.thumbnailUrl).isNullOrBlank()) {
+                    OutlinedButton(
+                        onClick = {
+                            isSharing = true
+                            shareStatus = null
+                            scope.launch {
+                                val (code, err) = OnlineMatchRepository.createSharedPuzzle(painting, selectedDifficulty, selectedCutStyle)
+                                isSharing = false
+                                if (code != null) {
+                                    clipboard.setText(AnnotatedString(code))
+                                    shareStatus = "${strings.shareCodeCopiedPrefix} $code"
+                                } else {
+                                    shareStatus = err
+                                }
+                            }
+                        },
+                        enabled = !isSharing,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(strings.shareCodeBtn)
+                    }
+                    shareStatus?.let {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
             }
         },
         confirmButton = {
-            Button(onClick = { onStart(selectedDifficulty, selectedTheme, showGhost, enableRotation) }) {
-                Text("Jugar (${selectedDifficulty.totalPieces} piezas)")
+            Button(onClick = { onStart(selectedDifficulty, selectedTheme, showGhost && selectedCutStyle != CutStyle.EXPERT, enableRotation, selectedCutStyle) }) {
+                Text("${strings.playPiecesBtn} (${selectedDifficulty.totalPieces})")
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Volver")
+                Text(strings.backBtn)
             }
         }
     )
@@ -1043,15 +1807,19 @@ private fun PuzzleSetupDialog(
 @Composable
 private fun OnlineCompetitionDialog(
     isPro: Boolean,
+    defaultPlayerName: String,
     onDismiss: () -> Unit,
-    onStartMatch: (OnlineRoomState, Painting, DifficultyLevel) -> Unit
+    onStartMatch: (OnlineRoomState, Painting, DifficultyLevel, String) -> Unit
 ) {
+    val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
+    @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
-    var playerName by remember { mutableStateOf("Jugador") }
+    var playerName by remember(defaultPlayerName) { mutableStateOf(defaultPlayerName) }
+    var onlineMode by remember { mutableStateOf("coop") } // "versus" o "coop"
     var roomCodeInput by remember { mutableStateOf("") }
     var selectedPainting by remember { mutableStateOf(PaintingCatalog.paintings.first()) }
-    var selectedDifficulty by remember { mutableStateOf(DefaultDifficulties[2]) } // 16 piezas
+    var selectedDifficulty by remember { mutableStateOf(DefaultDifficulties[2]) }
     var createdRoom by remember { mutableStateOf<OnlineRoomState?>(null) }
     var isBusy by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -1062,11 +1830,11 @@ private fun OnlineCompetitionDialog(
             Painting(
                 id = room.paintingId.ifBlank { "online_${room.roomCode}" },
                 title = room.paintingTitle,
-                artist = "Competición Online",
-                year = "1 vs 1",
+                artist = if (room.mode == "coop") "Cooperativo Online" else "Competición Online",
+                year = if (room.mode == "coop") "2-4" else "1 vs 1",
                 museum = "Sala ${room.roomCode}",
                 style = "Online",
-                description = "Partida online 1 vs 1",
+                description = "Partida online",
                 thumbnailUrl = room.paintingImageUrl,
                 imageUrl = room.paintingImageUrl,
                 isUnlockedByDefault = true
@@ -1080,7 +1848,7 @@ private fun OnlineCompetitionDialog(
                 label = "${room.totalPieces} piezas",
                 rows = room.rows,
                 cols = room.cols,
-                recommendedFor = "Online 1v1"
+                recommendedFor = "Online"
             )
         return painting to diff
     }
@@ -1089,8 +1857,8 @@ private fun OnlineCompetitionDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Public, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
-                Text("Competición Online 1 vs 1", fontWeight = FontWeight.Bold)
+                Icon(Icons.Default.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                Text(strings.onlineTitle, fontWeight = FontWeight.Bold)
             }
         },
         text = {
@@ -1098,15 +1866,32 @@ private fun OnlineCompetitionDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = onlineMode == "coop",
+                        onClick = { onlineMode = "coop"; createdRoom = null },
+                        label = { Text(strings.coopTab) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = onlineMode == "versus",
+                        onClick = { onlineMode = "versus"; createdRoom = null },
+                        label = { Text(strings.versusTab) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
                 OutlinedTextField(
                     value = playerName,
                     onValueChange = { playerName = it },
-                    label = { Text("Tu nombre") },
+                    label = { Text(strings.yourNameLabel) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Puzzle para la carrera:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(PaintingCatalog.paintings.take(12), key = { it.id }) { p ->
                         FilterChip(
@@ -1117,7 +1902,6 @@ private fun OnlineCompetitionDialog(
                     }
                 }
 
-                Text("Piezas:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1131,37 +1915,45 @@ private fun OnlineCompetitionDialog(
                     }
                 }
 
-                Button(
-                    onClick = {
-                        isBusy = true
-                        statusMessage = "Buscando rival disponible..."
-                        scope.launch {
-                            val res = OnlineMatchRepository.findMatch(playerName, selectedPainting, selectedDifficulty)
-                            isBusy = false
-                            if (res.room != null) {
-                                val (p, d) = resolveRoomPaintingAndDifficulty(res.room)
-                                onStartMatch(res.room, p, d)
-                            } else {
-                                statusMessage = res.error ?: "No se pudo conectar con el servidor online."
+                if (onlineMode == "versus") {
+                    Button(
+                        onClick = {
+                            isBusy = true
+                            statusMessage = "Buscando rival disponible..."
+                            scope.launch {
+                                val res = OnlineMatchRepository.findMatch(playerName, selectedPainting, selectedDifficulty)
+                                isBusy = false
+                                if (res.room != null) {
+                                    val (p, d) = resolveRoomPaintingAndDifficulty(res.room)
+                                    onStartMatch(res.room, p, d, playerName)
+                                } else {
+                                    statusMessage = res.error ?: "No se pudo conectar."
+                                }
                             }
-                        }
-                    },
-                    enabled = !isBusy,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("⚡ Buscar rival automático")
+                        },
+                        enabled = !isBusy,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(strings.findRivalBtn)
+                    }
                 }
 
                 OutlinedButton(
                     onClick = {
                         isBusy = true
-                        statusMessage = "Creando sala privada..."
+                        statusMessage = "Creando sala ${if (onlineMode == "coop") "cooperativa" else "1v1"}..."
                         scope.launch {
-                            val res = OnlineMatchRepository.createRoom(playerName, selectedPainting, selectedDifficulty, isPublic = false)
+                            val res = OnlineMatchRepository.createRoom(
+                                playerName = playerName,
+                                painting = selectedPainting,
+                                difficulty = selectedDifficulty,
+                                isPublic = false,
+                                mode = onlineMode
+                            )
                             isBusy = false
                             if (res.room != null) {
                                 createdRoom = res.room
-                                statusMessage = "Sala creada: ${res.room.roomCode}. Comparte este ID con tu rival."
+                                statusMessage = "Sala creada: ${res.room.roomCode}"
                             } else {
                                 statusMessage = res.error ?: "Error al crear sala."
                             }
@@ -1170,7 +1962,7 @@ private fun OnlineCompetitionDialog(
                     enabled = !isBusy,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Crear sala privada con ID")
+                    Text(if (onlineMode == "coop") strings.createCoopRoomBtn else strings.createPrivateRoomBtn)
                 }
 
                 createdRoom?.let { room ->
@@ -1183,15 +1975,15 @@ private fun OnlineCompetitionDialog(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "ID de tu sala: ${room.roomCode}",
-                                style = MaterialTheme.typography.titleMedium,
+                                text = "ID de sala (${if (room.mode == "coop") "Coop 2-4" else "1v1"}): ${room.roomCode}",
+                                style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { clipboard.setText(AnnotatedString(room.roomCode)) }) {
                                     Text("Copiar ID")
                                 }
-                                Button(onClick = { onStartMatch(room, selectedPainting, selectedDifficulty) }) {
+                                Button(onClick = { onStartMatch(room, selectedPainting, selectedDifficulty, playerName) }) {
                                     Text("Entrar al tablero")
                                 }
                             }
@@ -1207,7 +1999,7 @@ private fun OnlineCompetitionDialog(
                     OutlinedTextField(
                         value = roomCodeInput,
                         onValueChange = { roomCodeInput = it.uppercase() },
-                        label = { Text("ID de sala del rival") },
+                        label = { Text("ID de sala") },
                         placeholder = { Text("Ej. PX482A") },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
@@ -1215,13 +2007,13 @@ private fun OnlineCompetitionDialog(
                     Button(
                         onClick = {
                             isBusy = true
-                            statusMessage = "Uniéndose a sala ${roomCodeInput.trim().uppercase()}..."
+                            statusMessage = "Uniéndose a ${roomCodeInput.trim().uppercase()}..."
                             scope.launch {
                                 val res = OnlineMatchRepository.joinRoom(roomCodeInput, playerName)
                                 isBusy = false
                                 if (res.room != null) {
                                     val (p, d) = resolveRoomPaintingAndDifficulty(res.room)
-                                    onStartMatch(res.room, p, d)
+                                    onStartMatch(res.room, p, d, playerName)
                                 } else {
                                     statusMessage = res.error ?: "Sala no encontrada."
                                 }
@@ -1229,14 +2021,14 @@ private fun OnlineCompetitionDialog(
                         },
                         enabled = !isBusy && roomCodeInput.isNotBlank()
                     ) {
-                        Text("Unirse")
+                        Text(strings.joinBtn)
                     }
                 }
 
                 if (isBusy) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text(statusMessage ?: "Conectando...", style = MaterialTheme.typography.bodySmall)
+                        Text(statusMessage ?: "...", style = MaterialTheme.typography.bodySmall)
                     }
                 } else if (!statusMessage.isNullOrBlank()) {
                     Text(
@@ -1250,7 +2042,7 @@ private fun OnlineCompetitionDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cerrar")
+                Text(strings.closeBtn)
             }
         }
     )

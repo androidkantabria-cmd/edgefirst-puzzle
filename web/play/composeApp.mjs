@@ -1,5 +1,5 @@
 
-import { instantiate } from './composeApp.uninstantiated.mjs';
+import { instantiate } from './composeApp.uninstantiated.mjs?v=13';
 
 
 const exports = (await instantiate({

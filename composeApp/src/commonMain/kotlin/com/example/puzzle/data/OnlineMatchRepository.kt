@@ -1,5 +1,6 @@
 package com.example.puzzle.data
 
+import com.example.puzzle.model.CutStyle
 import com.example.puzzle.model.DifficultyLevel
 import com.example.puzzle.model.Painting
 import com.example.puzzle.network.httpGetText
@@ -12,9 +13,22 @@ data class OnlinePlayerState(
     val completed: Boolean
 )
 
+data class CoopPlayerState(
+    val id: String,
+    val name: String,
+    val placedCount: Int,
+    val colorHex: String,
+    val activePieceId: Int?,
+    val activeX: Float,
+    val activeY: Float
+)
+
 data class OnlineRoomState(
     val roomCode: String,
     val role: String,
+    val mode: String = "versus",
+    val seed: Int = 42,
+    val cutStyleId: String = "classic",
     val paintingId: String,
     val paintingTitle: String,
     val paintingImageUrl: String,
@@ -25,7 +39,10 @@ data class OnlineRoomState(
     val status: String,
     val winner: String?,
     val host: OnlinePlayerState,
-    val guest: OnlinePlayerState?
+    val guest: OnlinePlayerState?,
+    val placedPieceIds: Set<Int> = emptySet(),
+    val players: List<CoopPlayerState> = emptyList(),
+    val myPlayerId: String = "host"
 ) {
     val opponent: OnlinePlayerState?
         get() = if (role == "host") guest else host
@@ -40,8 +57,39 @@ data class OnlineMatchResult(
     val error: String? = null
 )
 
+data class DailyScoreEntry(
+    val playerName: String,
+    val elapsedSeconds: Int,
+    val pieces: Int
+)
+
+data class DailyChallengeInfo(
+    val dateKey: String,
+    val seed: Int,
+    val paintingIndex: Int,
+    val difficultyId: String,
+    val leaderboard: List<DailyScoreEntry> = emptyList()
+)
+
+data class DailyScoreResult(
+    val rank: Int? = null,
+    val leaderboard: List<DailyScoreEntry> = emptyList()
+)
+
+data class SharedPuzzleData(
+    val code: String,
+    val title: String,
+    val artist: String,
+    val imageUrl: String,
+    val difficultyId: String,
+    val cols: Int,
+    val rows: Int,
+    val cutStyleId: String,
+    val seed: Int
+)
+
 object OnlineMatchRepository {
-    var serverBaseUrl: String = "https://panoramix-online.panoramix-online.workers.dev"
+    var serverBaseUrl: String = "https://panoramix-online.androidkantabria.workers.dev"
 
     private fun jsonEscape(value: String): String = buildString {
         append('"')
@@ -62,12 +110,16 @@ object OnlineMatchRepository {
         playerName: String,
         painting: Painting,
         difficulty: DifficultyLevel,
-        isPublic: Boolean
+        isPublic: Boolean,
+        mode: String = "versus",
+        cutStyle: CutStyle = CutStyle.CLASSIC
     ): String {
         val imageUrl = painting.imageUrl ?: painting.thumbnailUrl ?: ""
         return """{
             "playerName": ${jsonEscape(playerName.ifBlank { "Jugador" })},
             "isPublic": $isPublic,
+            "mode": ${jsonEscape(mode)},
+            "cutStyle": ${jsonEscape(cutStyle.id)},
             "paintingId": ${jsonEscape(painting.id)},
             "paintingTitle": ${jsonEscape(painting.title)},
             "paintingImageUrl": ${jsonEscape(imageUrl)},
@@ -81,9 +133,11 @@ object OnlineMatchRepository {
         playerName: String,
         painting: Painting,
         difficulty: DifficultyLevel,
-        isPublic: Boolean = false
+        isPublic: Boolean = false,
+        mode: String = "versus",
+        cutStyle: CutStyle = CutStyle.CLASSIC
     ): OnlineMatchResult {
-        val body = buildRoomRequestJson(playerName, painting, difficulty, isPublic)
+        val body = buildRoomRequestJson(playerName, painting, difficulty, isPublic, mode, cutStyle)
         val raw = httpPostJson("${serverBaseUrl.trimEnd('/')}/api/rooms/create", body)
             ?: return OnlineMatchResult(error = "Sin conexión con el servidor online.")
         return parseMatchResult(raw, fallbackRole = "host")
@@ -122,10 +176,138 @@ object OnlineMatchRepository {
         return parseMatchResult(raw, fallbackRole = role).room
     }
 
+    suspend fun syncCoopRoom(
+        roomCode: String,
+        playerId: String,
+        playerName: String,
+        newlyPlacedIds: Set<Int>,
+        activePieceId: Int?,
+        activeX: Float,
+        activeY: Float
+    ): OnlineRoomState? {
+        val idsJson = newlyPlacedIds.joinToString(",", "[", "]")
+        val activePieceJson = activePieceId?.toString() ?: "null"
+        val body = """{
+            "playerId": ${jsonEscape(playerId)},
+            "playerName": ${jsonEscape(playerName.ifBlank { "Jugador" })},
+            "newlyPlacedIds": $idsJson,
+            "activePieceId": $activePieceJson,
+            "activeX": $activeX,
+            "activeY": $activeY
+        }""".trimIndent()
+        val raw = httpPostJson("${serverBaseUrl.trimEnd('/')}/api/rooms/${roomCode.trim().uppercase()}/coop-sync", body)
+            ?: return null
+        return parseMatchResult(raw, fallbackRole = playerId).room
+    }
+
     suspend fun fetchRoomState(roomCode: String, myRole: String): OnlineRoomState? {
         val raw = httpGetText("${serverBaseUrl.trimEnd('/')}/api/rooms/${roomCode.trim().uppercase()}")
             ?: return null
         return parseMatchResult(raw, fallbackRole = myRole).room
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    suspend fun fetchDailyChallenge(): DailyChallengeInfo? {
+        val raw = httpGetText("${serverBaseUrl.trimEnd('/')}/api/daily/today") ?: return null
+        val root = SimpleJson.parseObject(raw) ?: return null
+        if (root["ok"] as? Boolean != true) return null
+        val dateKey = (root["dateKey"] as? String).orEmpty()
+        val seed = (root["seed"] as? Number)?.toInt() ?: 20261210
+        val paintingIndex = (root["paintingIndex"] as? Number)?.toInt() ?: 0
+        val difficultyId = (root["difficultyId"] as? String) ?: "36"
+        val leaderboard = parseDailyLeaderboard(root["leaderboard"] as? List<Any?>)
+        return DailyChallengeInfo(
+            dateKey = dateKey,
+            seed = seed,
+            paintingIndex = paintingIndex,
+            difficultyId = difficultyId,
+            leaderboard = leaderboard
+        )
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    suspend fun submitDailyScore(
+        dateKey: String,
+        playerName: String,
+        elapsedSeconds: Int,
+        pieces: Int
+    ): DailyScoreResult? {
+        val body = """{
+            "playerName": ${jsonEscape(playerName.ifBlank { "Jugador" })},
+            "elapsedSeconds": $elapsedSeconds,
+            "pieces": $pieces
+        }""".trimIndent()
+        val raw = httpPostJson("${serverBaseUrl.trimEnd('/')}/api/daily/${dateKey.trim()}/score", body) ?: return null
+        val root = SimpleJson.parseObject(raw) ?: return null
+        if (root["ok"] as? Boolean != true) return null
+        val rank = (root["rank"] as? Number)?.toInt()
+        val leaderboard = parseDailyLeaderboard(root["leaderboard"] as? List<Any?>)
+        return DailyScoreResult(rank = rank, leaderboard = leaderboard)
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    suspend fun createSharedPuzzle(
+        painting: Painting,
+        difficulty: DifficultyLevel,
+        cutStyle: CutStyle
+    ): Pair<String?, String?> {
+        val imageUrl = painting.imageUrl ?: painting.thumbnailUrl
+        if (imageUrl.isNullOrBlank()) {
+            return null to "Las fotos locales sin URL no se pueden compartir por código."
+        }
+        val body = """{
+            "title": ${jsonEscape(painting.title)},
+            "artist": ${jsonEscape(painting.artist)},
+            "imageUrl": ${jsonEscape(imageUrl)},
+            "difficultyId": ${jsonEscape(difficulty.id)},
+            "cols": ${difficulty.cols},
+            "rows": ${difficulty.rows},
+            "cutStyle": ${jsonEscape(cutStyle.id)}
+        }""".trimIndent()
+        val raw = httpPostJson("${serverBaseUrl.trimEnd('/')}/api/shares/create", body)
+            ?: return null to "Sin conexión con el servidor al crear el código."
+        val root = SimpleJson.parseObject(raw) ?: return null to "Respuesta inválida del servidor."
+        if (root["ok"] as? Boolean != true) {
+            return null to ((root["error"] as? String) ?: "No se pudo generar el código.")
+        }
+        return (root["code"] as? String) to null
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    suspend fun fetchSharedPuzzle(code: String): Pair<SharedPuzzleData?, String?> {
+        val clean = code.trim().uppercase()
+        if (clean.isEmpty()) return null to "Introduce un código válido."
+        val raw = httpGetText("${serverBaseUrl.trimEnd('/')}/api/shares/$clean")
+            ?: return null to "Código \"$clean\" no encontrado o servidor sin conexión."
+        val root = SimpleJson.parseObject(raw) ?: return null to "Respuesta inválida."
+        if (root["ok"] as? Boolean != true) {
+            return null to ((root["error"] as? String) ?: "Código no encontrado.")
+        }
+        val map = root["share"] as? Map<String, Any?> ?: return null to "Datos incompletos."
+        return SharedPuzzleData(
+            code = (map["code"] as? String) ?: clean,
+            title = (map["title"] as? String) ?: "Puzzle compartido",
+            artist = (map["artist"] as? String) ?: "PanoraMix",
+            imageUrl = (map["imageUrl"] as? String).orEmpty(),
+            difficultyId = (map["difficultyId"] as? String) ?: "36",
+            cols = (map["cols"] as? Number)?.toInt() ?: 6,
+            rows = (map["rows"] as? Number)?.toInt() ?: 6,
+            cutStyleId = (map["cutStyle"] as? String) ?: "classic",
+            seed = (map["seed"] as? Number)?.toInt() ?: 42
+        ) to null
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    private fun parseDailyLeaderboard(rawList: List<Any?>?): List<DailyScoreEntry> {
+        if (rawList == null) return emptyList()
+        return rawList.mapNotNull { item ->
+            val m = item as? Map<String, Any?> ?: return@mapNotNull null
+            DailyScoreEntry(
+                playerName = (m["playerName"] as? String) ?: "Jugador",
+                elapsedSeconds = (m["elapsedSeconds"] as? Number)?.toInt() ?: 0,
+                pieces = (m["pieces"] as? Number)?.toInt() ?: 36
+            )
+        }
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -140,20 +322,40 @@ object OnlineMatchRepository {
         val roomMap = root["room"] as? Map<String, Any?>
             ?: return OnlineMatchResult(error = "Datos de sala incompletos.")
         val role = (root["role"] as? String) ?: fallbackRole
+        val playerId = (root["playerId"] as? String) ?: role
         val matched = root["matched"] as? Boolean ?: false
         return OnlineMatchResult(
-            room = parseRoom(roomMap, role),
+            room = parseRoom(roomMap, role, playerId),
             matched = matched
         )
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun parseRoom(map: Map<String, Any?>, role: String): OnlineRoomState {
+    private fun parseRoom(map: Map<String, Any?>, role: String, myPlayerId: String): OnlineRoomState {
         val hostMap = map["host"] as? Map<String, Any?> ?: emptyMap()
         val guestMap = map["guest"] as? Map<String, Any?>
+        val placedIdsRaw = map["placedPieceIds"] as? List<Any?>
+        val placedIds = placedIdsRaw?.mapNotNull { (it as? Number)?.toInt() }?.toSet() ?: emptySet()
+        val playersRaw = map["players"] as? List<Any?>
+        val players = playersRaw?.mapNotNull { item ->
+            val pm = item as? Map<String, Any?> ?: return@mapNotNull null
+            CoopPlayerState(
+                id = (pm["id"] as? String) ?: "host",
+                name = (pm["name"] as? String)?.takeIf { it.isNotBlank() } ?: "Jugador",
+                placedCount = (pm["placedCount"] as? Number)?.toInt() ?: 0,
+                colorHex = (pm["color"] as? String) ?: "#0EA5E9",
+                activePieceId = (pm["activePieceId"] as? Number)?.toInt(),
+                activeX = (pm["activeX"] as? Number)?.toFloat() ?: 0f,
+                activeY = (pm["activeY"] as? Number)?.toFloat() ?: 0f
+            )
+        } ?: emptyList()
+
         return OnlineRoomState(
             roomCode = (map["roomCode"] as? String).orEmpty(),
             role = role,
+            mode = (map["mode"] as? String) ?: "versus",
+            seed = (map["seed"] as? Number)?.toInt() ?: 42,
+            cutStyleId = (map["cutStyle"] as? String) ?: "classic",
             paintingId = (map["paintingId"] as? String).orEmpty(),
             paintingTitle = (map["paintingTitle"] as? String) ?: "Puzzle Online",
             paintingImageUrl = (map["paintingImageUrl"] as? String).orEmpty(),
@@ -164,7 +366,10 @@ object OnlineMatchRepository {
             status = (map["status"] as? String) ?: "waiting",
             winner = map["winner"] as? String,
             host = parsePlayer(hostMap, "Jugador 1"),
-            guest = guestMap?.let { parsePlayer(it, "Jugador 2") }
+            guest = guestMap?.let { parsePlayer(it, "Jugador 2") },
+            placedPieceIds = placedIds,
+            players = players,
+            myPlayerId = myPlayerId
         )
     }
 

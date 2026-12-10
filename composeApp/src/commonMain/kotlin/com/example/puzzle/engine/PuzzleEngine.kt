@@ -1,8 +1,10 @@
 package com.example.puzzle.engine
 
+import androidx.compose.ui.graphics.PixelMap
 import com.example.puzzle.model.DifficultyLevel
 import com.example.puzzle.model.PuzzlePiece
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 object PuzzleEngine {
@@ -72,11 +74,16 @@ object PuzzleEngine {
             }
         }
 
-        // Shuffle pieces and assign them to packets of manageable size
+        // Shuffle pieces, assign packets, and auto-split interior pieces proportionally across Boxes 1..5 (keeping Bordes in boxIndex = 0)
         val shuffled = rawPieces.shuffled(rng)
         val packSize = packSizeFor(shuffled.size).coerceAtLeast(1)
+        var interiorIdx = 0
         return shuffled.mapIndexed { idx, piece ->
-            piece.copy(packIndex = idx / packSize)
+            val initialBox = if (piece.isEdgePiece) 0 else ((interiorIdx++ % 5) + 1)
+            piece.copy(
+                packIndex = idx / packSize,
+                boxIndex = initialBox
+            )
         }
     }
 
@@ -173,5 +180,120 @@ object PuzzleEngine {
             }
         }
         return pieces to emptySet()
+    }
+
+    /**
+     * Normalizes box assignments (0 = Bordes, 1..5 = 5 interior boxes) when restoring
+     * older saved games where interior pieces defaulted to box 0 or box 6.
+     */
+    fun normalizeBoxes(pieces: List<PuzzlePiece>): List<PuzzlePiece> {
+        val hasAnyInteriorAssigned = pieces.any { !it.isEdgePiece && it.boxIndex in 1..5 }
+        val needsFullInteriorSplit = !hasAnyInteriorAssigned && pieces.any { it.inTray && !it.isEdgePiece && it.boxIndex == 0 }
+        val hasOutOfRange = pieces.any { it.boxIndex !in 0..5 }
+        if (!needsFullInteriorSplit && !hasOutOfRange) return pieces
+
+        var interiorIdx = 0
+        var remapIdx = 0
+        return pieces.map { p ->
+            when {
+                needsFullInteriorSplit && !p.isEdgePiece -> {
+                    val b = (interiorIdx++ % 5) + 1
+                    p.copy(boxIndex = b)
+                }
+                needsFullInteriorSplit && p.isEdgePiece -> {
+                    if (p.boxIndex != 0) p.copy(boxIndex = 0) else p
+                }
+                p.boxIndex !in 0..5 -> {
+                    val b = if (p.isEdgePiece) 0 else ((remapIdx++ % 5) + 1)
+                    p.copy(boxIndex = b)
+                }
+                else -> p
+            }
+        }
+    }
+
+    /**
+     * Sorts interior tray pieces (`inTray && !isPlaced && !isEdgePiece`) into Boxes 1..5
+     * by sampling each piece's dominant perceptual color (1=Cool/Blue, 2=Green, 3=Warm,
+     * 4=Bright, 5=Dark), rebalancing evenly by luminance if the photo is monochromatic.
+     * Edge pieces keep boxIndex = 0 (Bordes).
+     */
+    fun sortBoxesByColor(
+        pieces: List<PuzzlePiece>,
+        pixelMap: PixelMap,
+        cropOffsetX: Int,
+        cropOffsetY: Int,
+        cropW: Int,
+        cropH: Int,
+        cols: Int,
+        rows: Int
+    ): List<PuzzlePiece> {
+        if (pixelMap.width <= 0 || pixelMap.height <= 0 || cols <= 0 || rows <= 0) return pieces
+        val cellW = (cropW.toFloat() / cols).coerceAtLeast(1f)
+        val cellH = (cropH.toFloat() / rows).coerceAtLeast(1f)
+        val assigned = HashMap<Int, Int>()
+        val luminances = HashMap<Int, Float>()
+        val counts = IntArray(6)
+
+        for (p in pieces) {
+            if (p.isEdgePiece || !p.inTray || p.isPlaced) continue
+            var rSum = 0f
+            var gSum = 0f
+            var bSum = 0f
+            var samples = 0
+            for (ix in 0..2) {
+                for (iy in 0..2) {
+                    val fx = (ix + 0.5f) / 3f
+                    val fy = (iy + 0.5f) / 3f
+                    val px = (cropOffsetX + (p.col + fx) * cellW).roundToInt().coerceIn(0, pixelMap.width - 1)
+                    val py = (cropOffsetY + (p.row + fy) * cellH).roundToInt().coerceIn(0, pixelMap.height - 1)
+                    val c = pixelMap[px, py]
+                    rSum += c.red
+                    gSum += c.green
+                    bSum += c.blue
+                    samples++
+                }
+            }
+            val (h, s, v) = rgbToHsv(rSum / samples, gSum / samples, bSum / samples)
+            val box = when {
+                v > 0.76f && s < 0.28f -> 4
+                v < 0.28f -> 5
+                h in 165f..290f -> 1
+                h in 72f..165f -> 2
+                else -> 3
+            }
+            assigned[p.id] = box
+            luminances[p.id] = v
+            counts[box]++
+        }
+
+        val emptyInteriorBoxes = (1..5).count { counts[it] == 0 }
+        if (emptyInteriorBoxes > 1 && assigned.size >= 5) {
+            val byLum = assigned.keys.sortedByDescending { luminances[it] ?: 0f }
+            val perBox = (byLum.size.toFloat() / 5f).coerceAtLeast(1f)
+            byLum.forEachIndexed { idx, id ->
+                assigned[id] = ((idx / perBox).toInt().coerceIn(0, 4)) + 1
+            }
+        }
+
+        return pieces.map { p ->
+            val targetBox = assigned[p.id]
+            if (targetBox != null) p.copy(boxIndex = targetBox) else p
+        }
+    }
+
+    private fun rgbToHsv(r: Float, g: Float, b: Float): Triple<Float, Float, Float> {
+        val maxVal = maxOf(r, g, b)
+        val minVal = minOf(r, g, b)
+        val delta = maxVal - minVal
+        val v = maxVal
+        val s = if (maxVal <= 0f) 0f else delta / maxVal
+        val h = when {
+            delta <= 0.0001f -> 0f
+            maxVal == r -> (60f * ((g - b) / delta) + 360f) % 360f
+            maxVal == g -> (60f * ((b - r) / delta) + 120f) % 360f
+            else -> (60f * ((r - g) / delta) + 240f) % 360f
+        }
+        return Triple(h, s, v)
     }
 }

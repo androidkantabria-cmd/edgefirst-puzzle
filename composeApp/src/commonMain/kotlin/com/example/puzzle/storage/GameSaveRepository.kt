@@ -32,6 +32,34 @@ data class SavedPuzzleGame(
 object GameSaveRepository {
     private const val PROGRESS_KEY = "player_progress"
     private const val ACTIVE_GAME_KEY = "active_puzzle_game"
+    private const val DAILY_STREAK_KEY = "daily_challenge_streak"
+    private const val LANGUAGE_KEY = "app_language_code"
+    private const val SOUND_KEY = "app_sound_enabled"
+    private const val PLAYER_NAME_KEY = "app_player_name"
+
+    fun loadLanguageCode(): String = PlatformStorage.loadText(LANGUAGE_KEY)?.trim().orEmpty().ifBlank { "es" }
+    fun saveLanguageCode(code: String) { PlatformStorage.saveText(LANGUAGE_KEY, code.trim()) }
+
+    fun loadSoundEnabled(): Boolean = PlatformStorage.loadText(SOUND_KEY)?.trim()?.toBooleanStrictOrNull() ?: true
+    fun saveSoundEnabled(enabled: Boolean) { PlatformStorage.saveText(SOUND_KEY, enabled.toString()) }
+
+    fun loadPlayerName(): String = PlatformStorage.loadText(PLAYER_NAME_KEY)?.trim().orEmpty().ifBlank { "Jugador" }
+    fun savePlayerName(name: String) { PlatformStorage.saveText(PLAYER_NAME_KEY, name.trim().ifBlank { "Jugador" }) }
+
+    fun loadDailyStreak(): Pair<Int, String?> {
+        val raw = PlatformStorage.loadText(DAILY_STREAK_KEY) ?: return 0 to null
+        val parts = raw.split("|")
+        val streak = parts.getOrNull(0)?.toIntOrNull() ?: 0
+        val lastDate = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
+        return streak to lastDate
+    }
+
+    fun recordDailyCompletion(dateKey: String): Int {
+        val (curStreak, lastDate) = loadDailyStreak()
+        val updated = if (lastDate == dateKey) curStreak.coerceAtLeast(1) else (curStreak + 1)
+        PlatformStorage.saveText(DAILY_STREAK_KEY, "$updated|$dateKey")
+        return updated
+    }
 
     fun savePlayerProgress(progress: PlayerProgress) {
         val unlockedStr = progress.unlockedIds.joinToString(",")

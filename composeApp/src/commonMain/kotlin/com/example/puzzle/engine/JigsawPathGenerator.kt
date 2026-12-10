@@ -1,18 +1,31 @@
 package com.example.puzzle.engine
 
 import androidx.compose.ui.graphics.Path
+import com.example.puzzle.model.CutStyle
 import com.example.puzzle.model.PuzzlePiece
+import kotlin.math.abs
 import kotlin.math.min
 
 object JigsawPathGenerator {
 
     /**
-     * Generates a classic interlocking jigsaw [Path] in local piece coordinates where the
-     * core cell spans (0, 0) to (cellW, cellH), with prominent rounded mushroom tabs
-     * extending outward by ~26% of min(cellW, cellH).
+     * Generates a classic or asymmetric interlocking jigsaw [Path] in local piece coordinates
+     * where the core cell spans (0, 0) to (cellW, cellH), with prominent rounded mushroom tabs
+     * extending outward by ~25.5% of min(cellW, cellH).
      */
-    fun buildPiecePath(piece: PuzzlePiece, cellW: Float, cellH: Float): Path {
+    fun buildPiecePath(
+        piece: PuzzlePiece,
+        cellW: Float,
+        cellH: Float,
+        cutStyle: CutStyle = CutStyle.CLASSIC
+    ): Path {
         val tabUnit = min(cellW, cellH)
+        val isAsym = cutStyle == CutStyle.ASYMMETRIC
+        val topShift = if (isAsym) sharedShift(piece.row, piece.col, horizontal = true) * cellW else 0f
+        val rightShift = if (isAsym) sharedShift(piece.row, piece.col + 1, horizontal = false) * cellH else 0f
+        val bottomShift = if (isAsym) sharedShift(piece.row + 1, piece.col, horizontal = true) * cellW else 0f
+        val leftShift = if (isAsym) sharedShift(piece.row, piece.col, horizontal = false) * cellH else 0f
+
         return Path().apply {
             moveTo(0f, 0f)
 
@@ -22,7 +35,8 @@ object JigsawPathGenerator {
                 x1 = cellW,
                 y = 0f,
                 direction = -piece.topEdge,
-                tabUnit = tabUnit
+                tabUnit = tabUnit,
+                shiftPx = topShift
             )
 
             // Right edge: (cellW, 0) -> (cellW, cellH), outward normal is +X
@@ -31,7 +45,8 @@ object JigsawPathGenerator {
                 y0 = 0f,
                 y1 = cellH,
                 direction = piece.rightEdge,
-                tabUnit = tabUnit
+                tabUnit = tabUnit,
+                shiftPx = rightShift
             )
 
             // Bottom edge: (cellW, cellH) -> (0, cellH), outward normal is +Y
@@ -40,7 +55,8 @@ object JigsawPathGenerator {
                 x1 = 0f,
                 y = cellH,
                 direction = piece.bottomEdge,
-                tabUnit = tabUnit
+                tabUnit = tabUnit,
+                shiftPx = bottomShift
             )
 
             // Left edge: (0, cellH) -> (0, 0), outward normal is -X
@@ -49,11 +65,18 @@ object JigsawPathGenerator {
                 y0 = cellH,
                 y1 = 0f,
                 direction = -piece.leftEdge,
-                tabUnit = tabUnit
+                tabUnit = tabUnit,
+                shiftPx = leftShift
             )
 
             close()
         }
+    }
+
+    private fun sharedShift(rowKey: Int, colKey: Int, horizontal: Boolean): Float {
+        val seed = rowKey * 73856093 xor colKey * 19349663 xor (if (horizontal) 83492791 else 297121507)
+        val bucket = ((seed ushr 3) % 3 + 3) % 3 - 1 // -1, 0, +1
+        return bucket * 0.08f
     }
 
     private fun Path.addHorizontalEdge(
@@ -61,41 +84,52 @@ object JigsawPathGenerator {
         x1: Float,
         y: Float,
         direction: Int,
-        tabUnit: Float
+        tabUnit: Float,
+        shiftPx: Float = 0f
     ) {
         if (direction == 0) {
             lineTo(x1, y)
             return
         }
-        val mid = (x0 + x1) * 0.5f
+        val mid = (x0 + x1) * 0.5f + shiftPx
+        val spanHalf = abs(x1 - x0) * 0.5f
         val sign = if (x1 >= x0) 1f else -1f
-        val d = direction * (tabUnit * 0.28f)
-        val shoulderHalf = tabUnit * 0.25f
-        val neckHalf = tabUnit * 0.105f
-        val headHalf = tabUnit * 0.225f
+        val d = direction * (tabUnit * 0.255f)
+        val neckHalf = tabUnit * 0.112f
+        val headHalf = tabUnit * 0.235f
+        val waistX = spanHalf * 0.48f
 
-        lineTo(mid - sign * shoulderHalf, y)
+        // Smooth continuous Ravensburger-style organic S-curve with zero ruler-flat inner runs
         cubicTo(
-            mid - sign * (shoulderHalf * 0.72f), y - d * 0.05f,
-            mid - sign * neckHalf, y + d * 0.05f,
-            mid - sign * neckHalf, y + d * 0.16f
+            mid - sign * waistX, y + d * 0.03f,
+            mid - sign * (neckHalf * 1.65f), y - d * 0.08f,
+            mid - sign * neckHalf, y + d * 0.10f
         )
         cubicTo(
-            mid - sign * (headHalf * 1.08f), y + d * 0.44f,
-            mid - sign * (headHalf * 0.86f), y + d * 1.02f,
-            mid, y + d * 1.02f
+            mid - sign * (neckHalf * 0.78f), y + d * 0.24f,
+            mid - sign * (headHalf * 1.06f), y + d * 0.44f,
+            mid - sign * (headHalf * 0.96f), y + d * 0.72f
         )
         cubicTo(
-            mid + sign * (headHalf * 0.86f), y + d * 1.02f,
-            mid + sign * (headHalf * 1.08f), y + d * 0.44f,
-            mid + sign * neckHalf, y + d * 0.16f
+            mid - sign * (headHalf * 0.86f), y + d * 0.98f,
+            mid - sign * (headHalf * 0.40f), y + d * 1.05f,
+            mid, y + d * 1.05f
         )
         cubicTo(
-            mid + sign * neckHalf, y + d * 0.05f,
-            mid + sign * (shoulderHalf * 0.72f), y - d * 0.05f,
-            mid + sign * shoulderHalf, y
+            mid + sign * (headHalf * 0.40f), y + d * 1.05f,
+            mid + sign * (headHalf * 0.86f), y + d * 0.98f,
+            mid + sign * (headHalf * 0.96f), y + d * 0.72f
         )
-        lineTo(x1, y)
+        cubicTo(
+            mid + sign * (headHalf * 1.06f), y + d * 0.44f,
+            mid + sign * (neckHalf * 0.78f), y + d * 0.24f,
+            mid + sign * neckHalf, y + d * 0.10f
+        )
+        cubicTo(
+            mid + sign * (neckHalf * 1.65f), y - d * 0.08f,
+            mid + sign * waistX, y + d * 0.03f,
+            x1, y
+        )
     }
 
     private fun Path.addVerticalEdge(
@@ -103,40 +137,50 @@ object JigsawPathGenerator {
         y0: Float,
         y1: Float,
         direction: Int,
-        tabUnit: Float
+        tabUnit: Float,
+        shiftPx: Float = 0f
     ) {
         if (direction == 0) {
             lineTo(x, y1)
             return
         }
-        val mid = (y0 + y1) * 0.5f
+        val mid = (y0 + y1) * 0.5f + shiftPx
+        val spanHalf = abs(y1 - y0) * 0.5f
         val sign = if (y1 >= y0) 1f else -1f
-        val d = direction * (tabUnit * 0.28f)
-        val shoulderHalf = tabUnit * 0.25f
-        val neckHalf = tabUnit * 0.105f
-        val headHalf = tabUnit * 0.225f
+        val d = direction * (tabUnit * 0.255f)
+        val neckHalf = tabUnit * 0.112f
+        val headHalf = tabUnit * 0.235f
+        val waistY = spanHalf * 0.48f
 
-        lineTo(x, mid - sign * shoulderHalf)
         cubicTo(
-            x - d * 0.05f, mid - sign * (shoulderHalf * 0.72f),
-            x + d * 0.05f, mid - sign * neckHalf,
-            x + d * 0.16f, mid - sign * neckHalf
+            x + d * 0.03f, mid - sign * waistY,
+            x - d * 0.08f, mid - sign * (neckHalf * 1.65f),
+            x + d * 0.10f, mid - sign * neckHalf
         )
         cubicTo(
-            x + d * 0.44f, mid - sign * (headHalf * 1.08f),
-            x + d * 1.02f, mid - sign * (headHalf * 0.86f),
-            x + d * 1.02f, mid
+            x + d * 0.24f, mid - sign * (neckHalf * 0.78f),
+            x + d * 0.44f, mid - sign * (headHalf * 1.06f),
+            x + d * 0.72f, mid - sign * (headHalf * 0.96f)
         )
         cubicTo(
-            x + d * 1.02f, mid + sign * (headHalf * 0.86f),
-            x + d * 0.44f, mid + sign * (headHalf * 1.08f),
-            x + d * 0.16f, mid + sign * neckHalf
+            x + d * 0.98f, mid - sign * (headHalf * 0.86f),
+            x + d * 1.05f, mid - sign * (headHalf * 0.40f),
+            x + d * 1.05f, mid
         )
         cubicTo(
-            x + d * 0.05f, mid + sign * neckHalf,
-            x - d * 0.05f, mid + sign * (shoulderHalf * 0.72f),
-            x, mid + sign * shoulderHalf
+            x + d * 1.05f, mid + sign * (headHalf * 0.40f),
+            x + d * 0.98f, mid + sign * (headHalf * 0.86f),
+            x + d * 0.72f, mid + sign * (headHalf * 0.96f)
         )
-        lineTo(x, y1)
+        cubicTo(
+            x + d * 0.44f, mid + sign * (headHalf * 1.06f),
+            x + d * 0.24f, mid + sign * (neckHalf * 0.78f),
+            x + d * 0.10f, mid + sign * neckHalf
+        )
+        cubicTo(
+            x - d * 0.08f, mid + sign * (neckHalf * 1.65f),
+            x + d * 0.03f, mid + sign * waistY,
+            x, y1
+        )
     }
 }

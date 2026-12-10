@@ -16,6 +16,22 @@ actual object PlatformSound {
         playTone(startFreq = 523.25, endFreq = 783.99, durationMs = 180, volume = 0.28)
     }
 
+    actual fun playPick() {
+        playTone(startFreq = 290.0, endFreq = 370.0, durationMs = 24, volume = 0.14)
+    }
+
+    actual fun playDropInBox() {
+        playTone(startFreq = 220.0, endFreq = 140.0, durationMs = 36, volume = 0.18)
+    }
+
+    actual fun playGroupMerge() {
+        playTone(startFreq = 440.0, endFreq = 660.0, durationMs = 55, volume = 0.22)
+    }
+
+    actual fun playEdgeFrameDone() {
+        playTone(startFreq = 587.33, endFreq = 880.0, durationMs = 140, volume = 0.26)
+    }
+
     private fun playTone(startFreq: Double, endFreq: Double, durationMs: Int, volume: Double) {
         thread(isDaemon = true) {
             runCatching {

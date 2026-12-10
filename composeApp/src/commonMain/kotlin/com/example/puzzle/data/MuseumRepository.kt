@@ -58,6 +58,42 @@ object MuseumRepository {
         return results
     }
 
+    private fun normalizeSearchQuery(raw: String): Pair<String, Boolean> {
+        return when (raw.trim().lowercase()) {
+            "nebulosa", "nebulosas", "nebulosa nasa", "galaxia", "espacio", "universo", "planetas" ->
+                "(Hubble OR \"James Webb\" OR ESO) (nebula OR galaxy)" to true
+            "paisaje", "paisaje 16:9", "paisajes" -> "(landscape OR mountain OR valley)" to false
+            "rascacielos" -> "(skyscraper OR skyline)" to false
+            "playas", "playa" -> "(beach OR lagoon)" to false
+            "islas", "isla" -> "(island OR archipelago)" to false
+            "barcos", "barco" -> "(sailboat OR \"sailing ship\" OR yacht)" to false
+            "coches", "coche" -> "(\"sports car\" OR Ferrari OR Porsche)" to false
+            "motos", "moto" -> "(motorcycle OR motorbike)" to false
+            "montañas", "montaña", "montana" -> "(mountain OR alps)" to false
+            "valles", "valle" -> "(valley OR canyon)" to false
+            "mapas", "mapa" -> "(\"world map\" OR \"atlas map\")" to true
+            "atardecer" -> "(sunset OR sunrise)" to false
+            "bosques", "bosque" -> "(forest OR autumn)" to false
+            "océano", "oceano" -> "(ocean OR waves OR lighthouse)" to false
+            "auroras", "aurora" -> "(aurora OR \"northern lights\")" to false
+            "animales" -> "(wildlife OR lion OR eagle OR tiger)" to false
+            "castillos", "castillo" -> "(castle OR palace)" to false
+            "monumento", "monumentos", "iconos", "icónicos" -> "(\"Eiffel Tower\" OR Colosseum OR \"Taj Mahal\" OR Acropolis OR monument)" to false
+            "fuente", "fuentes" -> "(\"Trevi Fountain\" OR fountain OR Fontana)" to false
+            "puente", "puentes" -> "(\"Golden Gate Bridge\" OR \"Tower Bridge\" OR \"Brooklyn Bridge\" OR bridge)" to false
+            "plaza", "plazas" -> "(square OR piazza OR plaza)" to false
+            "maravilla", "maravillas" -> "(\"Machu Picchu\" OR Petra OR Santorini OR \"Angkor Wat\")" to false
+            "catedral", "catedrales" -> "(cathedral OR \"Sagrada Familia\" OR basilica)" to false
+            "torre", "torres" -> "(tower OR \"Eiffel Tower\" OR \"Big Ben\")" to false
+            "cómics clásicos", "comics clasicos", "comics", "comic", "cómics", "cómic" ->
+                "\"comic book\" cover" to true
+            "flores", "flor" -> "(flower OR garden OR tulip)" to false
+            "parís", "paris" -> "Paris" to false
+            "tokio" -> "Tokyo" to false
+            else -> "($raw)" to false
+        }
+    }
+
     suspend fun searchPaintings(query: String, page: Int = 1): List<Painting> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
@@ -65,25 +101,38 @@ object MuseumRepository {
         searchCache[cacheKey]?.let { return it }
 
         val offset = (page - 1).coerceAtLeast(0) * 50
+        val (normalized, bypassQuality) = normalizeSearchQuery(trimmed)
+        val allowPortrait = normalized.contains("comic") || normalized.contains("map")
         val pixabayResults = if (pixabayApiKey.isNotBlank() && page == 1) {
             runCatching { queryPixabay(query = trimmed, limit = 30) }.getOrDefault(emptyList())
         } else {
             emptyList()
         }
-        val wikiQuality = runCatching {
-            queryWikimedia(
-                rawSearch = "filetype:bitmap incategory:\"Quality images\" $trimmed",
-                museumLabel = "Galería Quality HD",
-                onlyLandscape = true,
-                offset = offset
-            )
-        }.getOrDefault(emptyList())
-        val wikiFallback = if (wikiQuality.size + pixabayResults.size >= 8) {
+        val wikiPrimary = if (bypassQuality) {
+            runCatching {
+                queryWikimedia(
+                    rawSearch = "filetype:bitmap $normalized",
+                    museumLabel = "Galería HD",
+                    onlyLandscape = !allowPortrait,
+                    offset = offset
+                )
+            }.getOrDefault(emptyList())
+        } else {
+            runCatching {
+                queryWikimedia(
+                    rawSearch = "filetype:bitmap incategory:\"Quality images\" $normalized",
+                    museumLabel = "Galería Quality HD",
+                    onlyLandscape = true,
+                    offset = offset
+                )
+            }.getOrDefault(emptyList())
+        }
+        val wikiFallback = if (bypassQuality || wikiPrimary.size + pixabayResults.size >= 6) {
             emptyList()
         } else {
             runCatching {
                 queryWikimedia(
-                    rawSearch = "filetype:bitmap $trimmed",
+                    rawSearch = "filetype:bitmap $normalized",
                     museumLabel = "Galería HD 16:9",
                     onlyLandscape = true,
                     offset = offset
@@ -91,7 +140,7 @@ object MuseumRepository {
             }.getOrDefault(emptyList())
         }
 
-        val combined = (pixabayResults + wikiQuality + wikiFallback)
+        val combined = (pixabayResults + wikiPrimary + wikiFallback)
             .distinctBy { it.title.lowercase() }
         if (combined.isNotEmpty()) {
             searchCache[cacheKey] = combined

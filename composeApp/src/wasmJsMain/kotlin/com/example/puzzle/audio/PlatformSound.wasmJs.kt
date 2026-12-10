@@ -34,4 +34,20 @@ actual object PlatformSound {
     actual fun playComplete() {
         jsPlayTone(523.25, 783.99, 0.18, 0.16)
     }
+
+    actual fun playPick() {
+        jsPlayTone(290.0, 370.0, 0.025, 0.08)
+    }
+
+    actual fun playDropInBox() {
+        jsPlayTone(220.0, 140.0, 0.04, 0.10)
+    }
+
+    actual fun playGroupMerge() {
+        jsPlayTone(440.0, 660.0, 0.06, 0.12)
+    }
+
+    actual fun playEdgeFrameDone() {
+        jsPlayTone(587.33, 880.0, 0.14, 0.14)
+    }
 }

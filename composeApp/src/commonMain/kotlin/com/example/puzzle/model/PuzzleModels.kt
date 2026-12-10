@@ -24,29 +24,33 @@ data class MuseumCollection(
     val name: String,
     val city: String,
     val searchQuery: String,
-    val isProOnly: Boolean = false
+    val isProOnly: Boolean = false,
+    val badge: String = "HD",
+    val accentStart: Long = 0xFF0284C7,
+    val accentEnd: Long = 0xFF0D9488
 )
 
 val WorldCollections = listOf(
-    MuseumCollection("nasa_space", "Espacio y Universo 4K", "Quality HD 16:9", "filetype:bitmap incategory:\"Featured pictures of astronomy\" nebula OR galaxy OR planet OR star", isProOnly = false),
-    MuseumCollection("nasa_earth", "Planeta Tierra HD", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" earth OR aurora OR glacier OR volcano", isProOnly = false),
-    MuseumCollection("wiki_landscapes", "Paisajes del Mundo", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" mountain OR sunset OR lake OR valley", isProOnly = false),
-    MuseumCollection("wiki_cities", "Ciudades y Monumentos", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" skyline OR cityscape OR bridge", isProOnly = false),
-    MuseumCollection("wiki_skyscrapers", "Rascacielos y Puentes", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" skyscraper OR skyline OR suspension bridge", isProOnly = false),
-    MuseumCollection("wiki_beaches", "Playas e Islas", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" beach OR island OR lagoon", isProOnly = false),
-    MuseumCollection("wiki_ships", "Barcos y Veleros", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" ship OR sailboat OR harbor", isProOnly = false),
-    MuseumCollection("wiki_cars", "Coches y Motos", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" car OR motorcycle OR ferrari OR porsche", isProOnly = false),
-    MuseumCollection("wiki_mountains", "Montañas, Valles y Países", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" alps OR canyon OR waterfall OR valley", isProOnly = false),
-    MuseumCollection("wiki_maps", "Mapas del Mundo", "Cartografía HD", "filetype:bitmap world map vintage atlas", isProOnly = false),
-    MuseumCollection("wiki_comics", "Cómics Clásicos", "Dominio Público", "filetype:bitmap comic book cover golden age", isProOnly = false),
-    MuseumCollection("wiki_animals", "Fauna Salvaje HD", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" wildlife OR lion OR eagle OR tiger", isProOnly = true),
-    MuseumCollection("wiki_ocean", "Océanos y Costas", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" ocean OR waves OR lighthouse OR coast", isProOnly = true),
-    MuseumCollection("wiki_forests", "Bosques y Otoño", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" forest OR autumn OR trees", isProOnly = true),
-    MuseumCollection("wiki_aurora", "Auroras y Cielos", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" aurora OR milky way OR night sky", isProOnly = true),
-    MuseumCollection("wiki_castles", "Castillos y Palacios", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" castle OR palace", isProOnly = true),
-    MuseumCollection("wiki_flowers", "Flores y Jardines", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" flower OR garden OR tulip", isProOnly = true),
-    MuseumCollection("wiki_japan", "Japón y Oriente", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" japan OR tokyo OR kyoto", isProOnly = true),
-    MuseumCollection("wiki_deserts", "Desiertos y Cañones", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" desert OR dunes OR canyon", isProOnly = true)
+    MuseumCollection("monuments_iconic", "Monumentos Icónicos", "Torre Eiffel · Coliseo · Taj Mahal", "filetype:bitmap incategory:\"Quality images\" (\"Eiffel Tower\" OR Colosseum OR \"Taj Mahal\" OR Acropolis OR \"Big Ben\" OR \"Statue of Liberty\" OR \"Sagrada Familia\")", isProOnly = false, badge = "TOP", accentStart = 0xFF2563EB, accentEnd = 0xFF7C3AED),
+    MuseumCollection("fountains_iconic", "Fuentes Monumentales", "Trevi · Versalles · Cibeles", "filetype:bitmap incategory:\"Quality images\" (\"Trevi Fountain\" OR Versailles OR Fontana) fountain", isProOnly = false, badge = "NEW", accentStart = 0xFF0284C7, accentEnd = 0xFF06B6D4),
+    MuseumCollection("bridges_iconic", "Puentes Famosos", "Golden Gate · Tower · Rialto", "filetype:bitmap incategory:\"Quality images\" (\"Golden Gate Bridge\" OR \"Tower Bridge\" OR \"Brooklyn Bridge\" OR \"Rialto Bridge\" OR \"Charles Bridge\")", isProOnly = false, badge = "TOP", accentStart = 0xFFEA580C, accentEnd = 0xFFDC2626),
+    MuseumCollection("wonders_plazas", "Maravillas y Plazas", "Machu Picchu · Venecia · Petra", "filetype:bitmap incategory:\"Quality images\" (\"Machu Picchu\" OR Santorini OR \"Grand Canal\" OR Petra OR \"Plaza Mayor\" OR \"Angkor Wat\")", isProOnly = false, badge = "HD", accentStart = 0xFF0D9488, accentEnd = 0xFF059669),
+    MuseumCollection("castles_palaces", "Castillos y Palacios", "Alhambra · Neuschwanstein", "filetype:bitmap incategory:\"Quality images\" (Neuschwanstein OR Alhambra OR \"Mont-Saint-Michel\" OR castle OR palace)", isProOnly = false, badge = "HD", accentStart = 0xFF7C3AED, accentEnd = 0xFFDB2777),
+    MuseumCollection("wiki_skyscrapers", "Rascacielos y Skylines", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (skyscraper OR skyline)", isProOnly = false, badge = "HD", accentStart = 0xFF1D4ED8, accentEnd = 0xFF0EA5E9),
+    MuseumCollection("wiki_beaches", "Playas e Islas", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (beach OR lagoon OR coastline OR island)", isProOnly = false, badge = "HD", accentStart = 0xFF0891B2, accentEnd = 0xFF14B8A6),
+    MuseumCollection("wiki_ships", "Barcos y Faros", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (sailboat OR \"sailing ship\" OR yacht OR lighthouse)", isProOnly = false, badge = "HD", accentStart = 0xFF0369A1, accentEnd = 0xFF1E3A8A),
+    MuseumCollection("wiki_cars", "Coches y Motos", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (\"sports car\" OR Ferrari OR Porsche OR motorcycle)", isProOnly = false, badge = "HD", accentStart = 0xFFDC2626, accentEnd = 0xFF991B1B),
+    MuseumCollection("wiki_mountains", "Montañas y Valles", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (alps OR canyon OR waterfall OR valley)", isProOnly = false, badge = "HD", accentStart = 0xFF15803D, accentEnd = 0xFF0F766E),
+    MuseumCollection("nasa_space", "Espacio y Nebulosas", "Hubble / Webb", "filetype:bitmap (Hubble OR \"James Webb\" OR ESO) (nebula OR galaxy)", isProOnly = false, badge = "4K", accentStart = 0xFF312E81, accentEnd = 0xFF6D28D9),
+    MuseumCollection("nasa_earth", "Glaciares y Volcanes", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (aurora OR glacier OR volcano OR fjord)", isProOnly = false, badge = "HD", accentStart = 0xFF0F766E, accentEnd = 0xFF2563EB),
+    MuseumCollection("wiki_maps", "Mapas del Mundo", "Cartografía HD", "filetype:bitmap (\"world map\" OR \"atlas map\") vintage", isProOnly = false, badge = "RETRO", accentStart = 0xFFB45309, accentEnd = 0xFF78350F),
+    MuseumCollection("wiki_comics", "Cómics Clásicos", "Dominio Público", "filetype:bitmap \"comic book\" cover vintage", isProOnly = false, badge = "RETRO", accentStart = 0xFFE11D48, accentEnd = 0xFFF59E0B),
+    MuseumCollection("wiki_animals", "Fauna Salvaje HD", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (wildlife OR lion OR eagle OR tiger OR elephant)", isProOnly = true, badge = "PRO", accentStart = 0xFFD97706, accentEnd = 0xFF65A30D),
+    MuseumCollection("wiki_forests", "Bosques y Otoño", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (forest OR autumn OR woods)", isProOnly = true, badge = "PRO", accentStart = 0xFFB45309, accentEnd = 0xFF15803D),
+    MuseumCollection("wiki_aurora", "Auroras y Cielos", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (aurora OR \"milky way\" OR \"northern lights\")", isProOnly = true, badge = "PRO", accentStart = 0xFF059669, accentEnd = 0xFF4338CA),
+    MuseumCollection("wiki_flowers", "Flores y Jardines", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (flower OR garden OR tulip OR rose)", isProOnly = true, badge = "PRO", accentStart = 0xFFDB2777, accentEnd = 0xFFF43F5E),
+    MuseumCollection("wiki_japan", "Japón y Oriente", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (Japan OR Tokyo OR Kyoto OR \"Mount Fuji\")", isProOnly = true, badge = "PRO", accentStart = 0xFFBE123C, accentEnd = 0xFF7C3AED),
+    MuseumCollection("wiki_deserts", "Desiertos y Cañones", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (desert OR dunes OR canyon)", isProOnly = true, badge = "PRO", accentStart = 0xFFD97706, accentEnd = 0xFFEA580C)
 )
 
 val WorldMuseums = WorldCollections
@@ -164,4 +168,19 @@ enum class TrayFilter {
     EDGES,
     PACK,
     BOX
+}
+
+enum class CutStyle(
+    val id: String,
+    val label: String,
+    val subtitle: String
+) {
+    CLASSIC("classic", "Clásico", "Corte tradicional uniforme"),
+    ASYMMETRIC("asymmetric", "Vintage irregular", "Pestañas descentradas únicas"),
+    EXPERT("expert", "Experto", "Sin guía ni cuadrícula");
+
+    companion object {
+        fun fromId(id: String?): CutStyle =
+            entries.firstOrNull { it.id == id } ?: CLASSIC
+    }
 }
