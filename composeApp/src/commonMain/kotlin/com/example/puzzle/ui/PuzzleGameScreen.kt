@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -79,6 +80,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -86,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -94,6 +97,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -408,10 +412,16 @@ fun PuzzleGameScreen(
         }
     }
 
+    fun clusterIdsFor(pieceId: Int, list: List<PuzzlePiece>): Set<Int> {
+        val target = list.firstOrNull { it.id == pieceId && !it.inTray && !it.isPlaced } ?: return setOf(pieceId)
+        val group = list.filter { !it.inTray && !it.isPlaced && it.groupId == target.groupId }.map { it.id }.toSet()
+        return if (group.isEmpty()) setOf(pieceId) else group
+    }
+
     fun returnPieceToTray(pieceId: Int, targetBox: Int = 0) {
         pieces = pieces.map { p ->
             if (p.id == pieceId && !p.isPlaced) {
-                p.copy(inTray = true, boardX = 0f, boardY = 0f, boxIndex = targetBox)
+                p.copy(inTray = true, boardX = 0f, boardY = 0f, boxIndex = targetBox, groupId = p.id)
             } else p
         }
         if (selectedPieceId == pieceId) selectedPieceId = null
@@ -422,7 +432,7 @@ fun PuzzleGameScreen(
         if (targetIds.isEmpty()) return
         pieces = pieces.map { p ->
             if (p.id in targetIds && !p.isPlaced) {
-                p.copy(inTray = true, boardX = 0f, boardY = 0f, boxIndex = targetBox)
+                p.copy(inTray = true, boardX = 0f, boardY = 0f, boxIndex = targetBox, groupId = p.id)
             } else p
         }
         selectedGroupIds = selectedGroupIds - targetIds
@@ -731,6 +741,8 @@ fun PuzzleGameScreen(
         var boardRootPos by remember { mutableStateOf(Offset.Zero) }
         var trayDragPiece by remember { mutableStateOf<PuzzlePiece?>(null) }
         var trayDragRootPos by remember { mutableStateOf(Offset.Zero) }
+        val boxBounds = remember { mutableStateMapOf<Int, Rect>() }
+        var hoveredBoxNum by remember { mutableStateOf<Int?>(null) }
 
         Box(
             modifier = Modifier
@@ -788,6 +800,8 @@ fun PuzzleGameScreen(
                 val currentCellH by rememberUpdatedState(cellH)
                 val currentGroupSelectMode by rememberUpdatedState(isGroupSelectMode)
                 val currentSelectedGroup by rememberUpdatedState(selectedGroupIds)
+                val currentBoardRootPos by rememberUpdatedState(boardRootPos)
+                val currentHoveredBox by rememberUpdatedState(hoveredBoxNum)
 
                 Box(
                     modifier = boardModifier
@@ -889,12 +903,21 @@ fun PuzzleGameScreen(
                                         if (totalDistance > touchSlop && delta != Offset.Zero) {
                                             val dxWorld = delta.x / currentZoom
                                             val dyWorld = delta.y / currentZoom
-                                            val movingGroup = if (activeId in currentSelectedGroup) currentSelectedGroup else setOf(activeId)
+                                            val cluster = clusterIdsFor(activeId, currentPieces)
+                                            val movingGroup = if (activeId in currentSelectedGroup) {
+                                                currentSelectedGroup + cluster
+                                            } else {
+                                                cluster
+                                            }
                                             pieces = currentPieces.map { p ->
                                                 if (p.id in movingGroup) {
                                                     p.copy(boardX = p.boardX + dxWorld, boardY = p.boardY + dyWorld)
                                                 } else p
                                             }
+                                            val pointerRoot = currentBoardRootPos + change.position
+                                            hoveredBoxNum = boxBounds.entries.firstOrNull { (_, r) ->
+                                                r.contains(pointerRoot)
+                                            }?.key
                                         }
                                         change.consume()
                                     } else if (isDrawingGroupBox) {
@@ -930,29 +953,42 @@ fun PuzzleGameScreen(
                                     selectedGroupIds = emptySet()
                                 }
                             } else if (!longPressTriggered && releasedId != null) {
-                                if (totalDistance <= touchSlop) {
-                                    rotatePiece(releasedId)
+                                val cluster = clusterIdsFor(releasedId, currentPieces)
+                                val movedIds = if (releasedId in currentSelectedGroup) {
+                                    currentSelectedGroup + cluster
                                 } else {
-                                    val movedIds = if (releasedId in currentSelectedGroup) currentSelectedGroup else setOf(releasedId)
-                                    val snappedIds = mutableSetOf<Int>()
-                                    pieces = currentPieces.map { p ->
-                                        if (p.id in movedIds && PuzzleEngine.shouldSnap(p, currentCellW, currentCellH)) {
-                                            triggerSnapFeedback(p.id)
-                                            snappedIds.add(p.id)
-                                            p.copy(
-                                                isPlaced = true,
-                                                boardX = p.col * currentCellW,
-                                                boardY = p.row * currentCellH
-                                            )
-                                        } else p
+                                    cluster
+                                }
+                                val dropBox = currentHoveredBox
+                                hoveredBoxNum = null
+                                if (totalDistance <= touchSlop) {
+                                    if (cluster.size == 1) {
+                                        rotatePiece(releasedId)
                                     }
-                                    if (snappedIds.isNotEmpty()) {
-                                        selectedGroupIds = selectedGroupIds - snappedIds
+                                } else if (dropBox != null) {
+                                    moveIdsToBox(movedIds, dropBox)
+                                } else {
+                                    val (merged, flashedIds) = PuzzleEngine.snapAndMergeGroups(
+                                        pieces = currentPieces,
+                                        movedIds = movedIds,
+                                        cellW = currentCellW,
+                                        cellH = currentCellH
+                                    )
+                                    pieces = merged
+                                    if (flashedIds.isNotEmpty()) {
+                                        triggerSnapFeedback(flashedIds.first())
+                                        val placedIds = merged.filter { it.isPlaced }.map { it.id }.toSet()
+                                        if (placedIds.isNotEmpty()) {
+                                            selectedGroupIds = selectedGroupIds - placedIds
+                                        }
                                     }
                                 }
                             } else if (!longPressTriggered && totalDistance <= touchSlop) {
+                                hoveredBoxNum = null
                                 selectedPieceId = null
                                 selectedGroupIds = emptySet()
+                            } else {
+                                hoveredBoxNum = null
                             }
                         }
                     }
@@ -1265,20 +1301,20 @@ fun PuzzleGameScreen(
                     .coerceIn(-cellW * 1.5f, boardWidth + cellW * 0.5f)
                 val worldY = ((localInBoard.y - panOffset.y) / zoom - cellH / 2f)
                     .coerceIn(-cellH * 1.5f, boardHeight + cellH * 0.5f)
-                pieces = pieces.map { p ->
+                val updated = pieces.map { p ->
                     if (p.id == dragged.id) {
-                        val moved = p.copy(inTray = false, boardX = worldX, boardY = worldY)
-                        if (PuzzleEngine.shouldSnap(moved, cellW, cellH)) {
-                            triggerSnapFeedback(moved.id)
-                            moved.copy(
-                                isPlaced = true,
-                                boardX = moved.col * cellW,
-                                boardY = moved.row * cellH
-                            )
-                        } else {
-                            moved
-                        }
+                        p.copy(inTray = false, boardX = worldX, boardY = worldY, groupId = p.id)
                     } else p
+                }
+                val (merged, flashedIds) = PuzzleEngine.snapAndMergeGroups(
+                    pieces = updated,
+                    movedIds = setOf(dragged.id),
+                    cellW = cellW,
+                    cellH = cellH
+                )
+                pieces = merged
+                if (flashedIds.isNotEmpty()) {
+                    triggerSnapFeedback(dragged.id)
                 }
                 selectedPieceId = dragged.id
                 trayDragPiece = null
@@ -1434,6 +1470,7 @@ fun PuzzleGameScreen(
                                 for (boxNum in 1..6) {
                                     val boxCount = pieces.count { it.inTray && it.boxIndex == boxNum }
                                     val isSel = isTrayVisible && trayFilter == TrayFilter.BOX && selectedBox == boxNum
+                                    val isDropHovered = hoveredBoxNum == boxNum
                                     Surface(
                                         onClick = {
                                             if (saveTargetIds.isNotEmpty()) {
@@ -1447,12 +1484,20 @@ fun PuzzleGameScreen(
                                             }
                                         },
                                         shape = RoundedCornerShape(8.dp),
-                                        color = if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-                                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
+                                        color = when {
+                                            isDropHovered -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
+                                            isSel -> MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
+                                        },
                                         border = BorderStroke(
-                                            1.dp,
-                                            if (isSel) MaterialTheme.colorScheme.primary else Color(0xFFCBD5E1)
-                                        )
+                                            if (isDropHovered) 2.dp else 1.dp,
+                                            when {
+                                                isDropHovered -> MaterialTheme.colorScheme.secondary
+                                                isSel -> MaterialTheme.colorScheme.primary
+                                                else -> Color(0xFFCBD5E1)
+                                            }
+                                        ),
+                                        modifier = Modifier.onGloballyPositioned { boxBounds[boxNum] = it.boundsInRoot() }
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -1750,7 +1795,7 @@ private fun PieceTrayPanel(
         tonalElevation = 8.dp,
         shadowElevation = if (isSidePanel) 10.dp else 0.dp,
         border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-        modifier = if (isSidePanel) Modifier.width(310.dp).heightIn(max = 265.dp) else Modifier.fillMaxWidth()
+        modifier = if (isSidePanel) Modifier.widthIn(min = 520.dp, max = 640.dp).heightIn(max = 510.dp) else Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(vertical = 8.dp)) {
             if (isSidePanel) {
@@ -1870,8 +1915,8 @@ private fun PieceTrayPanel(
                 }
             } else if (isSidePanel) {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                    columns = GridCells.Adaptive(minSize = 96.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxSize()
@@ -2006,7 +2051,7 @@ private fun TrayPieceItem(
         color = Color(0xFFEDE5D8),
         shadowElevation = 2.dp,
         modifier = Modifier
-            .size(82.dp)
+            .size(if (isSidePanel) 96.dp else 82.dp)
             .onGloballyPositioned { itemRootPos = it.positionInRoot() }
             .pointerInput(piece.id, isSidePanel) {
                 awaitEachGesture {

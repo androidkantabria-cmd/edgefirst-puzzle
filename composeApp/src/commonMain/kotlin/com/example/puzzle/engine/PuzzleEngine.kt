@@ -97,4 +97,81 @@ object PuzzleEngine {
         val threshold = minOf(cellW, cellH) * toleranceFraction
         return dist <= threshold
     }
+
+    /**
+     * Attempts either to snap a moved piece/cluster into the main board slots or to lock
+     * adjacent unplaced board pieces together into one shared [PuzzlePiece.groupId] cluster.
+     * Returns the updated pieces list and the IDs that snapped (empty if no snap occurred).
+     */
+    fun snapAndMergeGroups(
+        pieces: List<PuzzlePiece>,
+        movedIds: Set<Int>,
+        cellW: Float,
+        cellH: Float,
+        toleranceFraction: Float = 0.28f
+    ): Pair<List<PuzzlePiece>, Set<Int>> {
+        val movedPieces = pieces.filter { it.id in movedIds && !it.inTray && !it.isPlaced }
+        if (movedPieces.isEmpty()) return pieces to emptySet()
+
+        if (movedPieces.all { it.rotation % 360 == 0 } &&
+            movedPieces.any { shouldSnap(it, cellW, cellH, toleranceFraction) }
+        ) {
+            val updated = pieces.map { p ->
+                if (p.id in movedIds && !p.inTray) {
+                    p.copy(
+                        isPlaced = true,
+                        boardX = p.col * cellW,
+                        boardY = p.row * cellH
+                    )
+                } else p
+            }
+            return updated to movedIds
+        }
+
+        val threshold = minOf(cellW, cellH) * toleranceFraction
+        val candidateOthers = pieces.filter { !it.inTray && !it.isPlaced && it.id !in movedIds }
+        for (m in movedPieces) {
+            if (m.rotation % 360 != 0) continue
+            for (other in candidateOthers) {
+                if (other.rotation % 360 != 0) continue
+                val manhattan = kotlin.math.abs(m.row - other.row) + kotlin.math.abs(m.col - other.col)
+                if (manhattan != 1) continue
+
+                val expectedX = other.boardX + (m.col - other.col) * cellW
+                val expectedY = other.boardY + (m.row - other.row) * cellH
+                if (hypot(m.boardX - expectedX, m.boardY - expectedY) <= threshold) {
+                    val shiftX = expectedX - m.boardX
+                    val shiftY = expectedY - m.boardY
+                    val targetGroup = other.groupId
+
+                    val shifted = pieces.map { p ->
+                        if (p.id in movedIds && !p.inTray && !p.isPlaced) {
+                            p.copy(
+                                boardX = p.boardX + shiftX,
+                                boardY = p.boardY + shiftY,
+                                groupId = targetGroup
+                            )
+                        } else p
+                    }
+
+                    val mergedCluster = shifted.filter { it.groupId == targetGroup && !it.inTray && !it.isPlaced }
+                    val finalPieces = if (mergedCluster.any { shouldSnap(it, cellW, cellH, toleranceFraction) }) {
+                        shifted.map { p ->
+                            if (p.groupId == targetGroup && !p.inTray && !p.isPlaced) {
+                                p.copy(
+                                    isPlaced = true,
+                                    boardX = p.col * cellW,
+                                    boardY = p.row * cellH
+                                )
+                            } else p
+                        }
+                    } else {
+                        shifted
+                    }
+                    return finalPieces to (movedIds + other.id)
+                }
+            }
+        }
+        return pieces to emptySet()
+    }
 }

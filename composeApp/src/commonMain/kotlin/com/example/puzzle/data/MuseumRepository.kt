@@ -5,16 +5,27 @@ import com.example.puzzle.model.MuseumCollection
 import com.example.puzzle.model.Painting
 import com.example.puzzle.network.httpGetImageBitmap
 import com.example.puzzle.network.httpGetText
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 object MuseumRepository {
     private val searchCache = mutableMapOf<String, List<Painting>>()
     private val imageCache = mutableMapOf<String, ImageBitmap>()
+    private val imageDownloadSemaphore = Semaphore(4)
+    private val thumbWidthRegex = Regex("/\\d+px-")
 
     suspend fun loadCachedImage(url: String): ImageBitmap? {
         imageCache[url]?.let { return it }
-        val loaded = httpGetImageBitmap(url) ?: return null
-        if (imageCache.size > 48) {
-            imageCache.clear()
+        val loaded = imageDownloadSemaphore.withPermit {
+            imageCache[url]?.let { return@withPermit it }
+            val first = httpGetImageBitmap(url)
+            if (first != null) return@withPermit first
+            delay(550)
+            httpGetImageBitmap(url)
+        } ?: return null
+        if (imageCache.size > 180) {
+            imageCache.keys.take(40).forEach { imageCache.remove(it) }
         }
         imageCache[url] = loaded
         return loaded
@@ -28,8 +39,7 @@ object MuseumRepository {
         searchCache[cacheKey]?.let { return it }
         val offset = (page - 1).coerceAtLeast(0) * 50
         val results = when (museum.id) {
-            "nasa_space", "nasa_earth" -> queryNasa(query = museum.searchQuery, limit = 100, page = page)
-            "wiki_comics", "wiki_fantasy" -> queryWikimedia(
+            "wiki_comics", "wiki_maps" -> queryWikimedia(
                 rawSearch = museum.searchQuery,
                 museumLabel = museum.name,
                 onlyLandscape = false,
@@ -55,7 +65,6 @@ object MuseumRepository {
         searchCache[cacheKey]?.let { return it }
 
         val offset = (page - 1).coerceAtLeast(0) * 50
-        val nasaResults = runCatching { queryNasa(query = trimmed, limit = 30, page = page) }.getOrDefault(emptyList())
         val pixabayResults = if (pixabayApiKey.isNotBlank() && page == 1) {
             runCatching { queryPixabay(query = trimmed, limit = 30) }.getOrDefault(emptyList())
         } else {
@@ -69,7 +78,7 @@ object MuseumRepository {
                 offset = offset
             )
         }.getOrDefault(emptyList())
-        val wikiFallback = if (wikiQuality.size + nasaResults.size + pixabayResults.size >= 8) {
+        val wikiFallback = if (wikiQuality.size + pixabayResults.size >= 8) {
             emptyList()
         } else {
             runCatching {
@@ -82,7 +91,7 @@ object MuseumRepository {
             }.getOrDefault(emptyList())
         }
 
-        val combined = (pixabayResults + wikiQuality + nasaResults + wikiFallback)
+        val combined = (pixabayResults + wikiQuality + wikiFallback)
             .distinctBy { it.title.lowercase() }
         if (combined.isNotEmpty()) {
             searchCache[cacheKey] = combined
@@ -283,7 +292,7 @@ object MuseumRepository {
         offset: Int = 0
     ): List<Painting> {
         val encoded = encodeUrlParam(rawSearch)
-        val thumbW = if (onlyLandscape) 1400 else 1000
+        val thumbW = 330
         val limit = 50
         val apiUrl = "https://commons.wikimedia.org/w/api.php" +
             "?action=query&generator=search&gsrsearch=$encoded" +
@@ -318,7 +327,12 @@ object MuseumRepository {
 
             val thumbUrl = info["thumburl"] as? String
             val fullUrl = info["url"] as? String
-            val boardUrl = thumbUrl ?: fullUrl ?: continue
+            val fastThumbUrl = thumbUrl ?: fullUrl ?: continue
+            val boardUrl = if (thumbUrl != null && thumbWidthRegex.containsMatchIn(thumbUrl)) {
+                thumbWidthRegex.replace(thumbUrl, "/1280px-")
+            } else {
+                fastThumbUrl
+            }
 
             val extMeta = info["extmetadata"] as? Map<String, Any?>
             val metaArtist = extractMetaText(extMeta, "Artist")?.take(80) ?: "Colección HD"
@@ -332,11 +346,11 @@ object MuseumRepository {
                     artist = metaArtist,
                     year = metaYear,
                     museum = museumLabel,
-                    style = if (onlyLandscape) "Panorámica 16:9" else "Obra de Museo",
+                    style = if (onlyLandscape) "Panorámica 16:9" else "Colección HD",
                     description = metaDesc,
                     story = metaDesc,
                     drawableRes = null,
-                    thumbnailUrl = thumbUrl ?: fullUrl,
+                    thumbnailUrl = fastThumbUrl,
                     imageUrl = boardUrl,
                     isUnlockedByDefault = true
                 )

@@ -720,10 +720,13 @@ private fun PaintingCard(
     onClick: () -> Unit
 ) {
     var remoteBitmap by remember(painting.thumbnailUrl) { mutableStateOf<ImageBitmap?>(null) }
+    var loadFinished by remember(painting.thumbnailUrl) { mutableStateOf(false) }
     val thumbUrl = painting.thumbnailUrl
     if (painting.drawableRes == null && thumbUrl != null) {
         LaunchedEffect(thumbUrl) {
+            loadFinished = false
             remoteBitmap = MuseumRepository.loadCachedImage(thumbUrl)
+            loadFinished = true
         }
     }
 
@@ -756,6 +759,16 @@ private fun PaintingCard(
                                 contentDescription = painting.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                    }
+                    loadFinished -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Collections,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                modifier = Modifier.size(36.dp)
                             )
                         }
                     }

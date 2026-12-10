@@ -28,8 +28,8 @@ data class MuseumCollection(
 )
 
 val WorldCollections = listOf(
-    MuseumCollection("nasa_space", "Espacio y Universo 4K", "NASA · 16:9", "nebula", isProOnly = false),
-    MuseumCollection("nasa_earth", "Planeta Tierra HD", "NASA · 16:9", "earth", isProOnly = false),
+    MuseumCollection("nasa_space", "Espacio y Universo 4K", "Quality HD 16:9", "filetype:bitmap incategory:\"Featured pictures of astronomy\" nebula OR galaxy OR planet OR star", isProOnly = false),
+    MuseumCollection("nasa_earth", "Planeta Tierra HD", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" earth OR aurora OR glacier OR volcano", isProOnly = false),
     MuseumCollection("wiki_landscapes", "Paisajes del Mundo", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" mountain OR sunset OR lake OR valley", isProOnly = false),
     MuseumCollection("wiki_cities", "Ciudades y Monumentos", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" skyline OR cityscape OR bridge", isProOnly = false),
     MuseumCollection("wiki_skyscrapers", "Rascacielos y Puentes", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" skyscraper OR skyline OR suspension bridge", isProOnly = false),
@@ -152,7 +152,8 @@ data class PuzzlePiece(
     val rotation: Int = 0,
     val isPlaced: Boolean = false,
     val inTray: Boolean = true,
-    val boxIndex: Int = 0
+    val boxIndex: Int = 0,
+    val groupId: Int = id
 ) {
     val isEdgePiece: Boolean
         get() = topEdge == 0 || rightEdge == 0 || bottomEdge == 0 || leftEdge == 0
