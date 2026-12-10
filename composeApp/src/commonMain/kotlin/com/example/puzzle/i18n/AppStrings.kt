@@ -92,7 +92,12 @@ data class AppStrings(
     val enterCodeTitle: String,
     val openPuzzleBtn: String,
     val waitingPlayersLabel: String,
-    val openLidHint: String
+    val openLidHint: String,
+    val boxOpenQuestionTitle: String,
+    val boxOpenQuestionBody: String,
+    val dumpAllBtn: String,
+    val oneByOneBtn: String,
+    val dragBoxHint: String
 ) {
     fun collectionName(id: String, fallback: String): String = when (langCode) {
         "en" -> when (id) {
@@ -288,7 +293,12 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         enterCodeTitle = "Abrir puzzle por código",
         openPuzzleBtn = "Abrir puzzle",
         waitingPlayersLabel = "Esperando jugadores...",
-        openLidHint = "Arrastra la tapa"
+        openLidHint = "Arrastra la tapa",
+        boxOpenQuestionTitle = "¿Tirar todas las fichas?",
+        boxOpenQuestionBody = "La caja está abierta. ¿Quieres echar todas sus fichas al tablero ahora o prefieres soltarlas de una en una?",
+        dumpAllBtn = "Tirar todas",
+        oneByOneBtn = "De una en una",
+        dragBoxHint = "Arrastra la caja"
     ).apply { langCode = "es" }
 
     AppLanguage.EN -> AppStrings(
@@ -366,7 +376,12 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         enterCodeTitle = "Open puzzle by code",
         openPuzzleBtn = "Open puzzle",
         waitingPlayersLabel = "Waiting for players...",
-        openLidHint = "Drag box lid"
+        openLidHint = "Drag box lid",
+        boxOpenQuestionTitle = "Scatter all pieces?",
+        boxOpenQuestionBody = "The box is open. Would you like to scatter all its pieces onto the board or pull them out one by one?",
+        dumpAllBtn = "Scatter all",
+        oneByOneBtn = "One by one",
+        dragBoxHint = "Drag box"
     ).apply { langCode = "en" }
 
     AppLanguage.FR -> AppStrings(
@@ -444,7 +459,12 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         enterCodeTitle = "Ouvrir par code",
         openPuzzleBtn = "Ouvrir",
         waitingPlayersLabel = "En attente de joueurs...",
-        openLidHint = "Déplacer"
+        openLidHint = "Déplacer",
+        boxOpenQuestionTitle = "Tout vider sur le plateau ?",
+        boxOpenQuestionBody = "La boîte est ouverte. Voulez-vous déposer toutes ses pièces maintenant ou les sortir une par une ?",
+        dumpAllBtn = "Tout vider",
+        oneByOneBtn = "Une par une",
+        dragBoxHint = "Déplacer la boîte"
     ).apply { langCode = "fr" }
 
     AppLanguage.DE -> AppStrings(
@@ -522,7 +542,12 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         enterCodeTitle = "Puzzle per Code öffnen",
         openPuzzleBtn = "Öffnen",
         waitingPlayersLabel = "Warte auf Spieler...",
-        openLidHint = "Verschieben"
+        openLidHint = "Verschieben",
+        boxOpenQuestionTitle = "Alle Teile ausleeren?",
+        boxOpenQuestionBody = "Die Box ist offen. Möchtest du alle Teile aufs Brett legen oder sie einzeln herausziehen?",
+        dumpAllBtn = "Alle ausleeren",
+        oneByOneBtn = "Einzeln",
+        dragBoxHint = "Box verschieben"
     ).apply { langCode = "de" }
 
     AppLanguage.PT -> AppStrings(
@@ -600,7 +625,12 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         enterCodeTitle = "Abrir por código",
         openPuzzleBtn = "Abrir",
         waitingPlayersLabel = "À espera de jogadores...",
-        openLidHint = "Arrastar tampa"
+        openLidHint = "Arrastar tampa",
+        boxOpenQuestionTitle = "Deitar todas as peças?",
+        boxOpenQuestionBody = "A caixa está aberta. Queres deitar todas as peças no tabuleiro ou tirá-las uma a uma?",
+        dumpAllBtn = "Deitar todas",
+        oneByOneBtn = "Uma a uma",
+        dragBoxHint = "Arrastar caixa"
     ).apply { langCode = "pt" }
 
     AppLanguage.IT -> AppStrings(
@@ -678,7 +708,12 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         enterCodeTitle = "Apri con codice",
         openPuzzleBtn = "Apri",
         waitingPlayersLabel = "In attesa di giocatori...",
-        openLidHint = "Sposta"
+        openLidHint = "Sposta",
+        boxOpenQuestionTitle = "Svuotare tutti i pezzi?",
+        boxOpenQuestionBody = "La scatola è aperta. Vuoi mettere tutti i pezzi sul tavolo o estrarli uno alla volta?",
+        dumpAllBtn = "Metti tutti",
+        oneByOneBtn = "Uno alla volta",
+        dragBoxHint = "Sposta scatola"
     ).apply { langCode = "it" }
 }
 

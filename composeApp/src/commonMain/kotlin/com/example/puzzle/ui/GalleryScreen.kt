@@ -54,7 +54,6 @@ import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PlayArrow
@@ -105,6 +104,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.DailyChallengeInfo
 import com.example.puzzle.data.GumroadConfig
@@ -248,7 +248,8 @@ fun GalleryScreen(
                 ?: MuseumRepository.searchPaintings(activeSearchTerm.ifBlank { searchQuery.trim() }, page = nextPage)
             if (extra.isNotEmpty()) {
                 currentPage = nextPage
-                museumPaintings = (museumPaintings + extra).distinctBy { it.id }
+                museumPaintings = (museumPaintings + extra)
+                    .distinctBy { MuseumRepository.seriesKey(it.title).ifBlank { it.id } }
             }
             isLoadingMore = false
         }
@@ -270,32 +271,46 @@ fun GalleryScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.size(38.dp)
+                            shape = RoundedCornerShape(14.dp),
+                            shadowElevation = 3.dp,
+                            modifier = Modifier.size(42.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(Color(0xFF0284C7), Color(0xFF6366F1))
+                                        )
+                                    )
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.Extension,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
+                                    tint = Color.White,
+                                    modifier = Modifier.size(23.dp)
                                 )
                             }
                         }
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = strings.appTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                                lineHeight = 22.sp,
+                                letterSpacing = (-0.5).sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = if (isPro) strings.proEdition else strings.freeEdition,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                letterSpacing = 0.2.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium,
                                 maxLines = 1
                             )
                         }
@@ -568,20 +583,27 @@ fun GalleryScreen(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)
                         ) {
                             Text(
                                 text = strings.exploreCollectionsTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                                letterSpacing = (-0.4).sp,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onBackground
                             )
-                            Text(
-                                text = "${WorldCollections.size} temas",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Surface(
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    text = "${WorldCollections.size} temas HD",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
 
@@ -841,8 +863,9 @@ private fun DailyChallengeHeroCard(
                     ) {
                         Text(
                             text = strings.dailyHeroTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            letterSpacing = (-0.3).sp,
+                            fontWeight = FontWeight.ExtraBold,
                             color = Color.White
                         )
                         Surface(
@@ -901,7 +924,6 @@ private fun collectionIconFor(id: String): ImageVector = when (id) {
     "wiki_mountains" -> Icons.Default.Landscape
     "nasa_space" -> Icons.Default.Star
     "wiki_maps" -> Icons.Default.Map
-    "wiki_comics" -> Icons.Default.MenuBook
     "wiki_animals" -> Icons.Default.Pets
     "wiki_forests" -> Icons.Default.Park
     "wiki_flowers" -> Icons.Default.LocalFlorist
@@ -918,77 +940,118 @@ private fun ModernCollectionCard(
     val gradient = Brush.linearGradient(
         colors = listOf(Color(collection.accentStart), Color(collection.accentEnd))
     )
+    var coverBitmap by remember(collection.previewUrl) { mutableStateOf<ImageBitmap?>(null) }
+    val preview = collection.previewUrl
+    if (preview != null) {
+        LaunchedEffect(preview) {
+            coverBitmap = MuseumRepository.loadCachedImage(preview)
+        }
+    }
+
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+        shape = RoundedCornerShape(22.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
         modifier = Modifier
             .fillMaxWidth()
-            .height(132.dp)
+            .height(156.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(gradient)
-                .padding(14.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().align(Alignment.TopStart),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    color = Color.White.copy(alpha = 0.20f),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.size(40.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = collectionIconFor(collection.id),
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-                Surface(
-                    color = Color.Black.copy(alpha = 0.26f),
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        if (locked) {
-                            Icon(Icons.Default.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
-                        }
-                        Text(
-                            text = collection.badge,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                }
+            coverBitmap?.let { bmp ->
+                Image(
+                    bitmap = bmp,
+                    contentDescription = localizedName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
 
-            Column(modifier = Modifier.align(Alignment.BottomStart)) {
-                Text(
-                    text = localizedName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = collection.city,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            // Editorial vertical scrim so title and badge pop over vivid photos
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0x2A090F1D),
+                                Color(0x45090F1D),
+                                Color(0xE0090F1D)
+                            )
+                        )
+                    )
+                    .padding(14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().align(Alignment.TopStart),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.34f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = collectionIconFor(collection.id),
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Surface(
+                        color = Color.Black.copy(alpha = 0.44f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (locked) {
+                                Icon(Icons.Default.Lock, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+                            }
+                            Text(
+                                text = collection.badge,
+                                style = MaterialTheme.typography.labelSmall,
+                                letterSpacing = 0.6.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.align(Alignment.BottomStart),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = localizedName,
+                        fontSize = 17.sp,
+                        letterSpacing = (-0.2).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = collection.city,
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 0.15.sp,
+                        color = Color.White.copy(alpha = 0.90f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

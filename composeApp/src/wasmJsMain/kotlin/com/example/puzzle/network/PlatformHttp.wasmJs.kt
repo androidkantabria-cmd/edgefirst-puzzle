@@ -6,6 +6,7 @@ import kotlinx.browser.window
 import kotlinx.coroutines.await
 import org.jetbrains.skia.Image
 import org.khronos.webgl.ArrayBuffer
+import org.khronos.webgl.Int32Array
 import org.khronos.webgl.Int8Array
 import org.khronos.webgl.get
 import org.w3c.fetch.RequestInit
@@ -50,8 +51,27 @@ actual suspend fun httpGetImageBitmap(url: String): ImageBitmap? {
         val response: Response = window.fetch(url).await()
         if (!response.ok) return null
         val buffer: ArrayBuffer = response.arrayBuffer().await<JsAny>() as ArrayBuffer
-        val int8 = Int8Array(buffer)
-        val bytes = ByteArray(int8.length) { i -> int8[i] }
+        val totalBytes = buffer.byteLength
+        val bytes = ByteArray(totalBytes)
+        val alignedInts = totalBytes / 4
+        if (alignedInts > 0) {
+            val int32 = Int32Array(buffer, 0, alignedInts)
+            var outIdx = 0
+            for (i in 0 until alignedInts) {
+                val word = int32[i]
+                bytes[outIdx++] = (word and 0xFF).toByte()
+                bytes[outIdx++] = ((word ushr 8) and 0xFF).toByte()
+                bytes[outIdx++] = ((word ushr 16) and 0xFF).toByte()
+                bytes[outIdx++] = ((word ushr 24) and 0xFF).toByte()
+            }
+        }
+        val remStart = alignedInts * 4
+        if (remStart < totalBytes) {
+            val int8 = Int8Array(buffer)
+            for (i in remStart until totalBytes) {
+                bytes[i] = int8[i]
+            }
+        }
         Image.makeFromEncoded(bytes).toComposeImageBitmap()
     }.getOrNull()
 }

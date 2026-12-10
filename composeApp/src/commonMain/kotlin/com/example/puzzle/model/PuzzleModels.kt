@@ -27,30 +27,220 @@ data class MuseumCollection(
     val isProOnly: Boolean = false,
     val badge: String = "HD",
     val accentStart: Long = 0xFF0284C7,
-    val accentEnd: Long = 0xFF0D9488
+    val accentEnd: Long = 0xFF0D9488,
+    val previewUrl: String? = null
 )
 
 val WorldCollections = listOf(
-    MuseumCollection("monuments_iconic", "Monumentos Icónicos", "Torre Eiffel · Coliseo · Taj Mahal", "filetype:bitmap incategory:\"Quality images\" (\"Eiffel Tower\" OR Colosseum OR \"Taj Mahal\" OR Acropolis OR \"Big Ben\" OR \"Statue of Liberty\" OR \"Sagrada Familia\")", isProOnly = false, badge = "TOP", accentStart = 0xFF2563EB, accentEnd = 0xFF7C3AED),
-    MuseumCollection("fountains_iconic", "Fuentes Monumentales", "Trevi · Versalles · Cibeles", "filetype:bitmap incategory:\"Quality images\" (\"Trevi Fountain\" OR Versailles OR Fontana) fountain", isProOnly = false, badge = "NEW", accentStart = 0xFF0284C7, accentEnd = 0xFF06B6D4),
-    MuseumCollection("bridges_iconic", "Puentes Famosos", "Golden Gate · Tower · Rialto", "filetype:bitmap incategory:\"Quality images\" (\"Golden Gate Bridge\" OR \"Tower Bridge\" OR \"Brooklyn Bridge\" OR \"Rialto Bridge\" OR \"Charles Bridge\")", isProOnly = false, badge = "TOP", accentStart = 0xFFEA580C, accentEnd = 0xFFDC2626),
-    MuseumCollection("wonders_plazas", "Maravillas y Plazas", "Machu Picchu · Venecia · Petra", "filetype:bitmap incategory:\"Quality images\" (\"Machu Picchu\" OR Santorini OR \"Grand Canal\" OR Petra OR \"Plaza Mayor\" OR \"Angkor Wat\")", isProOnly = false, badge = "HD", accentStart = 0xFF0D9488, accentEnd = 0xFF059669),
-    MuseumCollection("castles_palaces", "Castillos y Palacios", "Alhambra · Neuschwanstein", "filetype:bitmap incategory:\"Quality images\" (Neuschwanstein OR Alhambra OR \"Mont-Saint-Michel\" OR castle OR palace)", isProOnly = false, badge = "HD", accentStart = 0xFF7C3AED, accentEnd = 0xFFDB2777),
-    MuseumCollection("wiki_skyscrapers", "Rascacielos y Skylines", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (skyscraper OR skyline)", isProOnly = false, badge = "HD", accentStart = 0xFF1D4ED8, accentEnd = 0xFF0EA5E9),
-    MuseumCollection("wiki_beaches", "Playas e Islas", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (beach OR lagoon OR coastline OR island)", isProOnly = false, badge = "HD", accentStart = 0xFF0891B2, accentEnd = 0xFF14B8A6),
-    MuseumCollection("wiki_ships", "Barcos y Faros", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (sailboat OR \"sailing ship\" OR yacht OR lighthouse)", isProOnly = false, badge = "HD", accentStart = 0xFF0369A1, accentEnd = 0xFF1E3A8A),
-    MuseumCollection("wiki_cars", "Coches y Motos", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (\"sports car\" OR Ferrari OR Porsche OR motorcycle)", isProOnly = false, badge = "HD", accentStart = 0xFFDC2626, accentEnd = 0xFF991B1B),
-    MuseumCollection("wiki_mountains", "Montañas y Valles", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (alps OR canyon OR waterfall OR valley)", isProOnly = false, badge = "HD", accentStart = 0xFF15803D, accentEnd = 0xFF0F766E),
-    MuseumCollection("nasa_space", "Espacio y Nebulosas", "Hubble / Webb", "filetype:bitmap (Hubble OR \"James Webb\" OR ESO) (nebula OR galaxy)", isProOnly = false, badge = "4K", accentStart = 0xFF312E81, accentEnd = 0xFF6D28D9),
-    MuseumCollection("nasa_earth", "Glaciares y Volcanes", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (aurora OR glacier OR volcano OR fjord)", isProOnly = false, badge = "HD", accentStart = 0xFF0F766E, accentEnd = 0xFF2563EB),
-    MuseumCollection("wiki_maps", "Mapas del Mundo", "Cartografía HD", "filetype:bitmap (\"world map\" OR \"atlas map\") vintage", isProOnly = false, badge = "RETRO", accentStart = 0xFFB45309, accentEnd = 0xFF78350F),
-    MuseumCollection("wiki_comics", "Cómics Clásicos", "Dominio Público", "filetype:bitmap \"comic book\" cover vintage", isProOnly = false, badge = "RETRO", accentStart = 0xFFE11D48, accentEnd = 0xFFF59E0B),
-    MuseumCollection("wiki_animals", "Fauna Salvaje HD", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (wildlife OR lion OR eagle OR tiger OR elephant)", isProOnly = true, badge = "PRO", accentStart = 0xFFD97706, accentEnd = 0xFF65A30D),
-    MuseumCollection("wiki_forests", "Bosques y Otoño", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (forest OR autumn OR woods)", isProOnly = true, badge = "PRO", accentStart = 0xFFB45309, accentEnd = 0xFF15803D),
-    MuseumCollection("wiki_aurora", "Auroras y Cielos", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (aurora OR \"milky way\" OR \"northern lights\")", isProOnly = true, badge = "PRO", accentStart = 0xFF059669, accentEnd = 0xFF4338CA),
-    MuseumCollection("wiki_flowers", "Flores y Jardines", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (flower OR garden OR tulip OR rose)", isProOnly = true, badge = "PRO", accentStart = 0xFFDB2777, accentEnd = 0xFFF43F5E),
-    MuseumCollection("wiki_japan", "Japón y Oriente", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (Japan OR Tokyo OR Kyoto OR \"Mount Fuji\")", isProOnly = true, badge = "PRO", accentStart = 0xFFBE123C, accentEnd = 0xFF7C3AED),
-    MuseumCollection("wiki_deserts", "Desiertos y Cañones", "Quality HD 16:9", "filetype:bitmap incategory:\"Quality images\" (desert OR dunes OR canyon)", isProOnly = true, badge = "PRO", accentStart = 0xFFD97706, accentEnd = 0xFFEA580C)
+    MuseumCollection(
+        id = "monuments_iconic",
+        name = "Monumentos Icónicos",
+        city = "Torre Eiffel · Coliseo · Taj Mahal",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(Eiffel_Tower|Tour_Eiffel|Eiffelturm|Colosseo|Colosseum|Taj_Mahal|Parthenon|Sagrada_Familia|Statue_of_Liberty)/i -moth -bird -fly -insect",
+        isProOnly = false,
+        badge = "TOP",
+        accentStart = 0xFF2563EB,
+        accentEnd = 0xFF7C3AED,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Colosseo_di_Roma_panoramic.jpg/330px-Colosseo_di_Roma_panoramic.jpg"
+    ),
+    MuseumCollection(
+        id = "fountains_iconic",
+        name = "Fuentes Monumentales",
+        city = "Trevi · Neptuno · Palacios",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(Trevi_fountain|Fontana|Springbrunnen|Neptunbrunnen|fountain)/i -pen -writing -bird -fungus -sprinkler",
+        isProOnly = false,
+        badge = "TOP",
+        accentStart = 0xFF0284C7,
+        accentEnd = 0xFF06B6D4,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/Water_fountain_near_the_art_museum_in_Milwaukee%2C_Wisconsin_6178.jpg/330px-Water_fountain_near_the_art_museum_in_Milwaukee%2C_Wisconsin_6178.jpg"
+    ),
+    MuseumCollection(
+        id = "bridges_iconic",
+        name = "Puentes Famosos",
+        city = "Golden Gate · Tower · Toledo",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(Golden_Gate_Bridge|Tower_Bridge|Brooklyn_Bridge|Rialto_Bridge|Charles_Bridge|bridge|puente|brücke)/i -ponticus -moth -bird -beetle -spider",
+        isProOnly = false,
+        badge = "TOP",
+        accentStart = 0xFFEA580C,
+        accentEnd = 0xFFDC2626,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d4/Puente_de_San_Mart%C3%ADn._Toledo%2C_Spain.jpg/330px-Puente_de_San_Mart%C3%ADn._Toledo%2C_Spain.jpg"
+    ),
+    MuseumCollection(
+        id = "wonders_plazas",
+        name = "Maravillas y Plazas",
+        city = "Santorini · Petra · Venecia",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(Machu_Picchu|Santorini|Petra|Grand_Canal|Plaza_Mayor|Venezia|Venice|Angkor)/i -macaque -monkey -bird -lizard",
+        isProOnly = false,
+        badge = "HD",
+        accentStart = 0xFF0D9488,
+        accentEnd = 0xFF059669,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/2/27/1000_Three_domes_of_Oia_in_Santorini_Photo_by_Giles_Laurent.jpg/330px-1000_Three_domes_of_Oia_in_Santorini_Photo_by_Giles_Laurent.jpg"
+    ),
+    MuseumCollection(
+        id = "castles_palaces",
+        name = "Castillos y Palacios",
+        city = "Neuschwanstein · Alhambra",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(Neuschwanstein|Alhambra|Mont-Saint-Michel|Château|Schloss|Castle)/i -Japan -Himeji -moth -bird",
+        isProOnly = false,
+        badge = "HD",
+        accentStart = 0xFF7C3AED,
+        accentEnd = 0xFFDB2777,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a3/Neuschwanstein_Castle_2024.jpg/330px-Neuschwanstein_Castle_2024.jpg"
+    ),
+    MuseumCollection(
+        id = "wiki_skyscrapers",
+        name = "Rascacielos y Skylines",
+        city = "Skylines HD 16:9",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(skyline|skyscraper|Burj_Khalifa|Manhattan)/i -bird -insect -moth",
+        isProOnly = false,
+        badge = "HD",
+        accentStart = 0xFF1D4ED8,
+        accentEnd = 0xFF0EA5E9,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/1/18/Hong_Kong_Night_Skyline.jpg/330px-Hong_Kong_Night_Skyline.jpg"
+    ),
+    MuseumCollection(
+        id = "wiki_beaches",
+        name = "Playas e Islas",
+        city = "Costas y Lagunas HD",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(beach|playa|strand|lagoon)/i -Chlosyne -moth -butterfly -insect -beetle",
+        isProOnly = false,
+        badge = "HD",
+        accentStart = 0xFF0891B2,
+        accentEnd = 0xFF14B8A6,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Diamonds_Thudufushi_Beach_and_Water_Villas%2C_May_2017_-09.jpg/330px-Diamonds_Thudufushi_Beach_and_Water_Villas%2C_May_2017_-09.jpg"
+    ),
+    MuseumCollection(
+        id = "wiki_ships",
+        name = "Barcos y Faros",
+        city = "Veleros y Faros HD",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(lighthouse|faro|leuchtturm|sailboat|Schooner|Frigate)/i -Championships -table -tennis -submarine",
+        isProOnly = false,
+        badge = "HD",
+        accentStart = 0xFF0369A1,
+        accentEnd = 0xFF1E3A8A,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/Landsort_lighthouse_2012b.jpg/330px-Landsort_lighthouse_2012b.jpg"
+    ),
+    MuseumCollection(
+        id = "wiki_cars",
+        name = "Coches y Motos",
+        city = "Motor Deportivo HD",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(Ferrari|Porsche|Lamborghini|Ducati|Bugatti|Mustang|Porsche_911|sports_car)/i -corvette -ship -museum -building",
+        isProOnly = false,
+        badge = "HD",
+        accentStart = 0xFFDC2626,
+        accentEnd = 0xFF991B1B,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cd/Bugatti_Veyron_16.4_%E2%80%93_Frontansicht_%282%29%2C_5._April_2012%2C_D%C3%BCsseldorf.jpg/330px-Bugatti_Veyron_16.4_%E2%80%93_Frontansicht_%282%29%2C_5._April_2012%2C_D%C3%BCsseldorf.jpg"
+    ),
+    MuseumCollection(
+        id = "wiki_mountains",
+        name = "Montañas y Valles",
+        city = "Cumbres y Cascadas",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(Matterhorn|Dolomites|waterfall|Alps|Mont_Blanc)/i -hummingbird -moth -butterfly -beetle",
+        isProOnly = false,
+        badge = "HD",
+        accentStart = 0xFF15803D,
+        accentEnd = 0xFF0F766E,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Brenta_Dolomites%2C_view_from_Ritorto_lodge_02.jpg/330px-Brenta_Dolomites%2C_view_from_Ritorto_lodge_02.jpg"
+    ),
+    MuseumCollection(
+        id = "nasa_space",
+        name = "Espacio y Nebulosas",
+        city = "Hubble · Webb · Galaxias",
+        searchQuery = "filetype:bitmap \"Orion Nebula\" OR \"Carina Nebula\" OR \"Andromeda Galaxy\" OR \"Crab Nebula\" OR \"Helix Nebula\"",
+        isProOnly = false,
+        badge = "4K",
+        accentStart = 0xFF312E81,
+        accentEnd = 0xFF6D28D9,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ea/Carina_Nebula.jpg/330px-Carina_Nebula.jpg"
+    ),
+    MuseumCollection(
+        id = "nasa_earth",
+        name = "Glaciares y Volcanes",
+        city = "Naturaleza Extrema",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(glacier|volcano|geyser|fjord)/i -hummingbird -bird -moth -beetle",
+        isProOnly = false,
+        badge = "HD",
+        accentStart = 0xFF0F766E,
+        accentEnd = 0xFF2563EB,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Yellowstone_National_Park_%28WY%2C_USA%29%2C_Old_Faithful_Geyser_--_2022_--_2599.jpg/330px-Yellowstone_National_Park_%28WY%2C_USA%29%2C_Old_Faithful_Geyser_--_2022_--_2599.jpg"
+    ),
+    MuseumCollection(
+        id = "wiki_maps",
+        name = "Mapas Históricos",
+        city = "Cartografía Clásica",
+        searchQuery = "filetype:bitmap incategory:Old_maps_of_the_world intitle:/(world_map|mappa|orbis|theatrum)/i -chart -nobel -distribution -linguistic",
+        isProOnly = false,
+        badge = "RETRO",
+        accentStart = 0xFFB45309,
+        accentEnd = 0xFF78350F,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/0/05/Piri_Reis_-_Oval_World_Map_-_Google_Art_Project.jpg/330px-Piri_Reis_-_Oval_World_Map_-_Google_Art_Project.jpg"
+    ),
+    MuseumCollection(
+        id = "wiki_animals",
+        name = "Fauna Salvaje HD",
+        city = "Naturaleza y Fauna",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(lion|tiger|bald_eagle|elephant|leopard|cheetah|bear|fox)/i -lionfish -moth -snail",
+        isProOnly = true,
+        badge = "PRO",
+        accentStart = 0xFFD97706,
+        accentEnd = 0xFF65A30D,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Desert_elephant_%28Loxodonta_africana%29_spraying_sand.jpg/330px-Desert_elephant_%28Loxodonta_africana%29_spraying_sand.jpg"
+    ),
+    MuseumCollection(
+        id = "wiki_forests",
+        name = "Bosques y Otoño",
+        city = "Hayedos y Senderos",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(redwood|woodland|Waldweg|autumn|beech_forest)/i -chimpanzee -flycatcher -cuckoo -bird -moth -butterfly -beetle",
+        isProOnly = true,
+        badge = "PRO",
+        accentStart = 0xFFB45309,
+        accentEnd = 0xFF15803D,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ef/D%C3%BClmen%2C_B%C3%B6rnste%2C_Waldweg_--_2015_--_4649.jpg/330px-D%C3%BClmen%2C_B%C3%B6rnste%2C_Waldweg_--_2015_--_4649.jpg"
+    ),
+    MuseumCollection(
+        id = "wiki_aurora",
+        name = "Auroras y Cielos",
+        city = "Islandia · Laponia",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(Northern_lights|Aurora_borealis|Aurora|Milky_Way)/i -bird -insect -moth",
+        isProOnly = true,
+        badge = "PRO",
+        accentStart = 0xFF059669,
+        accentEnd = 0xFF4338CA,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/039_Northern_lights_over_M%C3%BDvatn_%28Iceland%29_Photo_by_Giles_Laurent.jpg/330px-039_Northern_lights_over_M%C3%BDvatn_%28Iceland%29_Photo_by_Giles_Laurent.jpg"
+    ),
+    MuseumCollection(
+        id = "wiki_flowers",
+        name = "Flores y Jardines",
+        city = "Jardines y Tulipanes",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(tulip|sunflower|sakura|water_lily|rose_garden)/i -moth -bee -fly -butterfly",
+        isProOnly = true,
+        badge = "PRO",
+        accentStart = 0xFFDB2777,
+        accentEnd = 0xFFF43F5E,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Triumph_Tulip_Tulipa_%27Prinses_Irene%27_Single_2859px.jpg/330px-Triumph_Tulip_Tulipa_%27Prinses_Irene%27_Single_2859px.jpg"
+    ),
+    MuseumCollection(
+        id = "wiki_japan",
+        name = "Japón y Oriente",
+        city = "Tokio · Kioto · Himeji",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(Tokyo|Kyoto|Mount_Fuji|Himeji|Shinkansen)/i -bird -moth",
+        isProOnly = true,
+        badge = "PRO",
+        accentStart = 0xFFBE123C,
+        accentEnd = 0xFF7C3AED,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/Himeji_Castle%2C_November_2016_-02.jpg/330px-Himeji_Castle%2C_November_2016_-02.jpg"
+    ),
+    MuseumCollection(
+        id = "wiki_deserts",
+        name = "Desiertos y Cañones",
+        city = "Sáhara · Monument Valley",
+        searchQuery = "filetype:bitmap incategory:Quality_images intitle:/(Sahara|Monument_Valley|sand_dunes|Atacama|Wadi_Rum)/i -bird -moth -lizard -snake",
+        isProOnly = true,
+        badge = "PRO",
+        accentStart = 0xFFD97706,
+        accentEnd = 0xFFEA580C,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/6/60/Forrest_Gump_Point_Monument_Valley_November_2018_001.jpg/330px-Forrest_Gump_Point_Monument_Valley_November_2018_001.jpg"
+    )
 )
 
 val WorldMuseums = WorldCollections

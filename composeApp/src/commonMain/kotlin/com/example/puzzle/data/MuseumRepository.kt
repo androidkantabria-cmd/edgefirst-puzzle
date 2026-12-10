@@ -12,22 +12,46 @@ import kotlinx.coroutines.sync.withPermit
 object MuseumRepository {
     private val searchCache = mutableMapOf<String, List<Painting>>()
     private val imageCache = mutableMapOf<String, ImageBitmap>()
-    private val imageDownloadSemaphore = Semaphore(4)
+    private val imageDownloadSemaphore = Semaphore(8)
     private val thumbWidthRegex = Regex("/\\d+px-")
+    private val seriesSuffixRegex = Regex("(\\s+--\\s+\\d+.*|\\s+[-#]?\\d+[a-z]?$|\\s+\\(\\d+\\)$|\\s+g\\d+$|\\s+v\\d+$|\\s+edit$)", RegexOption.IGNORE_CASE)
+
+    private fun canonicalMediaUrl(rawUrl: String): String {
+        val noQuery = if (rawUrl.contains("wikimedia.org/")) rawUrl.substringBefore('?') else rawUrl
+        return noQuery.replace("https://thumb.wikimedia.org/", "https://upload.wikimedia.org/")
+    }
+
+    fun seriesKey(title: String): String {
+        return title.trim().lowercase()
+            .replace(seriesSuffixRegex, "")
+            .replace(Regex("\\b\\d{4}(-\\d{2})?(-\\d{2})?\\b"), "")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+            .trim()
+            .take(42)
+    }
 
     suspend fun loadCachedImage(url: String): ImageBitmap? {
+        val cleanUrl = canonicalMediaUrl(url)
+        imageCache[cleanUrl]?.let { return it }
         imageCache[url]?.let { return it }
-        val loaded = imageDownloadSemaphore.withPermit {
-            imageCache[url]?.let { return@withPermit it }
-            val first = httpGetImageBitmap(url)
-            if (first != null) return@withPermit first
-            delay(550)
-            httpGetImageBitmap(url)
-        } ?: return null
-        if (imageCache.size > 180) {
-            imageCache.keys.take(40).forEach { imageCache.remove(it) }
+
+        val first = imageDownloadSemaphore.withPermit {
+            imageCache[cleanUrl]?.let { return@withPermit it }
+            httpGetImageBitmap(cleanUrl) ?: if (cleanUrl != url) httpGetImageBitmap(url) else null
         }
-        imageCache[url] = loaded
+        val loaded = if (first != null) {
+            first
+        } else {
+            delay(250)
+            imageDownloadSemaphore.withPermit {
+                httpGetImageBitmap(cleanUrl) ?: if (cleanUrl != url) httpGetImageBitmap(url) else null
+            }
+        } ?: return null
+
+        if (imageCache.size > 240) {
+            imageCache.keys.take(50).forEach { imageCache.remove(it) }
+        }
+        imageCache[cleanUrl] = loaded
         return loaded
     }
 
@@ -39,15 +63,17 @@ object MuseumRepository {
         searchCache[cacheKey]?.let { return it }
         val offset = (page - 1).coerceAtLeast(0) * 50
         val results = when (museum.id) {
-            "wiki_comics", "wiki_maps" -> queryWikimedia(
+            "wiki_maps" -> queryWikimedia(
                 rawSearch = museum.searchQuery,
                 museumLabel = museum.name,
+                collectionId = museum.id,
                 onlyLandscape = false,
                 offset = offset
             )
             else -> queryWikimedia(
                 rawSearch = museum.searchQuery,
                 museumLabel = museum.name,
+                collectionId = museum.id,
                 onlyLandscape = true,
                 offset = offset
             )
@@ -61,36 +87,31 @@ object MuseumRepository {
     private fun normalizeSearchQuery(raw: String): Pair<String, Boolean> {
         return when (raw.trim().lowercase()) {
             "nebulosa", "nebulosas", "nebulosa nasa", "galaxia", "espacio", "universo", "planetas" ->
-                "(Hubble OR \"James Webb\" OR ESO) (nebula OR galaxy)" to true
-            "paisaje", "paisaje 16:9", "paisajes" -> "(landscape OR mountain OR valley)" to false
-            "rascacielos" -> "(skyscraper OR skyline)" to false
-            "playas", "playa" -> "(beach OR lagoon)" to false
-            "islas", "isla" -> "(island OR archipelago)" to false
-            "barcos", "barco" -> "(sailboat OR \"sailing ship\" OR yacht)" to false
-            "coches", "coche" -> "(\"sports car\" OR Ferrari OR Porsche)" to false
-            "motos", "moto" -> "(motorcycle OR motorbike)" to false
-            "montañas", "montaña", "montana" -> "(mountain OR alps)" to false
-            "valles", "valle" -> "(valley OR canyon)" to false
-            "mapas", "mapa" -> "(\"world map\" OR \"atlas map\")" to true
-            "atardecer" -> "(sunset OR sunrise)" to false
-            "bosques", "bosque" -> "(forest OR autumn)" to false
-            "océano", "oceano" -> "(ocean OR waves OR lighthouse)" to false
-            "auroras", "aurora" -> "(aurora OR \"northern lights\")" to false
-            "animales" -> "(wildlife OR lion OR eagle OR tiger)" to false
-            "castillos", "castillo" -> "(castle OR palace)" to false
-            "monumento", "monumentos", "iconos", "icónicos" -> "(\"Eiffel Tower\" OR Colosseum OR \"Taj Mahal\" OR Acropolis OR monument)" to false
-            "fuente", "fuentes" -> "(\"Trevi Fountain\" OR fountain OR Fontana)" to false
-            "puente", "puentes" -> "(\"Golden Gate Bridge\" OR \"Tower Bridge\" OR \"Brooklyn Bridge\" OR bridge)" to false
-            "plaza", "plazas" -> "(square OR piazza OR plaza)" to false
-            "maravilla", "maravillas" -> "(\"Machu Picchu\" OR Petra OR Santorini OR \"Angkor Wat\")" to false
-            "catedral", "catedrales" -> "(cathedral OR \"Sagrada Familia\" OR basilica)" to false
-            "torre", "torres" -> "(tower OR \"Eiffel Tower\" OR \"Big Ben\")" to false
-            "cómics clásicos", "comics clasicos", "comics", "comic", "cómics", "cómic" ->
-                "\"comic book\" cover" to true
-            "flores", "flor" -> "(flower OR garden OR tulip)" to false
-            "parís", "paris" -> "Paris" to false
-            "tokio" -> "Tokyo" to false
-            else -> "($raw)" to false
+                "(\"Orion Nebula\" OR \"Carina Nebula\" OR \"Andromeda Galaxy\" OR \"Crab Nebula\" OR \"Helix Nebula\")" to true
+            "paisaje", "paisaje 16:9", "paisajes" -> "intitle:/(landscape|mountain|valley|waterfall|fjord)/i -bird -moth" to false
+            "rascacielos" -> "intitle:/(skyline|skyscraper|Burj_Khalifa|Manhattan)/i -bird -moth" to false
+            "playas", "playa" -> "intitle:/(beach|playa|strand|lagoon)/i -Chlosyne -moth -butterfly -insect" to false
+            "islas", "isla" -> "intitle:/(island|archipelago|lagoon)/i -moth -bird -insect" to false
+            "barcos", "barco", "faros", "faro" -> "intitle:/(lighthouse|faro|sailboat|Schooner|Frigate)/i -Championships -tennis -submarine" to false
+            "coches", "coche", "motos", "moto" -> "intitle:/(Ferrari|Porsche|Lamborghini|Ducati|Bugatti|Mustang|sports_car)/i -corvette -ship -building" to false
+            "montañas", "montaña", "montana", "valles", "valle" -> "intitle:/(Matterhorn|Dolomites|waterfall|Alps|Mont_Blanc)/i -hummingbird -moth -beetle" to false
+            "mapas", "mapa" -> "incategory:Old_maps_of_the_world intitle:/(world_map|mappa|orbis|theatrum)/i -chart -nobel" to true
+            "atardecer" -> "intitle:/(sunset|sunrise|sonnenuntergang)/i -moth -bird" to false
+            "bosques", "bosque" -> "intitle:/(redwood|woodland|Waldweg|autumn|beech_forest)/i -chimpanzee -flycatcher -cuckoo -bird -moth" to false
+            "océano", "oceano" -> "intitle:/(ocean|lighthouse|faro|coastline)/i -moth -bird" to false
+            "auroras", "aurora" -> "intitle:/(Northern_lights|Aurora_borealis|Milky_Way)/i -bird -moth" to false
+            "animales" -> "intitle:/(lion|tiger|bald_eagle|elephant|leopard|cheetah|bear|fox)/i -lionfish -moth -snail" to false
+            "castillos", "castillo" -> "intitle:/(Neuschwanstein|Alhambra|Mont-Saint-Michel|Château|Schloss|Castle)/i -moth -bird" to false
+            "monumento", "monumentos", "iconos", "icónicos" -> "intitle:/(Eiffel_Tower|Tour_Eiffel|Eiffelturm|Colosseo|Colosseum|Taj_Mahal|Parthenon|Sagrada_Familia)/i -moth -bird" to false
+            "fuente", "fuentes" -> "intitle:/(Trevi_fountain|Fontana|Springbrunnen|Neptunbrunnen|fountain)/i -pen -writing -bird -fungus" to false
+            "puente", "puentes" -> "intitle:/(Golden_Gate_Bridge|Tower_Bridge|Brooklyn_Bridge|Rialto_Bridge|bridge|puente|brücke)/i -ponticus -moth -bird" to false
+            "plaza", "plazas", "maravilla", "maravillas" -> "intitle:/(Machu_Picchu|Santorini|Petra|Grand_Canal|Plaza_Mayor|Venezia|Venice)/i -macaque -monkey -bird" to false
+            "catedral", "catedrales" -> "intitle:/(cathedral|Sagrada_Familia|basilica|dom|catedral)/i -moth -bird" to false
+            "torre", "torres" -> "intitle:/(Eiffel_Tower|Tour_Eiffel|Tokyo_Tower|Big_Ben)/i -bird -moth" to false
+            "flores", "flor" -> "intitle:/(tulip|sunflower|sakura|water_lily|rose_garden)/i -moth -bee -fly -butterfly" to false
+            "parís", "paris" -> "intitle:/(Paris|Eiffel|Louvre|Seine)/i -bird -moth" to false
+            "tokio" -> "intitle:/(Tokyo|Kyoto|Mount_Fuji|Himeji)/i -bird" to false
+            else -> "intitle:/${raw.replace(Regex("[^\\p{L}\\p{N}_\\s-]"), "").trim().replace(" ", "_")}/i" to false
         }
     }
 
@@ -120,7 +141,7 @@ object MuseumRepository {
         } else {
             runCatching {
                 queryWikimedia(
-                    rawSearch = "filetype:bitmap incategory:\"Quality images\" $normalized",
+                    rawSearch = "filetype:bitmap incategory:Quality_images $normalized",
                     museumLabel = "Galería Quality HD",
                     onlyLandscape = true,
                     offset = offset
@@ -141,7 +162,7 @@ object MuseumRepository {
         }
 
         val combined = (pixabayResults + wikiPrimary + wikiFallback)
-            .distinctBy { it.title.lowercase() }
+            .distinctBy { seriesKey(it.title).ifBlank { it.id } }
         if (combined.isNotEmpty()) {
             searchCache[cacheKey] = combined
         }
@@ -239,14 +260,34 @@ object MuseumRepository {
         "diagram", "chart", "graph", "logo", "icon", "flag", "locator",
         "screenshot", "scan", "document", "stub", "banner", "coat of arms",
         "emblem", "signature", "badge", "patch", "briefing", "conference",
-        "ceremony", "award", "signing", "blueprint", "schematic", "portrait"
+        "ceremony", "award", "signing", "blueprint", "schematic", "portrait",
+        "postkarte", "championship", "table tennis", "fountain pen", "writing",
+        "leporicypraea", "ponticus", "sprinkler"
     )
 
-    private fun isGoodPuzzleTitle(title: String): Boolean {
+    private val nonAnimalBanKeywords = listOf(
+        "macaque", "monkey", "chimpanzee", "gorilla", "hummingbird", "flycatcher",
+        "cuckoo", "sparrow", "pigeon", "duck", "gull", "eagle", "moth", "butterfly",
+        "beetle", "insect", "spider", "mushroom", "fungus", "porling", "ganoderma",
+        "snail", "shell", "lionfish", "nebularia", "nebularis", "lacinia", "chlosyne"
+    )
+
+    private fun isGoodPuzzleTitle(title: String, collectionId: String? = null): Boolean {
         val lower = title.lowercase()
         if (junkKeywords.any { lower.contains(it) }) return false
         if (lower.startsWith("img ") || lower.startsWith("dsc ") || lower.startsWith("dscn")) return false
-        return true
+        if (collectionId != "wiki_animals" && nonAnimalBanKeywords.any { lower.contains(it) }) {
+            return false
+        }
+        return when (collectionId) {
+            "fountains_iconic" -> listOf("fountain", "fontana", "fontaine", "brunnen", "fuente").any { lower.contains(it) }
+            "bridges_iconic" -> listOf("bridge", "puente", "brücke", "ponte", "pont ").any { lower.contains(it) }
+            "wiki_cars" -> !lower.contains("corvette") && !lower.contains("museum") && !lower.contains("education")
+            "wiki_ships" -> !lower.contains("submarine") && !lower.contains("tennis")
+            "wiki_maps" -> listOf("map", "mappa", "orbis", "theatrum", "atlas", "carta").any { lower.contains(it) } &&
+                !lower.contains("czechoslovak") && !lower.contains("nobel") && !lower.contains("school")
+            else -> true
+        }
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -337,6 +378,7 @@ object MuseumRepository {
     private suspend fun queryWikimedia(
         rawSearch: String,
         museumLabel: String,
+        collectionId: String? = null,
         onlyLandscape: Boolean = false,
         offset: Int = 0
     ): List<Painting> {
@@ -362,7 +404,7 @@ object MuseumRepository {
                 continue
             }
             val cleanTitle = cleanCommonsTitle(rawTitle)
-            if (!isGoodPuzzleTitle(cleanTitle)) continue
+            if (!isGoodPuzzleTitle(cleanTitle, collectionId)) continue
             val infoList = page["imageinfo"] as? List<Any?> ?: continue
             val info = infoList.firstOrNull() as? Map<String, Any?> ?: continue
 
@@ -374,13 +416,15 @@ object MuseumRepository {
                 if (ratio < 1.25 || ratio > 2.35) continue
             }
 
-            val thumbUrl = info["thumburl"] as? String
-            val fullUrl = info["url"] as? String
-            val fastThumbUrl = thumbUrl ?: fullUrl ?: continue
-            val boardUrl = if (thumbUrl != null && thumbWidthRegex.containsMatchIn(thumbUrl)) {
-                thumbWidthRegex.replace(thumbUrl, "/1280px-")
+            val rawThumb = info["thumburl"] as? String
+            val rawFull = info["url"] as? String
+            val fastThumbUrl = rawThumb?.let(::canonicalMediaUrl)
+                ?: rawFull?.let(::canonicalMediaUrl)
+                ?: continue
+            val boardUrl = if (rawThumb != null && w > 960.0 && thumbWidthRegex.containsMatchIn(fastThumbUrl)) {
+                thumbWidthRegex.replace(fastThumbUrl, "/960px-")
             } else {
-                fastThumbUrl
+                rawFull?.let(::canonicalMediaUrl) ?: fastThumbUrl
             }
 
             val extMeta = info["extmetadata"] as? Map<String, Any?>
@@ -405,7 +449,9 @@ object MuseumRepository {
                 )
             )
         }
-        return items.sortedBy { it.title }
+        return items
+            .distinctBy { seriesKey(it.title).ifBlank { it.id } }
+            .sortedBy { (it.title.hashCode() * 31) xor it.id.hashCode() }
     }
 
     @Suppress("UNCHECKED_CAST")

@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -182,6 +183,7 @@ fun PuzzleGameScreen(
         LaunchedEffect(painting.imageUrl) {
             remoteFailed = false
             val loaded = MuseumRepository.loadCachedImage(painting.imageUrl)
+                ?: painting.thumbnailUrl?.let { MuseumRepository.loadCachedImage(it) }
             remoteImage = loaded
             if (loaded == null) remoteFailed = true
         }
@@ -191,11 +193,7 @@ fun PuzzleGameScreen(
     if (imageBitmap == null) {
         Scaffold(
             topBar = {
-                val filterRowState = rememberLazyListState()
-    val trayRowState = rememberLazyListState()
-    val scrollScope = rememberCoroutineScope()
-
-    Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
+                Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(8.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -311,6 +309,10 @@ fun PuzzleGameScreen(
     var selectedPack by remember { mutableIntStateOf(0) }
     var selectedBox by remember { mutableIntStateOf(1) }
     var isTrayVisible by remember { mutableStateOf(false) }
+    var pendingBoxChoice by remember { mutableStateOf<Pair<TrayFilter, Int>?>(null) }
+    var openTrayOffset by remember { mutableStateOf(Offset.Zero) }
+    var dockOffset by remember { mutableStateOf(Offset.Zero) }
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
     var isGroupSelectMode by remember { mutableStateOf(false) }
     var selectedGroupIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var selectionRectStart by remember { mutableStateOf<Offset?>(null) }
@@ -962,6 +964,7 @@ fun PuzzleGameScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .background(boardTheme.backgroundColor)
+                .onSizeChanged { containerSize = it }
                 .onGloballyPositioned { containerRootPos = it.positionInRoot() }
         ) {
             liveOnlineRoom?.let { room ->
@@ -1724,87 +1727,84 @@ fun PuzzleGameScreen(
                         }
                     }
 
-                    Column(
+                    fun clampTrayDelta(delta: Offset) {
+                        val maxLeft = -(containerSize.width - 220).coerceAtLeast(160).toFloat()
+                        val maxUp = -(containerSize.height - 180).coerceAtLeast(160).toFloat()
+                        openTrayOffset = Offset(
+                            x = (openTrayOffset.x + delta.x).coerceIn(maxLeft, 0f),
+                            y = (openTrayOffset.y + delta.y).coerceIn(maxUp, 44f)
+                        )
+                    }
+
+                    fun clampDockDelta(delta: Offset) {
+                        val maxLeft = -(containerSize.width - 140).coerceAtLeast(160).toFloat()
+                        val maxUp = -(containerSize.height - 80).coerceAtLeast(160).toFloat()
+                        dockOffset = Offset(
+                            x = (dockOffset.x + delta.x).coerceIn(maxLeft, 0f),
+                            y = (dockOffset.y + delta.y).coerceIn(maxUp, 0f)
+                        )
+                    }
+
+                    // Compact bottom-right BrainsBreaker-style draggable boxes bar (1..5 + Bordes) & group-move dock
+                    Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(10.dp),
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(10.dp)
+                            .offset { IntOffset(dockOffset.x.roundToInt(), dockOffset.y.roundToInt()) }
                     ) {
-                        if (isTrayVisible) {
-                            PieceTrayPanel(
-                                pieces = pieces,
-                                trayFilter = trayFilter,
-                                selectedPack = selectedPack,
-                                selectedBox = selectedBox,
-                                totalPacks = totalPacks,
-                                piecePaths = piecePaths,
-                                imageBitmap = imageBitmap,
-                                cropSrcOffset = cropSrcOffset,
-                                cropSrcSize = cropSrcSize,
-                                boardWidth = boardWidth,
-                                boardHeight = boardHeight,
-                                cellW = cellW,
-                                cellH = cellH,
-                                isSidePanel = true,
-                                isDropHovered = isHoveringOpenTray,
-                                panelModifier = Modifier.onGloballyPositioned { openTrayBounds = it.boundsInRoot() },
-                                onFilterChange = { trayFilter = it },
-                                onPackChange = { selectedPack = it },
-                                onBoxChange = { selectedBox = it },
-                                onScatterGroup = { scatterActiveGroupToBoard() },
-                                onPickPiece = { pieceId -> bringPieceToBoard(pieceId) },
-                                onTrayDragStart = { piece, rootPos ->
-                                    trayDragPiece = piece
-                                    trayDragRootPos = rootPos
-                                },
-                                onTrayDragMove = { rootPos -> trayDragRootPos = rootPos },
-                                onTrayDragEnd = { finishTrayDrag() },
-                                onTrayDragCancel = { trayDragPiece = null },
-                                onHideTray = { isTrayVisible = false }
-                            )
-                        }
-
-                        // Compact bottom-right BrainsBreaker-style boxes (1..5 + Bordes) & group-move dock
                         Surface(
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
                             shape = RoundedCornerShape(14.dp),
                             border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                            shadowElevation = 6.dp
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.pointerInput(Unit) {
+                                detectDragGestures { change, dragAmount ->
+                                    change.consume()
+                                    clampDockDelta(dragAmount)
+                                }
+                            }
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
+                                Icon(
+                                    imageVector = Icons.Default.DragIndicator,
+                                    contentDescription = strings.dragBoxHint,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
                                 val edgeInTrayCount = pieces.count { it.inTray && it.boxIndex == 0 }
                                 val allInTrayCount = pieces.count { it.inTray }
                                 val saveTargetIds = if (selectedGroupIds.size > 1) selectedGroupIds else emptySet()
                                 TrayGroupPill(
                                     label = if (selectedGroupIds.size > 1) "Grupo (${selectedGroupIds.size})"
-                                        else if (isGroupSelectMode) "Arrastra grupo" else "Grupo",
+                                        else if (isGroupSelectMode) strings.dragGroupLabel else strings.groupLabel,
                                     selected = isGroupSelectMode || selectedGroupIds.size > 1,
                                     onClick = { isGroupSelectMode = !isGroupSelectMode }
                                 )
                                 TrayGroupPill(
-                                    label = if (edgeInTrayCount > 0) "Bordes ($edgeInTrayCount)" else "Bordes",
+                                    label = if (edgeInTrayCount > 0) "${strings.edgesLabel} ($edgeInTrayCount)" else strings.edgesLabel,
                                     selected = isTrayVisible && trayFilter == TrayFilter.EDGES,
                                     isDropHovered = hoveredBoxNum == 0,
                                     modifier = Modifier.onGloballyPositioned { boxBounds[0] = it.boundsInRoot() },
                                     onClick = {
                                         if (saveTargetIds.isNotEmpty()) {
                                             moveIdsToBox(saveTargetIds, 0)
-                                        } else if (edgeInTrayCount > 0) {
-                                            trayFilter = TrayFilter.EDGES
-                                            scatterGroupToBoard(TrayFilter.EDGES)
+                                        } else if (isTrayVisible && trayFilter == TrayFilter.EDGES && edgeInTrayCount == 0) {
+                                            isTrayVisible = false
                                         } else {
                                             trayFilter = TrayFilter.EDGES
-                                            isTrayVisible = !isTrayVisible
+                                            isTrayVisible = true
+                                            if (edgeInTrayCount > 0) {
+                                                pendingBoxChoice = TrayFilter.EDGES to 0
+                                            }
                                         }
                                     }
                                 )
                                 TrayGroupPill(
-                                    label = if (allInTrayCount > 0) "Ver ($allInTrayCount)" else "Cajas",
+                                    label = if (allInTrayCount > 0) "${strings.viewAllLabel} ($allInTrayCount)" else strings.boxesLabel,
                                     selected = isTrayVisible,
                                     onClick = { isTrayVisible = !isTrayVisible }
                                 )
@@ -1824,16 +1824,15 @@ fun PuzzleGameScreen(
                                         onClick = {
                                             if (saveTargetIds.isNotEmpty()) {
                                                 moveIdsToBox(saveTargetIds, boxNum)
-                                            } else if (boxCount > 0) {
-                                                selectedBox = boxNum
-                                                trayFilter = TrayFilter.BOX
-                                                scatterGroupToBoard(TrayFilter.BOX, boxIdx = boxNum)
-                                            } else if (isSel) {
+                                            } else if (isSel && boxCount == 0) {
                                                 isTrayVisible = false
                                             } else {
                                                 selectedBox = boxNum
                                                 trayFilter = TrayFilter.BOX
                                                 isTrayVisible = true
+                                                if (boxCount > 0) {
+                                                    pendingBoxChoice = TrayFilter.BOX to boxNum
+                                                }
                                             }
                                         },
                                         shape = RoundedCornerShape(8.dp),
@@ -1875,6 +1874,46 @@ fun PuzzleGameScreen(
                                 }
                             }
                         }
+                    }
+
+                    // Floating, freely draggable opened box overlay
+                    if (isTrayVisible) {
+                        PieceTrayPanel(
+                            pieces = pieces,
+                            trayFilter = trayFilter,
+                            selectedPack = selectedPack,
+                            selectedBox = selectedBox,
+                            totalPacks = totalPacks,
+                            piecePaths = piecePaths,
+                            imageBitmap = imageBitmap,
+                            cropSrcOffset = cropSrcOffset,
+                            cropSrcSize = cropSrcSize,
+                            boardWidth = boardWidth,
+                            boardHeight = boardHeight,
+                            cellW = cellW,
+                            cellH = cellH,
+                            isSidePanel = true,
+                            isDropHovered = isHoveringOpenTray,
+                            panelModifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 10.dp, bottom = 58.dp)
+                                .offset { IntOffset(openTrayOffset.x.roundToInt(), openTrayOffset.y.roundToInt()) }
+                                .onGloballyPositioned { openTrayBounds = it.boundsInRoot() },
+                            onPanelDrag = { delta -> clampTrayDelta(delta) },
+                            onFilterChange = { trayFilter = it },
+                            onPackChange = { selectedPack = it },
+                            onBoxChange = { selectedBox = it },
+                            onScatterGroup = { scatterActiveGroupToBoard() },
+                            onPickPiece = { pieceId -> bringPieceToBoard(pieceId) },
+                            onTrayDragStart = { piece, rootPos ->
+                                trayDragPiece = piece
+                                trayDragRootPos = rootPos
+                            },
+                            onTrayDragMove = { rootPos -> trayDragRootPos = rootPos },
+                            onTrayDragEnd = { finishTrayDrag() },
+                            onTrayDragCancel = { trayDragPiece = null },
+                            onHideTray = { isTrayVisible = false }
+                        )
                     }
                 }
             } else {
@@ -2168,6 +2207,31 @@ fun PuzzleGameScreen(
         )
     }
 
+    pendingBoxChoice?.let { (choiceFilter, choiceBoxNum) ->
+        val boxTitle = if (choiceFilter == TrayFilter.EDGES) strings.edgesLabel else "Caja $choiceBoxNum"
+        val countInBox = pieces.count { p ->
+            p.inTray && if (choiceFilter == TrayFilter.EDGES) p.boxIndex == 0 else p.boxIndex == choiceBoxNum
+        }
+        AlertDialog(
+            onDismissRequest = { pendingBoxChoice = null },
+            title = { Text("$boxTitle ($countInBox) · ${strings.boxOpenQuestionTitle}") },
+            text = { Text(strings.boxOpenQuestionBody) },
+            confirmButton = {
+                Button(onClick = {
+                    pendingBoxChoice = null
+                    scatterGroupToBoard(choiceFilter, boxIdx = choiceBoxNum.coerceIn(1, 5))
+                }) {
+                    Text(strings.dumpAllBtn)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingBoxChoice = null }) {
+                    Text(strings.oneByOneBtn)
+                }
+            }
+        )
+    }
+
     if (showHintProPrompt) {
         AlertDialog(
             onDismissRequest = { showHintProPrompt = false },
@@ -2376,6 +2440,7 @@ private fun PieceTrayPanel(
     isSidePanel: Boolean,
     isDropHovered: Boolean = false,
     panelModifier: Modifier = Modifier,
+    onPanelDrag: (Offset) -> Unit = {},
     onFilterChange: (TrayFilter) -> Unit,
     onPackChange: (Int) -> Unit,
     onBoxChange: (Int) -> Unit,
@@ -2402,42 +2467,66 @@ private fun PieceTrayPanel(
     val trayRowState = rememberLazyListState()
     val scrollScope = rememberCoroutineScope()
 
+    val currentOnPanelDrag by rememberUpdatedState(onPanelDrag)
+    val strings = LocalAppStrings.current
+
     Surface(
-        color = if (isDropHovered) MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f)
-            else MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
-        shape = if (isSidePanel) RoundedCornerShape(14.dp) else RoundedCornerShape(0.dp),
+        color = if (isDropHovered) MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
+            else MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        shape = if (isSidePanel) RoundedCornerShape(16.dp) else RoundedCornerShape(0.dp),
         tonalElevation = 8.dp,
-        shadowElevation = if (isSidePanel) 10.dp else 0.dp,
+        shadowElevation = if (isSidePanel) 12.dp else 0.dp,
         border = BorderStroke(
-            width = if (isDropHovered) 2.5.dp else 1.dp,
-            color = if (isDropHovered) MaterialTheme.colorScheme.secondary else Color(0xFFCBD5E1)
+            width = if (isDropHovered) 2.5.dp else 1.2.dp,
+            color = if (isDropHovered) MaterialTheme.colorScheme.secondary else Color(0xFF94A3B8)
         ),
         modifier = panelModifier.then(
-            if (isSidePanel) Modifier.widthIn(min = 520.dp, max = 640.dp).heightIn(max = 510.dp) else Modifier.fillMaxWidth()
+            if (isSidePanel) Modifier.widthIn(min = 520.dp, max = 660.dp).heightIn(max = 520.dp) else Modifier.fillMaxWidth()
         )
     ) {
         Column(modifier = Modifier.padding(vertical = 8.dp)) {
             if (isSidePanel) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                currentOnPanelDrag(dragAmount)
+                            }
+                        }
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    Icon(
+                        imageVector = Icons.Default.DragIndicator,
+                        contentDescription = strings.dragBoxHint,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Text(
                         text = when (trayFilter) {
-                            TrayFilter.ALL -> "Todas (${trayPieces.size})"
-                            TrayFilter.EDGES -> "Bordes (${trayPieces.size})"
+                            TrayFilter.ALL -> "${strings.viewAllLabel} (${trayPieces.size})"
+                            TrayFilter.EDGES -> "${strings.edgesLabel} (${trayPieces.size})"
                             TrayFilter.PACK -> "Paquete ${selectedPack + 1} (${trayPieces.size})"
                             TrayFilter.BOX -> "Caja $selectedBox (${trayPieces.size})"
                         },
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "· ${strings.dragBoxHint}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
                     if (trayPieces.isNotEmpty()) {
                         TrayGroupPill(
-                            label = "Echar al tablero",
+                            label = strings.dumpAllBtn,
                             selected = true,
                             onClick = onScatterGroup
                         )
@@ -2448,7 +2537,7 @@ private fun PieceTrayPanel(
                     ) {
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Cerrar caja"
+                            contentDescription = strings.closeBoxDesc
                         )
                     }
                 }
@@ -2574,10 +2663,10 @@ private fun PieceTrayPanel(
                 }
             } else if (isSidePanel) {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 96.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    columns = GridCells.Adaptive(minSize = 108.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
                     gridItems(trayPieces, key = { it.id }) { piece ->
@@ -2592,6 +2681,7 @@ private fun PieceTrayPanel(
                             cellW = cellW,
                             cellH = cellH,
                             isSidePanel = true,
+                            allowAnyDragDirection = trayPieces.size <= 12,
                             onClick = { onPickPiece(piece.id) },
                             onDragStart = { rootPos -> onTrayDragStart(piece, rootPos) },
                             onDragMove = onTrayDragMove,
@@ -2603,10 +2693,10 @@ private fun PieceTrayPanel(
             } else {
                 LazyRow(
                     state = trayRowState,
-                    contentPadding = PaddingValues(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
-                        .height(88.dp)
+                        .height(98.dp)
                         .horizontalWheelScroll(trayRowState, scrollScope)
                 ) {
                     items(trayPieces, key = { it.id }) { piece ->
@@ -2621,6 +2711,7 @@ private fun PieceTrayPanel(
                             cellW = cellW,
                             cellH = cellH,
                             isSidePanel = false,
+                            allowAnyDragDirection = false,
                             onClick = { onPickPiece(piece.id) },
                             onDragStart = { rootPos -> onTrayDragStart(piece, rootPos) },
                             onDragMove = onTrayDragMove,
@@ -2705,6 +2796,7 @@ private fun TrayPieceItem(
     cellW: Float,
     cellH: Float,
     isSidePanel: Boolean,
+    allowAnyDragDirection: Boolean = false,
     onClick: () -> Unit,
     onDragStart: (Offset) -> Unit,
     onDragMove: (Offset) -> Unit,
@@ -2717,14 +2809,11 @@ private fun TrayPieceItem(
     val currentOnDragMove by rememberUpdatedState(onDragMove)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
+    val currentAllowAnyDrag by rememberUpdatedState(allowAnyDragDirection)
 
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.2.dp, Color(0xFFC5B69E)),
-        color = Color(0xFFEDE5D8),
-        shadowElevation = 2.dp,
+    Box(
         modifier = Modifier
-            .size(if (isSidePanel) 96.dp else 82.dp)
+            .size(if (isSidePanel) 108.dp else 94.dp)
             .onGloballyPositioned { itemRootPos = it.positionInRoot() }
             .pointerInput(piece.id, isSidePanel) {
                 awaitEachGesture {
@@ -2755,7 +2844,7 @@ private fun TrayPieceItem(
                             val dist = abs(totalDx) + abs(totalDy)
                             if (dist > touchSlop) {
                                 val towardsBoard = if (isSidePanel) {
-                                    totalDx < 0f || totalDy < 0f
+                                    currentAllowAnyDrag || totalDy < 0f || abs(totalDx) > abs(totalDy) * 0.60f
                                 } else {
                                     totalDy < 0f && abs(totalDy) > abs(totalDx) * 0.85f
                                 }
@@ -2785,8 +2874,8 @@ private fun TrayPieceItem(
             }
     ) {
         if (path != null) {
-            Canvas(modifier = Modifier.fillMaxSize().padding(7.dp)) {
-                val padFactor = 1.64f
+            Canvas(modifier = Modifier.fillMaxSize().padding(1.dp)) {
+                val padFactor = 1.44f
                 val scale = min(
                     size.width / (cellW * padFactor),
                     size.height / (cellH * padFactor)

@@ -161,13 +161,16 @@ export async function instantiate(imports={}, runInitializer=true) {
         'kotlinx.coroutines.clearTimeout' : (handle) => { if (typeof clearTimeout !== 'undefined') clearTimeout(handle); },
         'kotlinx.coroutines.clearTimeout_$external_fun' : (_this, p0) => _this.clearTimeout(p0),
         'kotlinx.coroutines.setTimeout_$external_fun' : (p0, p1) => setTimeout(p0, p1),
+        'org.khronos.webgl.getMethodImplForInt32Array' : (obj, index) => obj[index],
         'org.khronos.webgl.getMethodImplForInt8Array' : (obj, index) => obj[index],
         'org.khronos.webgl.Int8Array_$external_fun' : (p0, p1, p2, isDefault0, isDefault1) => new Int8Array(p0, isDefault0 ? undefined : p1, isDefault1 ? undefined : p2, ),
         'org.khronos.webgl.length_$external_prop_getter' : (_this) => _this.length,
         'org.khronos.webgl.Int8Array_$external_class_instanceof' : (x) => x instanceof Int8Array,
         'org.khronos.webgl.Int8Array_$external_class_get' : () => Int8Array,
+        'org.khronos.webgl.byteLength_$external_prop_getter' : (_this) => _this.byteLength,
         'org.khronos.webgl.ArrayBuffer_$external_class_instanceof' : (x) => x instanceof ArrayBuffer,
         'org.khronos.webgl.ArrayBuffer_$external_class_get' : () => ArrayBuffer,
+        'org.khronos.webgl.Int32Array_$external_fun' : (p0, p1, p2, isDefault0, isDefault1) => new Int32Array(p0, isDefault0 ? undefined : p1, isDefault1 ? undefined : p2, ),
         'org.w3c.dom.clipboard.clipboardData_$external_prop_getter' : (_this) => _this.clipboardData,
         'org.w3c.dom.clipboard.ClipboardEvent_$external_class_instanceof' : (x) => x instanceof ClipboardEvent,
         'org.w3c.dom.css.cursor_$external_prop_setter' : (_this, v) => _this.cursor = v,
@@ -603,7 +606,7 @@ export async function instantiate(imports={}, runInitializer=true) {
       }
       
       if (isBrowser) {
-        wasmInstance = (await WebAssembly.instantiateStreaming(fetch(new URL('./composeApp.wasm?v=13',import.meta.url).href), importObject, { builtins: [''] })).instance;
+        wasmInstance = (await WebAssembly.instantiateStreaming(fetch(new URL('./composeApp.wasm?v=14',import.meta.url).href), importObject, { builtins: [''] })).instance;
       }
     } catch (e) {
       if (e instanceof WebAssembly.CompileError) {
