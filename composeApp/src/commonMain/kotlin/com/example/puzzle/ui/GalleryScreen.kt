@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -35,10 +36,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Museum
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
@@ -94,7 +95,7 @@ import com.example.puzzle.model.DefaultDifficulties
 import com.example.puzzle.model.DifficultyLevel
 import com.example.puzzle.model.MuseumCollection
 import com.example.puzzle.model.Painting
-import com.example.puzzle.model.WorldMuseums
+import com.example.puzzle.model.WorldCollections
 import com.example.puzzle.network.openExternalUrl
 import com.example.puzzle.network.rememberPhotoPickerLauncher
 import com.example.puzzle.storage.GameSaveRepository
@@ -114,10 +115,12 @@ fun GalleryScreen(
     onStartPuzzle: (Painting, DifficultyLevel, BoardTheme, Boolean, Boolean) -> Unit,
     onStartOnlineMatch: (OnlineRoomState, Painting, DifficultyLevel) -> Unit = { _, _, _ -> }
 ) {
-    var activeTab by remember { mutableIntStateOf(0) } // 0 = Destacadas (Offline), 1 = Museos del Mundo
-    var selectedMuseum by remember { mutableStateOf<MuseumCollection?>(WorldMuseums.first()) }
+    var activeTab by remember { mutableIntStateOf(0) } // 0 = Destacadas (Offline), 1 = Galería (+1000 HD)
+    var selectedMuseum by remember { mutableStateOf<MuseumCollection?>(WorldCollections.first()) }
     var searchQuery by remember { mutableStateOf("") }
     var museumPaintings by remember { mutableStateOf<List<Painting>>(emptyList()) }
+    var currentPage by remember { mutableIntStateOf(1) }
+    var isLoadingMore by remember { mutableStateOf(false) }
     var isLoadingMuseum by remember { mutableStateOf(false) }
     var museumError by remember { mutableStateOf<String?>(null) }
 
@@ -148,14 +151,15 @@ fun GalleryScreen(
             return
         }
         selectedMuseum = museum
+        currentPage = 1
         isLoadingMuseum = true
         museumError = null
         coroutineScope.launch {
-            val res = MuseumRepository.fetchMuseumPaintings(museum)
+            val res = MuseumRepository.fetchMuseumPaintings(museum, page = 1)
             museumPaintings = res
             isLoadingMuseum = false
             if (res.isEmpty()) {
-                museumError = "No se pudieron cargar obras de ${museum.name}. Verifica tu conexión."
+                museumError = "No se pudieron cargar imágenes de ${museum.name}. Verifica tu conexión."
             }
         }
     }
@@ -165,15 +169,31 @@ fun GalleryScreen(
         if (q.isEmpty()) return
         activeTab = 1
         selectedMuseum = null
+        currentPage = 1
         isLoadingMuseum = true
         museumError = null
         coroutineScope.launch {
-            val res = MuseumRepository.searchPaintings(q)
+            val res = MuseumRepository.searchPaintings(q, page = 1)
             museumPaintings = res
             isLoadingMuseum = false
             if (res.isEmpty()) {
                 museumError = "No se encontraron imágenes para \"$q\"."
             }
+        }
+    }
+
+    fun loadMore() {
+        if (isLoadingMore) return
+        val nextPage = currentPage + 1
+        isLoadingMore = true
+        coroutineScope.launch {
+            val extra = selectedMuseum?.let { MuseumRepository.fetchMuseumPaintings(it, page = nextPage) }
+                ?: MuseumRepository.searchPaintings(searchQuery.trim(), page = nextPage)
+            if (extra.isNotEmpty()) {
+                currentPage = nextPage
+                museumPaintings = (museumPaintings + extra).distinctBy { it.id }
+            }
+            isLoadingMore = false
         }
     }
 
@@ -274,7 +294,7 @@ fun GalleryScreen(
                         Tab(
                             selected = activeTab == 1,
                             onClick = { activeTab = 1 },
-                            text = { Text("Explorar HD y Museos") }
+                            text = { Text("Galería (+1000 HD)") }
                         )
                     }
                 }
@@ -358,30 +378,31 @@ fun GalleryScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        items(WorldMuseums, key = { it.id }) { museum ->
+                        items(WorldCollections, key = { it.id }) { museum ->
                             val locked = museum.isProOnly && !isPro
                             FilterChip(
                                 selected = selectedMuseum?.id == museum.id,
                                 onClick = { loadMuseum(museum) },
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = if (locked) Icons.Default.Lock else Icons.Default.Museum,
+                                        imageVector = if (locked) Icons.Default.Lock else Icons.Default.Collections,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp)
                                     )
                                 },
-                                label = { Text("${museum.name} (${museum.city})") }
+                                label = { Text("${museum.name} · ${museum.city}") }
                             )
                         }
                     }
 
                     val famousTopics = remember {
                         listOf(
-                            "Nebulosa NASA", "Paisaje 16:9", "Montañas", "Atardecer",
-                            "Cómics Clásicos", "Little Nemo", "París", "Tokio",
-                            "Goya", "Velázquez", "Sorolla", "Van Gogh", "Monet",
-                            "Rembrandt", "Leonardo da Vinci", "Botticelli",
-                            "Klimt", "Dalí", "Picasso"
+                            "Nebulosa NASA", "Paisaje 16:9", "Rascacielos", "Playas",
+                            "Islas", "Barcos", "Coches", "Motos",
+                            "Montañas", "Valles", "Mapas", "Atardecer",
+                            "Bosques", "Océano", "Auroras", "Animales",
+                            "Castillos", "Cómics Clásicos", "París", "Tokio",
+                            "Flores", "Planetas", "Pintura Clásica"
                         )
                     }
                     LazyRow(
@@ -421,7 +442,7 @@ fun GalleryScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CircularProgressIndicator()
-                        Text("Conectando con el museo...", style = MaterialTheme.typography.bodyMedium)
+                        Text("Cargando galería HD...", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             } else if (activeTab == 1 && museumError != null && displayedPaintings.isEmpty()) {
@@ -464,6 +485,21 @@ fun GalleryScreen(
                                 }
                             }
                         )
+                    }
+                    if (activeTab == 1 && displayedPaintings.isNotEmpty()) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                OutlinedButton(
+                                    onClick = { loadMore() },
+                                    enabled = !isLoadingMore
+                                ) {
+                                    Text(if (isLoadingMore) "Cargando más imágenes..." else "Cargar más imágenes (+50)")
+                                }
+                            }
+                        }
                     }
                 }
             }

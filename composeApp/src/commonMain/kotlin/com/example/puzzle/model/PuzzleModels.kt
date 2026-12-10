@@ -27,28 +27,32 @@ data class MuseumCollection(
     val isProOnly: Boolean = false
 )
 
-val WorldMuseums = listOf(
-    MuseumCollection("nasa_space", "NASA Universo 4K (16:9)", "Espacio · Dominio Público", "nebula galaxy earth", isProOnly = false),
-    MuseumCollection("wiki_landscapes", "Paisajes Panorámicos HD (16:9)", "Wikimedia Commons", "filetype:bitmap landscape mountains sunset lake", isProOnly = false),
-    MuseumCollection("wiki_cities", "Ciudades y Monumentos (16:9)", "Wikimedia Commons", "filetype:bitmap skyline panorama city architecture", isProOnly = false),
-    MuseumCollection("wiki_animals", "Fauna Salvaje HD (16:9)", "Wikimedia Commons", "filetype:bitmap wildlife animal nature", isProOnly = true),
-    MuseumCollection("wiki_ocean", "Océanos y Costas (16:9)", "Wikimedia Commons", "filetype:bitmap ocean coast sunset waves", isProOnly = true),
-    MuseumCollection("wiki_comics", "Cómics Clásicos (Sin Copyright)", "Dominio Público", "filetype:bitmap comic book cover vintage golden age", isProOnly = false),
-    MuseumCollection("prado", "Museo del Prado", "Madrid", "filetype:bitmap painting Museo del Prado", isProOnly = false),
-    MuseumCollection("louvre", "Museo del Louvre", "París", "filetype:bitmap painting Louvre", isProOnly = false),
-    MuseumCollection("artic", "Art Institute of Chicago", "Chicago", "painting", isProOnly = true),
-    MuseumCollection("cleveland", "Cleveland Museum of Art", "Cleveland", "painting", isProOnly = true),
-    MuseumCollection("orsay", "Museo de Orsay", "París", "filetype:bitmap painting Musée d'Orsay", isProOnly = true),
-    MuseumCollection("rijksmuseum", "Rijksmuseum", "Ámsterdam", "filetype:bitmap painting Rijksmuseum", isProOnly = true),
-    MuseumCollection("uffizi", "Galería Uffizi", "Florencia", "filetype:bitmap painting Uffizi", isProOnly = true),
-    MuseumCollection("national_gallery", "National Gallery", "Londres", "filetype:bitmap painting National Gallery London", isProOnly = true),
-    MuseumCollection("van_gogh", "Museo Van Gogh", "Ámsterdam", "filetype:bitmap Van Gogh Museum painting", isProOnly = true),
-    MuseumCollection("met", "Metropolitan Museum (The Met)", "Nueva York", "filetype:bitmap painting Metropolitan Museum of Art", isProOnly = true),
-    MuseumCollection("thyssen", "Museo Thyssen-Bornemisza", "Madrid", "filetype:bitmap painting Thyssen-Bornemisza", isProOnly = true),
-    MuseumCollection("vatican", "Museos Vaticanos", "Roma", "filetype:bitmap painting Vatican Museums", isProOnly = true),
-    MuseumCollection("belvedere", "Galería Belvedere", "Viena", "filetype:bitmap painting Belvedere Vienna", isProOnly = true),
-    MuseumCollection("reina_sofia", "Museo Reina Sofía", "Madrid", "filetype:bitmap painting Reina Sofia Madrid", isProOnly = true)
+val WorldCollections = listOf(
+    MuseumCollection("nasa_space", "Espacio y Universo 4K", "NASA · 16:9", "nebula galaxy planet cosmos", isProOnly = false),
+    MuseumCollection("nasa_earth", "Planeta Tierra HD", "NASA · 16:9", "earth astronaut orbit horizon", isProOnly = false),
+    MuseumCollection("wiki_landscapes", "Paisajes del Mundo", "Panorámica 16:9", "filetype:bitmap landscape mountains sunset lake", isProOnly = false),
+    MuseumCollection("wiki_cities", "Ciudades y Monumentos", "Panorámica 16:9", "filetype:bitmap skyline panorama city architecture", isProOnly = false),
+    MuseumCollection("wiki_skyscrapers", "Rascacielos y Puentes", "Panorámica 16:9", "filetype:bitmap skyscraper skyline bridge night", isProOnly = false),
+    MuseumCollection("wiki_beaches", "Playas e Islas", "Panorámica 16:9", "filetype:bitmap tropical island beach turquoise lagoon", isProOnly = false),
+    MuseumCollection("wiki_ships", "Barcos y Veleros", "Panorámica 16:9", "filetype:bitmap sailing ship boat harbor sea", isProOnly = false),
+    MuseumCollection("wiki_cars", "Coches y Motos", "Motor 16:9", "filetype:bitmap sports car motorcycle classic racing", isProOnly = false),
+    MuseumCollection("wiki_mountains", "Montañas, Valles y Países", "Panorámica 16:9", "filetype:bitmap mountain valley alps landscape panorama", isProOnly = false),
+    MuseumCollection("wiki_maps", "Mapas del Mundo", "Cartografía", "filetype:bitmap world map vintage atlas geography", isProOnly = false),
+    MuseumCollection("wiki_comics", "Cómics Clásicos", "Dominio Público", "filetype:bitmap comic book cover vintage golden age", isProOnly = false),
+    MuseumCollection("wiki_animals", "Fauna Salvaje HD", "Naturaleza 16:9", "filetype:bitmap wildlife animal nature", isProOnly = true),
+    MuseumCollection("wiki_ocean", "Océanos y Costas", "Panorámica 16:9", "filetype:bitmap ocean coast sunset waves", isProOnly = true),
+    MuseumCollection("wiki_forests", "Bosques y Otoño", "Panorámica 16:9", "filetype:bitmap forest autumn trees mist", isProOnly = true),
+    MuseumCollection("wiki_aurora", "Auroras y Cielos", "Panorámica 16:9", "filetype:bitmap aurora borealis milky way night sky", isProOnly = true),
+    MuseumCollection("wiki_castles", "Castillos y Palacios", "Historia 16:9", "filetype:bitmap castle palace historic landscape", isProOnly = true),
+    MuseumCollection("wiki_flowers", "Flores y Jardines", "Color 16:9", "filetype:bitmap flowers garden botanical colorful", isProOnly = true),
+    MuseumCollection("wiki_art", "Pinturas Clásicas", "Arte 16:9", "filetype:bitmap landscape oil painting classic", isProOnly = true),
+    MuseumCollection("wiki_japan", "Japón y Oriente", "Panorámica 16:9", "filetype:bitmap japan temple mount fuji sakura", isProOnly = true),
+    MuseumCollection("wiki_vehicles", "Trenes, Barcos y Aviones", "Vintage 16:9", "filetype:bitmap vintage train sailing ship aircraft", isProOnly = true),
+    MuseumCollection("wiki_fantasy", "Ilustraciones y Mapas", "Retro · Sin copyright", "filetype:bitmap vintage illustration map poster", isProOnly = true),
+    MuseumCollection("wiki_deserts", "Desiertos y Cañones", "Panorámica 16:9", "filetype:bitmap desert canyon dunes sunset", isProOnly = true)
 )
+
+val WorldMuseums = WorldCollections
 
 data class DifficultyLevel(
     val id: String,

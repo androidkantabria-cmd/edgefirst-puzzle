@@ -204,9 +204,30 @@ fun PuzzleGameScreen(
     var showThemeMenu by remember { mutableStateOf(false) }
     var showGroupsMenu by remember { mutableStateOf(false) }
 
+    // Viewport pan & zoom
+    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val boardWidth = 1000f
-    val boardHeight = remember(imageBitmap) {
-        (1000f * imageBitmap.height.toFloat() / imageBitmap.width.toFloat()).coerceIn(500f, 1600f)
+    val boardHeight = remember(imageBitmap, canvasSize) {
+        if (canvasSize.width > canvasSize.height && canvasSize.width > 0 && canvasSize.height > 0) {
+            (1000f * canvasSize.height.toFloat() / canvasSize.width.toFloat()).coerceIn(360f, 1600f)
+        } else {
+            (1000f * imageBitmap.height.toFloat() / imageBitmap.width.toFloat()).coerceIn(500f, 1600f)
+        }
+    }
+    val (cropSrcOffset, cropSrcSize) = remember(imageBitmap, boardWidth, boardHeight) {
+        val targetRatio = boardWidth / boardHeight
+        val imgW = imageBitmap.width.toFloat()
+        val imgH = imageBitmap.height.toFloat()
+        val imgRatio = imgW / imgH
+        if (imgRatio > targetRatio) {
+            val sw = (imgH * targetRatio).roundToInt().coerceIn(1, imageBitmap.width)
+            val sx = ((imageBitmap.width - sw) / 2).coerceAtLeast(0)
+            IntOffset(sx, 0) to IntSize(sw, imageBitmap.height)
+        } else {
+            val sh = (imgW / targetRatio).roundToInt().coerceIn(1, imageBitmap.height)
+            val sy = ((imageBitmap.height - sh) / 2).coerceAtLeast(0)
+            IntOffset(0, sy) to IntSize(imageBitmap.width, sh)
+        }
     }
     val cellW = boardWidth / difficulty.cols
     val cellH = boardHeight / difficulty.rows
@@ -267,8 +288,6 @@ fun PuzzleGameScreen(
         }
     }
 
-    // Viewport pan & zoom
-    var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var panOffset by remember { mutableStateOf(Offset.Zero) }
     var activeDragPieceId by remember { mutableStateOf<Int?>(null) }
@@ -399,35 +418,57 @@ fun PuzzleGameScreen(
         if (longPressPieceId == pieceId) longPressPieceId = null
     }
 
-    fun scatterActiveGroupToBoard() {
+    fun moveIdsToBox(targetIds: Set<Int>, targetBox: Int) {
+        if (targetIds.isEmpty()) return
+        pieces = pieces.map { p ->
+            if (p.id in targetIds && !p.isPlaced) {
+                p.copy(inTray = true, boardX = 0f, boardY = 0f, boxIndex = targetBox)
+            } else p
+        }
+        selectedGroupIds = selectedGroupIds - targetIds
+        if (selectedPieceId in targetIds) selectedPieceId = null
+        if (longPressPieceId in targetIds) longPressPieceId = null
+    }
+
+    fun scatterGroupToBoard(
+        filter: TrayFilter = trayFilter,
+        packIdx: Int = selectedPack,
+        boxIdx: Int = selectedBox
+    ) {
         val matchingIds = pieces.filter { p ->
-            p.inTray && when (trayFilter) {
+            p.inTray && when (filter) {
                 TrayFilter.ALL -> true
                 TrayFilter.EDGES -> p.isEdgePiece
-                TrayFilter.PACK -> p.packIndex == selectedPack
-                TrayFilter.BOX -> p.boxIndex == selectedBox
+                TrayFilter.PACK -> p.packIndex == packIdx
+                TrayFilter.BOX -> p.boxIndex == boxIdx
             }
         }.map { it.id }
         if (matchingIds.isEmpty()) return
 
+        val colsGrid = kotlin.math.ceil(kotlin.math.sqrt(matchingIds.size.toDouble() * (boardWidth / boardHeight))).toInt().coerceAtLeast(2)
+        val rowsGrid = kotlin.math.ceil(matchingIds.size.toDouble() / colsGrid).toInt().coerceAtLeast(1)
+        val usableW = (boardWidth - cellW * 1.4f).coerceAtLeast(cellW)
+        val usableH = (boardHeight - cellH * 1.8f).coerceAtLeast(cellH)
         val idToSlot = matchingIds.withIndex().associate { (idx, id) -> id to idx }
+
         pieces = pieces.map { p ->
             val slot = idToSlot[p.id]
             if (slot != null) {
-                val side = slot % 4
-                val tier = slot / 4
-                val frac = ((tier % 6) + 0.5f) / 6f
-                val ring = tier / 6
-                val (sx, sy) = when (side) {
-                    0 -> (boardWidth * frac - cellW * 0.5f) to (-cellH * (1.25f + ring * 0.9f))
-                    1 -> (boardWidth + cellW * (0.35f + ring * 0.9f)) to (boardHeight * frac - cellH * 0.5f)
-                    2 -> (boardWidth * frac - cellW * 0.5f) to (boardHeight + cellH * (0.35f + ring * 0.9f))
-                    else -> (-cellW * (1.25f + ring * 0.9f)) to (boardHeight * frac - cellH * 0.5f)
-                }
+                val c = slot % colsGrid
+                val r = slot / colsGrid
+                val xFrac = if (colsGrid <= 1) 0.5f else c.toFloat() / (colsGrid - 1)
+                val yFrac = if (rowsGrid <= 1) 0.45f else r.toFloat() / (rowsGrid - 1)
+                val jitterX = ((slot % 3) - 1) * cellW * 0.14f
+                val jitterY = (((slot / 3) % 3) - 1) * cellH * 0.12f
+                val sx = (cellW * 0.35f + usableW * xFrac + jitterX).coerceIn(cellW * 0.15f, boardWidth - cellW * 1.1f)
+                val sy = (cellH * 0.35f + usableH * yFrac + jitterY).coerceIn(cellH * 0.15f, boardHeight - cellH * 1.35f)
                 p.copy(inTray = false, boardX = sx, boardY = sy)
             } else p
         }
+        isTrayVisible = false
     }
+
+    fun scatterActiveGroupToBoard() = scatterGroupToBoard(trayFilter, selectedPack, selectedBox)
 
     fun applyHint() {
         val nextUnplaced = pieces.firstOrNull { !it.isPlaced } ?: return
@@ -950,6 +991,8 @@ fun PuzzleGameScreen(
                         if (showGhost) {
                             drawImage(
                                 image = imageBitmap,
+                                srcOffset = cropSrcOffset,
+                                srcSize = cropSrcSize,
                                 dstOffset = IntOffset.Zero,
                                 dstSize = IntSize(boardWidth.roundToInt(), boardHeight.roundToInt()),
                                 alpha = 0.20f
@@ -981,6 +1024,8 @@ fun PuzzleGameScreen(
                                 clipPath(path) {
                                     drawImage(
                                         image = imageBitmap,
+                                        srcOffset = cropSrcOffset,
+                                        srcSize = cropSrcSize,
                                         dstOffset = IntOffset(
                                             (-piece.col * cellW).roundToInt(),
                                             (-piece.row * cellH).roundToInt()
@@ -1038,6 +1083,8 @@ fun PuzzleGameScreen(
                                 clipPath(path) {
                                     drawImage(
                                         image = imageBitmap,
+                                        srcOffset = cropSrcOffset,
+                                        srcSize = cropSrcSize,
                                         dstOffset = IntOffset(
                                             (-piece.col * cellW).roundToInt(),
                                             (-piece.row * cellH).roundToInt()
@@ -1300,6 +1347,8 @@ fun PuzzleGameScreen(
                                 totalPacks = totalPacks,
                                 piecePaths = piecePaths,
                                 imageBitmap = imageBitmap,
+                                cropSrcOffset = cropSrcOffset,
+                                cropSrcSize = cropSrcSize,
                                 boardWidth = boardWidth,
                                 boardHeight = boardHeight,
                                 cellW = cellW,
@@ -1333,6 +1382,15 @@ fun PuzzleGameScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
+                                val edgeInTrayCount = pieces.count { it.inTray && it.isEdgePiece }
+                                val allInTrayCount = pieces.count { it.inTray }
+                                val saveTargetIds = if (selectedGroupIds.isNotEmpty()) {
+                                    selectedGroupIds
+                                } else {
+                                    selectedPieceId?.takeIf { id ->
+                                        pieces.any { it.id == id && !it.inTray && !it.isPlaced }
+                                    }?.let { setOf(it) } ?: emptySet()
+                                }
                                 TrayGroupPill(
                                     label = if (selectedGroupIds.size > 1) "Grupo (${selectedGroupIds.size})"
                                         else if (isGroupSelectMode) "Arrastra grupo" else "Grupo",
@@ -1340,35 +1398,47 @@ fun PuzzleGameScreen(
                                     onClick = { isGroupSelectMode = !isGroupSelectMode }
                                 )
                                 TrayGroupPill(
-                                    label = "Bordes",
+                                    label = if (edgeInTrayCount > 0) "Bordes ($edgeInTrayCount)" else "Bordes",
                                     selected = isTrayVisible && trayFilter == TrayFilter.EDGES,
                                     onClick = {
-                                        if (isTrayVisible && trayFilter == TrayFilter.EDGES) {
-                                            isTrayVisible = false
+                                        if (edgeInTrayCount > 0) {
+                                            trayFilter = TrayFilter.EDGES
+                                            scatterGroupToBoard(TrayFilter.EDGES)
                                         } else {
                                             trayFilter = TrayFilter.EDGES
-                                            isTrayVisible = true
+                                            isTrayVisible = !isTrayVisible
                                         }
                                     }
                                 )
                                 TrayGroupPill(
-                                    label = "Todas",
+                                    label = if (allInTrayCount > 0) "Resto ($allInTrayCount)" else "Resto",
                                     selected = isTrayVisible && trayFilter == TrayFilter.ALL,
                                     onClick = {
-                                        if (isTrayVisible && trayFilter == TrayFilter.ALL) {
-                                            isTrayVisible = false
+                                        if (allInTrayCount > 0) {
+                                            trayFilter = TrayFilter.ALL
+                                            scatterGroupToBoard(TrayFilter.ALL)
                                         } else {
                                             trayFilter = TrayFilter.ALL
-                                            isTrayVisible = true
+                                            isTrayVisible = !isTrayVisible
                                         }
                                     }
                                 )
+                                if (saveTargetIds.isNotEmpty()) {
+                                    Text(
+                                        text = "Guardar→",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                                 for (boxNum in 1..6) {
                                     val boxCount = pieces.count { it.inTray && it.boxIndex == boxNum }
                                     val isSel = isTrayVisible && trayFilter == TrayFilter.BOX && selectedBox == boxNum
                                     Surface(
                                         onClick = {
-                                            if (isSel) {
+                                            if (saveTargetIds.isNotEmpty()) {
+                                                moveIdsToBox(saveTargetIds, boxNum)
+                                            } else if (isSel) {
                                                 isTrayVisible = false
                                             } else {
                                                 selectedBox = boxNum
@@ -1421,6 +1491,8 @@ fun PuzzleGameScreen(
                             totalPacks = totalPacks,
                             piecePaths = piecePaths,
                             imageBitmap = imageBitmap,
+                            cropSrcOffset = cropSrcOffset,
+                            cropSrcSize = cropSrcSize,
                             boardWidth = boardWidth,
                             boardHeight = boardHeight,
                             cellW = cellW,
@@ -1471,6 +1543,8 @@ fun PuzzleGameScreen(
                             clipPath(path) {
                                 drawImage(
                                     image = imageBitmap,
+                                    srcOffset = cropSrcOffset,
+                                    srcSize = cropSrcSize,
                                     dstOffset = IntOffset(
                                         (-dragged.col * cellW).roundToInt(),
                                         (-dragged.row * cellH).roundToInt()
@@ -1637,6 +1711,8 @@ private fun PieceTrayPanel(
     totalPacks: Int,
     piecePaths: Map<Int, Path>,
     imageBitmap: ImageBitmap,
+    cropSrcOffset: IntOffset,
+    cropSrcSize: IntSize,
     boardWidth: Float,
     boardHeight: Float,
     cellW: Float,
@@ -1805,6 +1881,8 @@ private fun PieceTrayPanel(
                             piece = piece,
                             path = piecePaths[piece.id],
                             imageBitmap = imageBitmap,
+                            cropSrcOffset = cropSrcOffset,
+                            cropSrcSize = cropSrcSize,
                             boardWidth = boardWidth,
                             boardHeight = boardHeight,
                             cellW = cellW,
@@ -1832,6 +1910,8 @@ private fun PieceTrayPanel(
                             piece = piece,
                             path = piecePaths[piece.id],
                             imageBitmap = imageBitmap,
+                            cropSrcOffset = cropSrcOffset,
+                            cropSrcSize = cropSrcSize,
                             boardWidth = boardWidth,
                             boardHeight = boardHeight,
                             cellW = cellW,
@@ -1900,6 +1980,8 @@ private fun TrayPieceItem(
     piece: PuzzlePiece,
     path: Path?,
     imageBitmap: ImageBitmap,
+    cropSrcOffset: IntOffset,
+    cropSrcSize: IntSize,
     boardWidth: Float,
     boardHeight: Float,
     cellW: Float,
@@ -2014,6 +2096,8 @@ private fun TrayPieceItem(
                     clipPath(path) {
                         drawImage(
                             image = imageBitmap,
+                            srcOffset = cropSrcOffset,
+                            srcSize = cropSrcSize,
                             dstOffset = IntOffset(
                                 (-piece.col * cellW).roundToInt(),
                                 (-piece.row * cellH).roundToInt()

@@ -23,21 +23,23 @@ object MuseumRepository {
     // Optional API key for Pixabay (https://pixabay.com/api/docs/) to add extra 16:9 stock photos
     var pixabayApiKey: String = ""
 
-    suspend fun fetchMuseumPaintings(museum: MuseumCollection): List<Painting> {
-        val cacheKey = "museum:${museum.id}"
+    suspend fun fetchMuseumPaintings(museum: MuseumCollection, page: Int = 1): List<Painting> {
+        val cacheKey = "museum:${museum.id}:p$page"
         searchCache[cacheKey]?.let { return it }
+        val offset = (page - 1).coerceAtLeast(0) * 50
         val results = when (museum.id) {
-            "nasa_space" -> queryNasa(query = museum.searchQuery, limit = 18)
-            "wiki_landscapes", "wiki_cities", "wiki_animals", "wiki_ocean" -> queryWikimedia(
+            "nasa_space", "nasa_earth" -> queryNasa(query = museum.searchQuery, limit = 100, page = page)
+            "wiki_comics", "wiki_fantasy" -> queryWikimedia(
                 rawSearch = museum.searchQuery,
                 museumLabel = museum.name,
-                onlyLandscape = true
+                onlyLandscape = false,
+                offset = offset
             )
-            "artic" -> queryArtInstituteChicago(query = museum.searchQuery, limit = 18)
-            "cleveland" -> queryCleveland(query = museum.searchQuery, limit = 18)
             else -> queryWikimedia(
                 rawSearch = museum.searchQuery,
-                museumLabel = "${museum.name}, ${museum.city}"
+                museumLabel = museum.name,
+                onlyLandscape = true,
+                offset = offset
             )
         }
         if (results.isNotEmpty()) {
@@ -46,39 +48,41 @@ object MuseumRepository {
         return results
     }
 
-    suspend fun searchPaintings(query: String): List<Painting> {
+    suspend fun searchPaintings(query: String, page: Int = 1): List<Painting> {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return emptyList()
-        val cacheKey = "search:${trimmed.lowercase()}"
+        val cacheKey = "search:${trimmed.lowercase()}:p$page"
         searchCache[cacheKey]?.let { return it }
 
-        val nasaResults = runCatching { queryNasa(query = trimmed, limit = 8) }.getOrDefault(emptyList())
-        val pixabayResults = if (pixabayApiKey.isNotBlank()) {
-            runCatching { queryPixabay(query = trimmed, limit = 10) }.getOrDefault(emptyList())
+        val offset = (page - 1).coerceAtLeast(0) * 50
+        val nasaResults = runCatching { queryNasa(query = trimmed, limit = 30, page = page) }.getOrDefault(emptyList())
+        val pixabayResults = if (pixabayApiKey.isNotBlank() && page == 1) {
+            runCatching { queryPixabay(query = trimmed, limit = 30) }.getOrDefault(emptyList())
         } else {
             emptyList()
         }
         val wikiLandscape = runCatching {
             queryWikimedia(
                 rawSearch = "filetype:bitmap $trimmed",
-                museumLabel = "Wikimedia Commons (16:9)",
-                onlyLandscape = true
+                museumLabel = "Galería 16:9",
+                onlyLandscape = true,
+                offset = offset
             )
         }.getOrDefault(emptyList())
-        val articResults = runCatching { queryArtInstituteChicago(query = trimmed, limit = 8) }.getOrDefault(emptyList())
-        val clevelandResults = runCatching { queryCleveland(query = trimmed, limit = 8) }.getOrDefault(emptyList())
-        val wikiFallback = if (wikiLandscape.size + nasaResults.size + pixabayResults.size + articResults.size + clevelandResults.size >= 4) {
+        val wikiFallback = if (wikiLandscape.size + nasaResults.size + pixabayResults.size >= 8) {
             emptyList()
         } else {
             runCatching {
                 queryWikimedia(
                     rawSearch = "filetype:bitmap $trimmed",
-                    museumLabel = "Wikimedia Commons"
+                    museumLabel = "Galería Mundial",
+                    onlyLandscape = false,
+                    offset = offset
                 )
             }.getOrDefault(emptyList())
         }
 
-        val combined = (pixabayResults + wikiLandscape + nasaResults + articResults + clevelandResults + wikiFallback)
+        val combined = (pixabayResults + wikiLandscape + nasaResults + wikiFallback)
             .distinctBy { it.title.lowercase() }
         if (combined.isNotEmpty()) {
             searchCache[cacheKey] = combined
@@ -174,9 +178,9 @@ object MuseumRepository {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private suspend fun queryNasa(query: String, limit: Int = 18): List<Painting> {
+    private suspend fun queryNasa(query: String, limit: Int = 100, page: Int = 1): List<Painting> {
         val encoded = encodeUrlParam(query)
-        val apiUrl = "https://images-api.nasa.gov/search?q=$encoded&media_type=image"
+        val apiUrl = "https://images-api.nasa.gov/search?q=$encoded&media_type=image&page_size=$limit&page=$page"
         val body = httpGetText(apiUrl) ?: return emptyList()
         val root = SimpleJson.parseObject(body) ?: return emptyList()
         val collection = root["collection"] as? Map<String, Any?> ?: return emptyList()
@@ -259,14 +263,15 @@ object MuseumRepository {
     private suspend fun queryWikimedia(
         rawSearch: String,
         museumLabel: String,
-        onlyLandscape: Boolean = false
+        onlyLandscape: Boolean = false,
+        offset: Int = 0
     ): List<Painting> {
         val encoded = encodeUrlParam(rawSearch)
-        val thumbW = if (onlyLandscape) 1400 else 900
-        val limit = if (onlyLandscape) 28 else 18
+        val thumbW = if (onlyLandscape) 1400 else 1000
+        val limit = 50
         val apiUrl = "https://commons.wikimedia.org/w/api.php" +
             "?action=query&generator=search&gsrsearch=$encoded" +
-            "&gsrnamespace=6&gsrlimit=$limit&prop=imageinfo&iiprop=url|size|extmetadata" +
+            "&gsrnamespace=6&gsrlimit=$limit&gsroffset=$offset&prop=imageinfo&iiprop=url|size|extmetadata" +
             "&iiextmetadatafilter=Artist|DateTimeOriginal|ImageDescription&iiextmetadatalanguage=es" +
             "&iiurlwidth=$thumbW&format=json&origin=*"
 
