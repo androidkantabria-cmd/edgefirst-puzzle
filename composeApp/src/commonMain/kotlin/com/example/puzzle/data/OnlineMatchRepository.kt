@@ -41,8 +41,7 @@ data class OnlineMatchResult(
 )
 
 object OnlineMatchRepository {
-    // Update this URL after running `npx wrangler deploy` inside cloudflare-multiplayer/
-    var serverBaseUrl: String = "https://panoramix-online.nodpp42.workers.dev"
+    var serverBaseUrl: String = "https://panoramix-online.panoramix-online.workers.dev"
 
     private fun jsonEscape(value: String): String = buildString {
         append('"')
