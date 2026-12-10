@@ -357,7 +357,6 @@ export async function instantiate(imports={}, runInitializer=true) {
         'org.jetbrains.skiko.createContext_$external_fun' : (_this, p0, p1) => _this.createContext(p0, p1),
         'org.jetbrains.skiko.makeContextCurrent_$external_fun' : (_this, p0) => _this.makeContextCurrent(p0),
         'org.jetbrains.skiko.w3c.language_$external_prop_getter' : (_this) => _this.language,
-        'org.jetbrains.skiko.w3c.clipboard_$external_prop_getter' : (_this) => _this.clipboard,
         'org.jetbrains.skiko.w3c.userAgent_$external_prop_getter' : (_this) => _this.userAgent,
         'org.jetbrains.skiko.w3c.navigator_$external_prop_getter' : (_this) => _this.navigator,
         'org.jetbrains.skiko.w3c.performance_$external_prop_getter' : (_this) => _this.performance,
