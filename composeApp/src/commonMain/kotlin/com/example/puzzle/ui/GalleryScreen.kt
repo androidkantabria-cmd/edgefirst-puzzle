@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.DirectionsTransit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Groups
@@ -917,11 +918,14 @@ private fun collectionIconFor(id: String): ImageVector = when (id) {
     "bridges_iconic" -> Icons.Default.Public
     "wonders_plazas" -> Icons.Default.AutoAwesome
     "castles_palaces" -> Icons.Default.Castle
+    "wiki_cathedrals" -> Icons.Default.AccountBalance
     "wiki_skyscrapers" -> Icons.Default.Apartment
     "wiki_beaches" -> Icons.Default.BeachAccess
     "wiki_ships" -> Icons.Default.DirectionsBoat
+    "wiki_trains" -> Icons.Default.DirectionsTransit
     "wiki_cars" -> Icons.Default.DirectionsCar
     "wiki_mountains" -> Icons.Default.Landscape
+    "wiki_waterfalls" -> Icons.Default.WaterDrop
     "nasa_space" -> Icons.Default.Star
     "wiki_maps" -> Icons.Default.Map
     "wiki_animals" -> Icons.Default.Pets
@@ -1329,7 +1333,7 @@ private fun CoffeeSupportDialog(onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Si disfrutas armando puzzles en PanoraMix Puzzle, puedes apoyar el proyecto " +
+                    "Si disfrutas armando puzzles en EdgeFirst Puzzle, puedes apoyar el proyecto " +
                         "invitándome a un café de forma segura a través de Gumroad."
                 )
                 Button(
@@ -1391,7 +1395,7 @@ private fun ProUpgradeDialog(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("PanoraMix Puzzle Pro", fontWeight = FontWeight.Bold)
+                Text("EdgeFirst Puzzle Pro", fontWeight = FontWeight.Bold)
             }
         },
         text = {

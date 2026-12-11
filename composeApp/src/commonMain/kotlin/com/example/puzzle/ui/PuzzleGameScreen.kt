@@ -18,7 +18,9 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -116,6 +118,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -313,6 +316,8 @@ fun PuzzleGameScreen(
     var openTrayOffset by remember { mutableStateOf(Offset.Zero) }
     var dockOffset by remember { mutableStateOf(Offset.Zero) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
+    var isTrayWindowSelectMode by remember { mutableStateOf(false) }
+    var selectedTrayPieceIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var isGroupSelectMode by remember { mutableStateOf(false) }
     var selectedGroupIds by remember { mutableStateOf<Set<Int>>(emptySet()) }
     var selectionRectStart by remember { mutableStateOf<Offset?>(null) }
@@ -539,6 +544,29 @@ fun PuzzleGameScreen(
                 (canvasSize.height - boardHeight * zoom) / 2f
             )
         }
+    }
+
+    fun bringPiecesToBoard(pieceIds: Set<Int>) {
+        if (pieceIds.isEmpty()) return
+        val idsList = pieceIds.toList()
+        val colsCount = kotlin.math.ceil(kotlin.math.sqrt(idsList.size.toDouble())).toInt().coerceAtLeast(1)
+        val centerX = (canvasSize.width / 2f - panOffset.x) / zoom - cellW / 2f
+        val centerY = (canvasSize.height / 2f - panOffset.y) / zoom - cellH / 2f
+        val idToIdx = idsList.withIndex().associate { (idx, id) -> id to idx }
+        pieces = pieces.map { p ->
+            val idx = idToIdx[p.id]
+            if (idx != null) {
+                val c = idx % colsCount
+                val r = idx / colsCount
+                val bx = (centerX + (c - (colsCount - 1) / 2f) * cellW * 0.92f)
+                    .coerceIn(-cellW * 1.5f, boardWidth + cellW * 0.5f)
+                val by = (centerY + r * cellH * 0.92f)
+                    .coerceIn(-cellH * 1.5f, boardHeight + cellH * 0.5f)
+                p.copy(inTray = false, boardX = bx, boardY = by, groupId = p.id)
+            } else p
+        }
+        selectedTrayPieceIds = selectedTrayPieceIds - pieceIds
+        selectedPieceId = idsList.lastOrNull()
     }
 
     fun bringPieceToBoard(pieceId: Int) {
@@ -946,17 +974,20 @@ fun PuzzleGameScreen(
         var containerRootPos by remember { mutableStateOf(Offset.Zero) }
         var boardRootPos by remember { mutableStateOf(Offset.Zero) }
         var trayDragPiece by remember { mutableStateOf<PuzzlePiece?>(null) }
+        var trayDragPieces by remember { mutableStateOf<List<PuzzlePiece>>(emptyList()) }
         var trayDragRootPos by remember { mutableStateOf(Offset.Zero) }
         val boxBounds = remember { mutableStateMapOf<Int, Rect>() }
         var openTrayBounds by remember { mutableStateOf<Rect?>(null) }
         var hoveredBoxNum by remember { mutableStateOf<Int?>(null) }
         var isHoveringOpenTray by remember { mutableStateOf(false) }
 
-        LaunchedEffect(isTrayVisible) {
+        LaunchedEffect(isTrayVisible, trayFilter, selectedBox) {
             if (!isTrayVisible) {
                 openTrayBounds = null
                 isHoveringOpenTray = false
+                isTrayWindowSelectMode = false
             }
+            selectedTrayPieceIds = emptySet()
         }
 
         Box(
@@ -1026,6 +1057,7 @@ fun PuzzleGameScreen(
                 val currentTrayFilter by rememberUpdatedState(trayFilter)
                 val currentSelectedBox by rememberUpdatedState(selectedBox)
                 val currentOpenTrayBounds by rememberUpdatedState(openTrayBounds)
+                val currentMagnifierOn by rememberUpdatedState(isMagnifierOn)
 
                 fun resolveDropTarget(pointerRoot: Offset, isDraggedEdgePiece: Boolean = false): Pair<Int?, Boolean> {
                     val dockHit = boxBounds.entries.firstOrNull { (_, r) ->
@@ -1060,6 +1092,27 @@ fun PuzzleGameScreen(
                                 )
                             }
                         }
+                    .pointerInput(isMagnifierOn) {
+                        if (!isMagnifierOn) {
+                            magnifierPointerInBoard = null
+                            return@pointerInput
+                        }
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val firstChange = event.changes.firstOrNull()
+                                if (event.type == PointerEventType.Exit) {
+                                    magnifierPointerInBoard = null
+                                } else if (firstChange != null) {
+                                    if (firstChange.type == PointerType.Mouse || firstChange.pressed) {
+                                        magnifierPointerInBoard = firstChange.position
+                                    } else if (event.type == PointerEventType.Release) {
+                                        magnifierPointerInBoard = null
+                                    }
+                                }
+                            }
+                        }
+                    }
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             val firstDown = awaitFirstDown(requireUnconsumed = false)
@@ -1090,13 +1143,13 @@ fun PuzzleGameScreen(
                                 pieces = currentPieces.filter { it.id != hit.id } + hit
                             } else {
                                 activeDragPieceId = null
-                                if (currentGroupSelectMode) {
+                                if (!currentMagnifierOn) {
                                     isDrawingGroupBox = true
                                     selectionRectStart = firstDown.position
                                     selectionRectEnd = firstDown.position
                                 }
                             }
-                            if (isMagnifierOn) {
+                            if (currentMagnifierOn) {
                                 magnifierPointerInBoard = firstDown.position
                             }
 
@@ -1105,15 +1158,16 @@ fun PuzzleGameScreen(
                             var longPressTriggered = false
                             val longPressTimeout = viewConfiguration.longPressTimeoutMillis
                             var lastPointerPos = firstDown.position
+                            var lastPointerType = firstDown.type
 
                             while (true) {
-                                val event = if (dragPieceId != null && totalDistance <= touchSlop) {
+                                val event = if (!currentMagnifierOn && dragPieceId != null && totalDistance <= touchSlop) {
                                     withTimeoutOrNull(longPressTimeout) { awaitPointerEvent() }
                                 } else {
                                     awaitPointerEvent()
                                 }
                                 if (event == null) {
-                                    // Long-press on piece without dragging
+                                    // Long-press on piece without dragging (disabled while magnifier is ON)
                                     longPressTriggered = true
                                     longPressPieceId = dragPieceId
                                     dragPieceId = null
@@ -1141,7 +1195,8 @@ fun PuzzleGameScreen(
                                 } else {
                                     val change = pressedChanges.first()
                                     lastPointerPos = change.position
-                                    if (isMagnifierOn) {
+                                    lastPointerType = change.type
+                                    if (currentMagnifierOn) {
                                         magnifierPointerInBoard = change.position
                                     }
                                     val delta = change.positionChange()
@@ -1182,7 +1237,9 @@ fun PuzzleGameScreen(
 
                             val releasedId = dragPieceId
                             activeDragPieceId = null
-                            magnifierPointerInBoard = null
+                            if (!currentMagnifierOn || lastPointerType != PointerType.Mouse) {
+                                magnifierPointerInBoard = null
+                            }
                             if (isDrawingGroupBox) {
                                 val s = selectionRectStart
                                 val e = selectionRectEnd
@@ -1195,8 +1252,8 @@ fun PuzzleGameScreen(
                                     val maxY = (kotlin.math.max(s.y, e.y) - currentPanOffset.y) / currentZoom
                                     selectedGroupIds = currentPieces.filter { p ->
                                         !p.inTray && !p.isPlaced &&
-                                            (p.boardX + currentCellW / 2f) in minX..maxX &&
-                                            (p.boardY + currentCellH / 2f) in minY..maxY
+                                            p.boardX + currentCellW > minX && p.boardX < maxX &&
+                                            p.boardY + currentCellH > minY && p.boardY < maxY
                                     }.map { it.id }.toSet()
                                     isGroupSelectMode = false
                                 } else {
@@ -1419,74 +1476,6 @@ fun PuzzleGameScreen(
                     }
                 }
 
-                // Instant circular Magnifier Lens overlay when Lupa is active
-                val magPtr = magnifierPointerInBoard
-                if (isMagnifierOn && magPtr != null) {
-                    val lensPx = 156f
-                    val magScale = zoom * 2.5f
-                    val worldPx = (magPtr.x - panOffset.x) / zoom
-                    val worldPy = (magPtr.y - panOffset.y) / zoom
-                    val lensLeft = (magPtr.x - lensPx * 1.15f).coerceIn(8f, (canvasSize.width - lensPx - 8f).coerceAtLeast(8f))
-                    val lensTop = (magPtr.y - lensPx * 1.15f).coerceIn(8f, (canvasSize.height - lensPx - 8f).coerceAtLeast(8f))
-                    Surface(
-                        shape = CircleShape,
-                        color = boardTheme.boardSurfaceColor,
-                        border = BorderStroke(3.dp, Color(0xFF38BDF8)),
-                        shadowElevation = 10.dp,
-                        modifier = Modifier
-                            .offset { IntOffset(lensLeft.roundToInt(), lensTop.roundToInt()) }
-                            .size(156.dp)
-                            .clip(CircleShape)
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val cx = size.width / 2f
-                            val cy = size.height / 2f
-                            withTransform({
-                                translate(left = cx - worldPx * magScale, top = cy - worldPy * magScale)
-                                scale(scaleX = magScale, scaleY = magScale, pivot = Offset.Zero)
-                            }) {
-                                drawRect(boardTheme.boardSurfaceColor, Offset.Zero, Size(boardWidth, boardHeight))
-                                if (showGhost && cutStyle != CutStyle.EXPERT) {
-                                    drawImage(
-                                        image = imageBitmap,
-                                        srcOffset = cropSrcOffset,
-                                        srcSize = cropSrcSize,
-                                        dstOffset = IntOffset.Zero,
-                                        dstSize = IntSize(boardWidth.roundToInt(), boardHeight.roundToInt()),
-                                        alpha = 0.28f
-                                    )
-                                }
-                                val radiusWorld = (size.width / magScale) + maxOf(cellW, cellH)
-                                pieces.filter {
-                                    !it.inTray &&
-                                        abs(it.boardX + cellW / 2f - worldPx) <= radiusWorld &&
-                                        abs(it.boardY + cellH / 2f - worldPy) <= radiusWorld
-                                }.forEach { p ->
-                                    val path = piecePaths[p.id] ?: return@forEach
-                                    withTransform({
-                                        translate(left = p.boardX, top = p.boardY)
-                                        if (p.rotation != 0) rotate(p.rotation.toFloat(), Offset(cellW / 2f, cellH / 2f))
-                                    }) {
-                                        drawRealisticJigsawPiece(
-                                            piece = p,
-                                            path = path,
-                                            imageBitmap = imageBitmap,
-                                            cropSrcOffset = cropSrcOffset,
-                                            cropSrcSize = cropSrcSize,
-                                            boardWidth = boardWidth,
-                                            boardHeight = boardHeight,
-                                            cellW = cellW,
-                                            cellH = cellH,
-                                            isPlaced = p.isPlaced,
-                                            isActive = p.id == activeDragPieceId
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
                 // Zoom controls overlay (handy on Desktop & for 1000-piece puzzles)
                 Surface(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
@@ -1514,7 +1503,12 @@ fun PuzzleGameScreen(
                             Icon(Icons.Default.Refresh, contentDescription = "Centrar", modifier = Modifier.size(18.dp))
                         }
                         IconButton(
-                            onClick = { isMagnifierOn = !isMagnifierOn },
+                            onClick = {
+                                val next = !isMagnifierOn
+                                isMagnifierOn = next
+                                if (!next) magnifierPointerInBoard = null
+                                longPressPieceId = null
+                            },
                             modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
@@ -1629,37 +1623,63 @@ fun PuzzleGameScreen(
             }
 
             fun finishTrayDrag() {
-                val dragged = trayDragPiece ?: return
+                val draggedList = trayDragPieces.ifEmpty { trayDragPiece?.let { listOf(it) } ?: emptyList() }
+                if (draggedList.isEmpty()) {
+                    trayDragPiece = null
+                    trayDragPieces = emptyList()
+                    return
+                }
+                val draggedIds = draggedList.map { it.id }.toSet()
                 val dockDrop = boxBounds.entries.firstOrNull { (_, r) ->
                     r.inflate(16f).contains(trayDragRootPos)
                 }?.key
                 if (dockDrop != null) {
-                    moveIdsToBox(setOf(dragged.id), dockDrop)
+                    moveIdsToBox(draggedIds, dockDrop)
+                    selectedTrayPieceIds = selectedTrayPieceIds - draggedIds
                     trayDragPiece = null
+                    trayDragPieces = emptyList()
                     return
                 }
                 val localInBoard = trayDragRootPos - boardRootPos
-                val worldX = ((localInBoard.x - panOffset.x) / zoom - cellW / 2f)
+                val baseWorldX = ((localInBoard.x - panOffset.x) / zoom - cellW / 2f)
                     .coerceIn(-cellW * 1.5f, boardWidth + cellW * 0.5f)
-                val worldY = ((localInBoard.y - panOffset.y) / zoom - cellH / 2f)
+                val baseWorldY = ((localInBoard.y - panOffset.y) / zoom - cellH / 2f)
                     .coerceIn(-cellH * 1.5f, boardHeight + cellH * 0.5f)
+                val colsGrid = kotlin.math.ceil(kotlin.math.sqrt(draggedList.size.toDouble())).toInt().coerceAtLeast(1)
+                val idToSlot = draggedList.withIndex().associate { (idx, p) -> p.id to idx }
                 val updated = pieces.map { p ->
-                    if (p.id == dragged.id) {
-                        p.copy(inTray = false, boardX = worldX, boardY = worldY, groupId = p.id)
+                    val slot = idToSlot[p.id]
+                    if (slot != null) {
+                        val c = slot % colsGrid
+                        val r = slot / colsGrid
+                        val wx = (baseWorldX + (c - (colsGrid - 1) / 2f) * cellW * 0.90f)
+                            .coerceIn(-cellW * 1.5f, boardWidth + cellW * 0.5f)
+                        val wy = (baseWorldY + r * cellH * 0.90f)
+                            .coerceIn(-cellH * 1.5f, boardHeight + cellH * 0.5f)
+                        p.copy(inTray = false, boardX = wx, boardY = wy, groupId = p.id)
                     } else p
                 }
-                val (merged, flashedIds) = PuzzleEngine.snapAndMergeGroups(
-                    pieces = updated,
-                    movedIds = setOf(dragged.id),
-                    cellW = cellW,
-                    cellH = cellH
-                )
+                val (merged, flashedIds) = if (draggedList.size == 1) {
+                    PuzzleEngine.snapAndMergeGroups(
+                        pieces = updated,
+                        movedIds = draggedIds,
+                        cellW = cellW,
+                        cellH = cellH
+                    )
+                } else {
+                    updated to emptySet()
+                }
                 pieces = merged
                 if (flashedIds.isNotEmpty()) {
-                    triggerSnapFeedback(dragged.id)
+                    triggerSnapFeedback(draggedList.first().id)
                 }
-                selectedPieceId = dragged.id
+                selectedTrayPieceIds = selectedTrayPieceIds - draggedIds
+                if (draggedIds.size > 1) {
+                    selectedGroupIds = draggedIds
+                }
+                selectedPieceId = draggedList.last().id
                 trayDragPiece = null
+                trayDragPieces = emptyList()
             }
 
             if (useSideTray) {
@@ -1894,6 +1914,11 @@ fun PuzzleGameScreen(
                             cellH = cellH,
                             isSidePanel = true,
                             isDropHovered = isHoveringOpenTray,
+                            selectedTrayPieceIds = selectedTrayPieceIds,
+                            isWindowSelectMode = isTrayWindowSelectMode,
+                            onSelectedTrayPieceIdsChange = { selectedTrayPieceIds = it },
+                            onWindowSelectModeChange = { isTrayWindowSelectMode = it },
+                            onReleaseSelectedTrayPieces = { bringPiecesToBoard(selectedTrayPieceIds) },
                             panelModifier = Modifier
                                 .align(Alignment.BottomEnd)
                                 .padding(end = 10.dp, bottom = 58.dp)
@@ -1906,12 +1931,21 @@ fun PuzzleGameScreen(
                             onScatterGroup = { scatterActiveGroupToBoard() },
                             onPickPiece = { pieceId -> bringPieceToBoard(pieceId) },
                             onTrayDragStart = { piece, rootPos ->
+                                val groupToDrag = if (piece.id in selectedTrayPieceIds && selectedTrayPieceIds.size > 1) {
+                                    pieces.filter { it.inTray && it.id in selectedTrayPieceIds }
+                                } else {
+                                    listOf(piece)
+                                }
+                                trayDragPieces = groupToDrag
                                 trayDragPiece = piece
                                 trayDragRootPos = rootPos
                             },
                             onTrayDragMove = { rootPos -> trayDragRootPos = rootPos },
                             onTrayDragEnd = { finishTrayDrag() },
-                            onTrayDragCancel = { trayDragPiece = null },
+                            onTrayDragCancel = {
+                                trayDragPiece = null
+                                trayDragPieces = emptyList()
+                            },
                             onHideTray = { isTrayVisible = false }
                         )
                     }
@@ -1943,12 +1977,16 @@ fun PuzzleGameScreen(
                             onScatterGroup = { scatterActiveGroupToBoard() },
                             onPickPiece = { pieceId -> bringPieceToBoard(pieceId) },
                             onTrayDragStart = { piece, rootPos ->
+                                trayDragPieces = listOf(piece)
                                 trayDragPiece = piece
                                 trayDragRootPos = rootPos
                             },
                             onTrayDragMove = { rootPos -> trayDragRootPos = rootPos },
                             onTrayDragEnd = { finishTrayDrag() },
-                            onTrayDragCancel = { trayDragPiece = null },
+                            onTrayDragCancel = {
+                                trayDragPiece = null
+                                trayDragPieces = emptyList()
+                            },
                             onHideTray = { isTrayVisible = false }
                         )
                     }
@@ -2111,16 +2149,22 @@ fun PuzzleGameScreen(
                 }
             }
 
-            trayDragPiece?.let { dragged ->
-                val path = piecePaths[dragged.id]
-                if (path != null) {
-                    val localOverlay = trayDragRootPos - containerRootPos
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val previewScale = zoom.coerceIn(0.45f, 2.2f)
+            val activeTrayDrag = trayDragPieces.ifEmpty { trayDragPiece?.let { listOf(it) } ?: emptyList() }
+            if (activeTrayDrag.isNotEmpty()) {
+                val localOverlay = trayDragRootPos - containerRootPos
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val previewScale = zoom.coerceIn(0.45f, 2.2f)
+                    val colsGrid = kotlin.math.ceil(kotlin.math.sqrt(activeTrayDrag.size.toDouble())).toInt().coerceAtLeast(1)
+                    for ((idx, dragged) in activeTrayDrag.withIndex()) {
+                        val path = piecePaths[dragged.id] ?: continue
+                        val c = idx % colsGrid
+                        val r = idx / colsGrid
+                        val shiftX = (c - (colsGrid - 1) / 2f) * cellW * previewScale * 0.90f
+                        val shiftY = r * cellH * previewScale * 0.90f
                         withTransform({
                             translate(
-                                left = localOverlay.x - (cellW * previewScale) / 2f,
-                                top = localOverlay.y - (cellH * previewScale) / 2f
+                                left = localOverlay.x - (cellW * previewScale) / 2f + shiftX,
+                                top = localOverlay.y - (cellH * previewScale) / 2f + shiftY
                             )
                             scale(scaleX = previewScale, scaleY = previewScale, pivot = Offset.Zero)
                             if (dragged.rotation != 0) {
@@ -2143,6 +2187,84 @@ fun PuzzleGameScreen(
                                 isPlaced = false,
                                 isActive = true
                             )
+                        }
+                    }
+                }
+            }
+
+            // Instant circular Magnifier Lens overlay at top Z-order over ALL pieces (placed, unplaced, dragged) & background
+            val magPtr = magnifierPointerInBoard
+            if (isMagnifierOn && magPtr != null) {
+                val density = LocalDensity.current
+                val lensDp = 168.dp
+                val lensPx = with(density) { lensDp.toPx() }
+                val boardOriginInContainer = boardRootPos - containerRootPos
+                val ptrInContainerX = boardOriginInContainer.x + magPtr.x
+                val ptrInContainerY = boardOriginInContainer.y + magPtr.y
+                val maxW = (containerSize.width - lensPx - 8f).coerceAtLeast(8f)
+                val maxH = (containerSize.height - lensPx - 8f).coerceAtLeast(8f)
+                val lensLeft = (ptrInContainerX - lensPx * 1.05f).coerceIn(8f, maxW)
+                val lensTop = (ptrInContainerY - lensPx * 1.05f).coerceIn(8f, maxH)
+                val magScale = zoom * 2.5f
+                val worldPx = (magPtr.x - panOffset.x) / zoom
+                val worldPy = (magPtr.y - panOffset.y) / zoom
+                Surface(
+                    shape = CircleShape,
+                    color = boardTheme.boardSurfaceColor,
+                    border = BorderStroke(3.dp, Color(0xFF38BDF8)),
+                    shadowElevation = 12.dp,
+                    modifier = Modifier
+                        .offset { IntOffset(lensLeft.roundToInt(), lensTop.roundToInt()) }
+                        .size(lensDp)
+                        .clip(CircleShape)
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        withTransform({
+                            translate(left = cx - worldPx * magScale, top = cy - worldPy * magScale)
+                            scale(scaleX = magScale, scaleY = magScale, pivot = Offset.Zero)
+                        }) {
+                            drawRect(boardTheme.boardSurfaceColor, Offset.Zero, Size(boardWidth, boardHeight))
+                            if (showGhost && cutStyle != CutStyle.EXPERT) {
+                                drawImage(
+                                    image = imageBitmap,
+                                    srcOffset = cropSrcOffset,
+                                    srcSize = cropSrcSize,
+                                    dstOffset = IntOffset.Zero,
+                                    dstSize = IntSize(boardWidth.roundToInt(), boardHeight.roundToInt()),
+                                    alpha = 0.28f
+                                )
+                            }
+                            val radiusWorld = (size.width / magScale) + maxOf(cellW, cellH) * 1.8f
+                            pieces.asSequence()
+                                .filter {
+                                    !it.inTray &&
+                                        abs(it.boardX + cellW / 2f - worldPx) <= radiusWorld &&
+                                        abs(it.boardY + cellH / 2f - worldPy) <= radiusWorld
+                                }
+                                .sortedWith(compareBy<PuzzlePiece> { !it.isPlaced }.thenBy { it.id == activeDragPieceId })
+                                .forEach { p ->
+                                    val path = piecePaths[p.id] ?: return@forEach
+                                    withTransform({
+                                        translate(left = p.boardX, top = p.boardY)
+                                        if (p.rotation != 0) rotate(p.rotation.toFloat(), Offset(cellW / 2f, cellH / 2f))
+                                    }) {
+                                        drawRealisticJigsawPiece(
+                                            piece = p,
+                                            path = path,
+                                            imageBitmap = imageBitmap,
+                                            cropSrcOffset = cropSrcOffset,
+                                            cropSrcSize = cropSrcSize,
+                                            boardWidth = boardWidth,
+                                            boardHeight = boardHeight,
+                                            cellW = cellW,
+                                            cellH = cellH,
+                                            isPlaced = p.isPlaced,
+                                            isActive = p.id == activeDragPieceId
+                                        )
+                                    }
+                                }
                         }
                     }
                 }
@@ -2439,6 +2561,11 @@ private fun PieceTrayPanel(
     cellH: Float,
     isSidePanel: Boolean,
     isDropHovered: Boolean = false,
+    selectedTrayPieceIds: Set<Int> = emptySet(),
+    isWindowSelectMode: Boolean = false,
+    onSelectedTrayPieceIdsChange: (Set<Int>) -> Unit = {},
+    onWindowSelectModeChange: (Boolean) -> Unit = {},
+    onReleaseSelectedTrayPieces: () -> Unit = {},
     panelModifier: Modifier = Modifier,
     onPanelDrag: (Offset) -> Unit = {},
     onFilterChange: (TrayFilter) -> Unit,
@@ -2526,8 +2653,20 @@ private fun PieceTrayPanel(
                     )
                     if (trayPieces.isNotEmpty()) {
                         TrayGroupPill(
+                            label = if (isWindowSelectMode) "Ventana ✓" else "Ventana",
+                            selected = isWindowSelectMode,
+                            onClick = { onWindowSelectModeChange(!isWindowSelectMode) }
+                        )
+                        if (selectedTrayPieceIds.isNotEmpty()) {
+                            TrayGroupPill(
+                                label = "Sacar (${selectedTrayPieceIds.size})",
+                                selected = true,
+                                onClick = onReleaseSelectedTrayPieces
+                            )
+                        }
+                        TrayGroupPill(
                             label = strings.dumpAllBtn,
-                            selected = true,
+                            selected = false,
                             onClick = onScatterGroup
                         )
                     }
@@ -2662,32 +2801,152 @@ private fun PieceTrayPanel(
                     )
                 }
             } else if (isSidePanel) {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 108.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.fillMaxSize()
+                val trayItemBounds = remember { mutableStateMapOf<Int, Rect>() }
+                var gridRootPos by remember { mutableStateOf(Offset.Zero) }
+                var traySelStart by remember { mutableStateOf<Offset?>(null) }
+                var traySelEnd by remember { mutableStateOf<Offset?>(null) }
+                val visibleTrayIds = remember(trayPieces) { trayPieces.map { it.id }.toSet() }
+                val currentWindowSelect by rememberUpdatedState(isWindowSelectMode)
+                val currentVisibleIds by rememberUpdatedState(visibleTrayIds)
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onGloballyPositioned { gridRootPos = it.positionInRoot() }
+                        .pointerInput(isWindowSelectMode, trayPieces) {
+                            awaitPointerEventScope {
+                                val slop = viewConfiguration.touchSlop
+                                while (true) {
+                                    val downEvent = awaitPointerEvent(PointerEventPass.Initial)
+                                    val downChange = downEvent.changes.firstOrNull {
+                                        downEvent.type == PointerEventType.Press && it.pressed
+                                    } ?: continue
+
+                                    val startLocal = downChange.position
+                                    val startRoot = gridRootPos + startLocal
+                                    val hitCore = if (currentWindowSelect) {
+                                        null
+                                    } else {
+                                        trayItemBounds.entries.firstOrNull { (id, r) ->
+                                            id in currentVisibleIds && r.deflate(r.width * 0.22f).contains(startRoot)
+                                        }
+                                    }
+                                    if (!currentWindowSelect && hitCore != null) {
+                                        continue
+                                    }
+
+                                    var endLocal = startLocal
+                                    var drawingMarquee = currentWindowSelect
+                                    if (currentWindowSelect) {
+                                        traySelStart = startLocal
+                                        traySelEnd = startLocal
+                                        downChange.consume()
+                                    }
+
+                                    while (true) {
+                                        val moveEvent = awaitPointerEvent(PointerEventPass.Initial)
+                                        val ptr = moveEvent.changes.firstOrNull { it.id == downChange.id }
+                                            ?: moveEvent.changes.firstOrNull()
+                                            ?: break
+                                        if (!ptr.pressed) {
+                                            if (drawingMarquee) ptr.consume()
+                                            break
+                                        }
+                                        endLocal = ptr.position
+                                        val dist = (endLocal - startLocal).getDistance()
+                                        if (!drawingMarquee && dist > slop) {
+                                            drawingMarquee = true
+                                            traySelStart = startLocal
+                                        }
+                                        if (drawingMarquee) {
+                                            ptr.consume()
+                                            traySelEnd = endLocal
+                                            val rMinX = min(startLocal.x, endLocal.x) + gridRootPos.x
+                                            val rMaxX = kotlin.math.max(startLocal.x, endLocal.x) + gridRootPos.x
+                                            val rMinY = min(startLocal.y, endLocal.y) + gridRootPos.y
+                                            val rMaxY = kotlin.math.max(startLocal.y, endLocal.y) + gridRootPos.y
+                                            val selRoot = Rect(rMinX, rMinY, rMaxX, rMaxY)
+                                            onSelectedTrayPieceIdsChange(
+                                                trayItemBounds.entries
+                                                    .filter { (id, b) -> id in currentVisibleIds && b.overlaps(selRoot) }
+                                                    .map { it.key }
+                                                    .toSet()
+                                            )
+                                        }
+                                    }
+
+                                    if (drawingMarquee) {
+                                        traySelStart = null
+                                        traySelEnd = null
+                                        if (currentWindowSelect) onWindowSelectModeChange(false)
+                                    } else if (currentWindowSelect) {
+                                        onSelectedTrayPieceIdsChange(emptySet())
+                                    }
+                                }
+                            }
+                        }
                 ) {
-                    gridItems(trayPieces, key = { it.id }) { piece ->
-                        TrayPieceItem(
-                            piece = piece,
-                            path = piecePaths[piece.id],
-                            imageBitmap = imageBitmap,
-                            cropSrcOffset = cropSrcOffset,
-                            cropSrcSize = cropSrcSize,
-                            boardWidth = boardWidth,
-                            boardHeight = boardHeight,
-                            cellW = cellW,
-                            cellH = cellH,
-                            isSidePanel = true,
-                            allowAnyDragDirection = trayPieces.size <= 12,
-                            onClick = { onPickPiece(piece.id) },
-                            onDragStart = { rootPos -> onTrayDragStart(piece, rootPos) },
-                            onDragMove = onTrayDragMove,
-                            onDragEnd = onTrayDragEnd,
-                            onDragCancel = onTrayDragCancel
-                        )
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 108.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        gridItems(trayPieces, key = { it.id }) { piece ->
+                            TrayPieceItem(
+                                piece = piece,
+                                path = piecePaths[piece.id],
+                                imageBitmap = imageBitmap,
+                                cropSrcOffset = cropSrcOffset,
+                                cropSrcSize = cropSrcSize,
+                                boardWidth = boardWidth,
+                                boardHeight = boardHeight,
+                                cellW = cellW,
+                                cellH = cellH,
+                                isSidePanel = true,
+                                allowAnyDragDirection = trayPieces.size <= 12,
+                                isSelected = piece.id in selectedTrayPieceIds,
+                                blockDrag = isWindowSelectMode,
+                                onBoundsChanged = { bounds -> trayItemBounds[piece.id] = bounds },
+                                onClick = {
+                                    if (selectedTrayPieceIds.isNotEmpty()) {
+                                        onSelectedTrayPieceIdsChange(
+                                            if (piece.id in selectedTrayPieceIds) selectedTrayPieceIds - piece.id
+                                            else selectedTrayPieceIds + piece.id
+                                        )
+                                    } else {
+                                        onPickPiece(piece.id)
+                                    }
+                                },
+                                onDragStart = { rootPos -> onTrayDragStart(piece, rootPos) },
+                                onDragMove = onTrayDragMove,
+                                onDragEnd = onTrayDragEnd,
+                                onDragCancel = onTrayDragCancel
+                            )
+                        }
+                    }
+
+                    val sStart = traySelStart
+                    val sEnd = traySelEnd
+                    if (sStart != null && sEnd != null) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val left = min(sStart.x, sEnd.x)
+                            val top = min(sStart.y, sEnd.y)
+                            val rectW = abs(sEnd.x - sStart.x)
+                            val rectH = abs(sEnd.y - sStart.y)
+                            drawRect(
+                                color = Color(0xFF0EA5E9).copy(alpha = 0.22f),
+                                topLeft = Offset(left, top),
+                                size = Size(rectW, rectH)
+                            )
+                            drawRect(
+                                color = Color(0xFF0284C7),
+                                topLeft = Offset(left, top),
+                                size = Size(rectW, rectH),
+                                style = Stroke(width = 2.2f)
+                            )
+                        }
                     }
                 }
             } else {
@@ -2797,6 +3056,9 @@ private fun TrayPieceItem(
     cellH: Float,
     isSidePanel: Boolean,
     allowAnyDragDirection: Boolean = false,
+    isSelected: Boolean = false,
+    blockDrag: Boolean = false,
+    onBoundsChanged: (Rect) -> Unit = {},
     onClick: () -> Unit,
     onDragStart: (Offset) -> Unit,
     onDragMove: (Offset) -> Unit,
@@ -2810,14 +3072,21 @@ private fun TrayPieceItem(
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
     val currentAllowAnyDrag by rememberUpdatedState(allowAnyDragDirection)
+    val currentBlockDrag by rememberUpdatedState(blockDrag)
 
     Box(
         modifier = Modifier
             .size(if (isSidePanel) 108.dp else 94.dp)
-            .onGloballyPositioned { itemRootPos = it.positionInRoot() }
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (isSelected) Color(0xFF0EA5E9).copy(alpha = 0.20f) else Color.Transparent)
+            .onGloballyPositioned {
+                itemRootPos = it.positionInRoot()
+                onBoundsChanged(it.boundsInRoot())
+            }
             .pointerInput(piece.id, isSidePanel) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    if (currentBlockDrag) return@awaitEachGesture
                     val touchSlop = viewConfiguration.touchSlop
                     var totalDx = 0f
                     var totalDy = 0f
@@ -2903,7 +3172,7 @@ private fun TrayPieceItem(
                         cellW = cellW,
                         cellH = cellH,
                         isPlaced = false,
-                        isActive = false
+                        isActive = isSelected
                     )
                 }
             }

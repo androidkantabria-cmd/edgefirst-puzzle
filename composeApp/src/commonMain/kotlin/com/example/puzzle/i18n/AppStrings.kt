@@ -13,7 +13,7 @@ enum class AppLanguage(val code: String, val nativeName: String, val shortTag: S
 
     companion object {
         fun fromCode(code: String?): AppLanguage =
-            entries.firstOrNull { it.code.equals(code?.trim(), ignoreCase = true) } ?: ES
+            entries.firstOrNull { it.code.equals(code?.trim(), ignoreCase = true) } ?: EN
     }
 }
 
@@ -106,15 +106,17 @@ data class AppStrings(
             "bridges_iconic" -> "Famous Bridges"
             "wonders_plazas" -> "Wonders & Squares"
             "castles_palaces" -> "Castles & Palaces"
+            "wiki_cathedrals" -> "Cathedrals & Basilicas"
             "wiki_skyscrapers" -> "Skyscrapers & Skylines"
             "wiki_beaches" -> "Beaches & Islands"
             "wiki_ships" -> "Ships & Lighthouses"
+            "wiki_trains" -> "Trains & Viaducts"
             "wiki_cars" -> "Cars & Motorcycles"
             "wiki_mountains" -> "Mountains & Valleys"
+            "wiki_waterfalls" -> "Waterfalls & Rivers"
             "nasa_space" -> "Space & Nebulae"
             "nasa_earth" -> "Glaciers & Volcanoes"
             "wiki_maps" -> "World Maps"
-            "wiki_comics" -> "Classic Comics"
             "wiki_animals" -> "Wild Animals HD"
             "wiki_forests" -> "Forests & Autumn"
             "wiki_aurora" -> "Auroras & Skies"
@@ -129,15 +131,17 @@ data class AppStrings(
             "bridges_iconic" -> "Ponts Célèbres"
             "wonders_plazas" -> "Merveilles & Places"
             "castles_palaces" -> "Châteaux & Palais"
+            "wiki_cathedrals" -> "Cathédrales & Basiliques"
             "wiki_skyscrapers" -> "Gratte-ciel & Horizons"
             "wiki_beaches" -> "Plages & Îles"
             "wiki_ships" -> "Navires & Phares"
+            "wiki_trains" -> "Trains & Viaducs"
             "wiki_cars" -> "Voitures & Motos"
             "wiki_mountains" -> "Montagnes & Vallées"
+            "wiki_waterfalls" -> "Cascades & Rivières"
             "nasa_space" -> "Espace & Nébuleuses"
             "nasa_earth" -> "Glaciers & Volcans"
             "wiki_maps" -> "Cartes du Monde"
-            "wiki_comics" -> "Bandes Dessinées"
             else -> fallback
         }
         "de" -> when (id) {
@@ -146,11 +150,14 @@ data class AppStrings(
             "bridges_iconic" -> "Berühmte Brücken"
             "wonders_plazas" -> "Wunder & Plätze"
             "castles_palaces" -> "Schlösser & Paläste"
+            "wiki_cathedrals" -> "Kathedralen & Basiliken"
             "wiki_skyscrapers" -> "Wolkenkratzer & Skylines"
             "wiki_beaches" -> "Strände & Inseln"
             "wiki_ships" -> "Schiffe & Leuchttürme"
+            "wiki_trains" -> "Züge & Viadukte"
             "wiki_cars" -> "Autos & Motorräder"
             "wiki_mountains" -> "Berge & Täler"
+            "wiki_waterfalls" -> "Wasserfälle & Flüsse"
             "nasa_space" -> "Weltraum & Nebel"
             else -> fallback
         }
@@ -160,11 +167,14 @@ data class AppStrings(
             "bridges_iconic" -> "Pontes Famosas"
             "wonders_plazas" -> "Maravilhas e Praças"
             "castles_palaces" -> "Castelos e Palácios"
+            "wiki_cathedrals" -> "Catedrais e Basílicas"
             "wiki_skyscrapers" -> "Arranha-céus"
             "wiki_beaches" -> "Praias e Ilhas"
             "wiki_ships" -> "Navios e Faróis"
+            "wiki_trains" -> "Comboios e Viadutos"
             "wiki_cars" -> "Carros e Motas"
             "wiki_mountains" -> "Montanhas e Vales"
+            "wiki_waterfalls" -> "Cascatas e Rios"
             "nasa_space" -> "Espaço e Nebulosas"
             else -> fallback
         }
@@ -174,11 +184,14 @@ data class AppStrings(
             "bridges_iconic" -> "Ponti Famosi"
             "wonders_plazas" -> "Meraviglie e Piazze"
             "castles_palaces" -> "Castelli e Palazzi"
+            "wiki_cathedrals" -> "Cattedrali e Basiliche"
             "wiki_skyscrapers" -> "Grattacieli e Skyline"
             "wiki_beaches" -> "Spiagge e Isole"
             "wiki_ships" -> "Navi e Fari"
+            "wiki_trains" -> "Treni e Viadotti"
             "wiki_cars" -> "Auto e Moto"
             "wiki_mountains" -> "Montagne e Valli"
+            "wiki_waterfalls" -> "Cascate e Fiumi"
             "nasa_space" -> "Spazio e Nebulose"
             else -> fallback
         }
@@ -214,12 +227,12 @@ data class AppStrings(
         else -> style.label
     }
 
-    var langCode: String = "es"
+    var langCode: String = "en"
 }
 
 fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
     AppLanguage.ES -> AppStrings(
-        appTitle = "PanoraMix Puzzle",
+        appTitle = "EdgeFirst Puzzle",
         proEdition = "Edición Pro · Sin anuncios",
         freeEdition = "Versión Free · Con anuncios",
         proBadge = "PRO",
@@ -246,7 +259,7 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         retryBtn = "Reintentar",
         loadMoreBtn = "Cargar más imágenes (+50)",
         loadingMoreBtn = "Cargando más imágenes...",
-        settingsTitle = "Ajustes de PanoraMix",
+        settingsTitle = "Ajustes de EdgeFirst",
         languageSectionTitle = "Idioma de la aplicación",
         soundSectionTitle = "Sonidos táctiles ASMR",
         soundSectionSubtitle = "Clic suave al coger, guardar en caja y encajar",
@@ -302,7 +315,7 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
     ).apply { langCode = "es" }
 
     AppLanguage.EN -> AppStrings(
-        appTitle = "PanoraMix Puzzle",
+        appTitle = "EdgeFirst Puzzle",
         proEdition = "Pro Edition · Ad-free",
         freeEdition = "Free Edition · With ads",
         proBadge = "PRO",
@@ -329,7 +342,7 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         retryBtn = "Retry",
         loadMoreBtn = "Load more images (+50)",
         loadingMoreBtn = "Loading more images...",
-        settingsTitle = "PanoraMix Settings",
+        settingsTitle = "EdgeFirst Settings",
         languageSectionTitle = "App Language",
         soundSectionTitle = "ASMR Tactile Sounds",
         soundSectionSubtitle = "Subtle audio feedback on pick, box drop & snap",
@@ -385,7 +398,7 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
     ).apply { langCode = "en" }
 
     AppLanguage.FR -> AppStrings(
-        appTitle = "PanoraMix Puzzle",
+        appTitle = "EdgeFirst Puzzle",
         proEdition = "Édition Pro · Sans pub",
         freeEdition = "Version Gratuite",
         proBadge = "PRO",
@@ -468,7 +481,7 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
     ).apply { langCode = "fr" }
 
     AppLanguage.DE -> AppStrings(
-        appTitle = "PanoraMix Puzzle",
+        appTitle = "EdgeFirst Puzzle",
         proEdition = "Pro-Edition · Werbefrei",
         freeEdition = "Free-Version",
         proBadge = "PRO",
@@ -551,7 +564,7 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
     ).apply { langCode = "de" }
 
     AppLanguage.PT -> AppStrings(
-        appTitle = "PanoraMix Puzzle",
+        appTitle = "EdgeFirst Puzzle",
         proEdition = "Edição Pro · Sem anúncios",
         freeEdition = "Versão Gratuita",
         proBadge = "PRO",
@@ -634,7 +647,7 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
     ).apply { langCode = "pt" }
 
     AppLanguage.IT -> AppStrings(
-        appTitle = "PanoraMix Puzzle",
+        appTitle = "EdgeFirst Puzzle",
         proEdition = "Edizione Pro · Senza pubblicità",
         freeEdition = "Versione Gratuita",
         proBadge = "PRO",
@@ -717,5 +730,5 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
     ).apply { langCode = "it" }
 }
 
-val LocalAppLanguage = compositionLocalOf { AppLanguage.ES }
-val LocalAppStrings = compositionLocalOf { stringsFor(AppLanguage.ES) }
+val LocalAppLanguage = compositionLocalOf { AppLanguage.EN }
+val LocalAppStrings = compositionLocalOf { stringsFor(AppLanguage.EN) }

@@ -30,7 +30,7 @@ fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
         state = windowState,
-        title = "PanoraMix Puzzle",
+        title = "EdgeFirst Puzzle",
         icon = appIcon,
         onKeyEvent = { event ->
             if (event.key == Key.F11 && event.type == KeyEventType.KeyDown) {

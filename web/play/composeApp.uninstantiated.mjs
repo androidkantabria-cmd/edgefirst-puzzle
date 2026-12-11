@@ -606,7 +606,7 @@ export async function instantiate(imports={}, runInitializer=true) {
       }
       
       if (isBrowser) {
-        wasmInstance = (await WebAssembly.instantiateStreaming(fetch(new URL('./composeApp.wasm?v=14',import.meta.url).href), importObject, { builtins: [''] })).instance;
+        wasmInstance = (await WebAssembly.instantiateStreaming(fetch(new URL('./composeApp.wasm?v=15',import.meta.url).href), importObject, { builtins: [''] })).instance;
       }
     } catch (e) {
       if (e instanceof WebAssembly.CompileError) {

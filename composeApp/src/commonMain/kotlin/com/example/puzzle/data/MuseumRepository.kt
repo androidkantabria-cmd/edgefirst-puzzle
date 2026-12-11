@@ -88,29 +88,30 @@ object MuseumRepository {
         return when (raw.trim().lowercase()) {
             "nebulosa", "nebulosas", "nebulosa nasa", "galaxia", "espacio", "universo", "planetas" ->
                 "(\"Orion Nebula\" OR \"Carina Nebula\" OR \"Andromeda Galaxy\" OR \"Crab Nebula\" OR \"Helix Nebula\")" to true
-            "paisaje", "paisaje 16:9", "paisajes" -> "intitle:/(landscape|mountain|valley|waterfall|fjord)/i -bird -moth" to false
-            "rascacielos" -> "intitle:/(skyline|skyscraper|Burj_Khalifa|Manhattan)/i -bird -moth" to false
-            "playas", "playa" -> "intitle:/(beach|playa|strand|lagoon)/i -Chlosyne -moth -butterfly -insect" to false
-            "islas", "isla" -> "intitle:/(island|archipelago|lagoon)/i -moth -bird -insect" to false
-            "barcos", "barco", "faros", "faro" -> "intitle:/(lighthouse|faro|sailboat|Schooner|Frigate)/i -Championships -tennis -submarine" to false
-            "coches", "coche", "motos", "moto" -> "intitle:/(Ferrari|Porsche|Lamborghini|Ducati|Bugatti|Mustang|sports_car)/i -corvette -ship -building" to false
-            "montañas", "montaña", "montana", "valles", "valle" -> "intitle:/(Matterhorn|Dolomites|waterfall|Alps|Mont_Blanc)/i -hummingbird -moth -beetle" to false
-            "mapas", "mapa" -> "incategory:Old_maps_of_the_world intitle:/(world_map|mappa|orbis|theatrum)/i -chart -nobel" to true
-            "atardecer" -> "intitle:/(sunset|sunrise|sonnenuntergang)/i -moth -bird" to false
-            "bosques", "bosque" -> "intitle:/(redwood|woodland|Waldweg|autumn|beech_forest)/i -chimpanzee -flycatcher -cuckoo -bird -moth" to false
-            "océano", "oceano" -> "intitle:/(ocean|lighthouse|faro|coastline)/i -moth -bird" to false
-            "auroras", "aurora" -> "intitle:/(Northern_lights|Aurora_borealis|Milky_Way)/i -bird -moth" to false
-            "animales" -> "intitle:/(lion|tiger|bald_eagle|elephant|leopard|cheetah|bear|fox)/i -lionfish -moth -snail" to false
-            "castillos", "castillo" -> "intitle:/(Neuschwanstein|Alhambra|Mont-Saint-Michel|Château|Schloss|Castle)/i -moth -bird" to false
-            "monumento", "monumentos", "iconos", "icónicos" -> "intitle:/(Eiffel_Tower|Tour_Eiffel|Eiffelturm|Colosseo|Colosseum|Taj_Mahal|Parthenon|Sagrada_Familia)/i -moth -bird" to false
-            "fuente", "fuentes" -> "intitle:/(Trevi_fountain|Fontana|Springbrunnen|Neptunbrunnen|fountain)/i -pen -writing -bird -fungus" to false
-            "puente", "puentes" -> "intitle:/(Golden_Gate_Bridge|Tower_Bridge|Brooklyn_Bridge|Rialto_Bridge|bridge|puente|brücke)/i -ponticus -moth -bird" to false
-            "plaza", "plazas", "maravilla", "maravillas" -> "intitle:/(Machu_Picchu|Santorini|Petra|Grand_Canal|Plaza_Mayor|Venezia|Venice)/i -macaque -monkey -bird" to false
-            "catedral", "catedrales" -> "intitle:/(cathedral|Sagrada_Familia|basilica|dom|catedral)/i -moth -bird" to false
-            "torre", "torres" -> "intitle:/(Eiffel_Tower|Tour_Eiffel|Tokyo_Tower|Big_Ben)/i -bird -moth" to false
-            "flores", "flor" -> "intitle:/(tulip|sunflower|sakura|water_lily|rose_garden)/i -moth -bee -fly -butterfly" to false
-            "parís", "paris" -> "intitle:/(Paris|Eiffel|Louvre|Seine)/i -bird -moth" to false
-            "tokio" -> "intitle:/(Tokyo|Kyoto|Mount_Fuji|Himeji)/i -bird" to false
+            "paisaje", "paisaje 16:9", "paisajes" -> "intitle:/(landscape|mountain|valley|waterfall|fjord)/i" to false
+            "rascacielos" -> "intitle:/(skyline|skyscraper|Manhattan|Hong_Kong_Night)/i" to false
+            "playas", "playa", "islas", "isla" -> "intitle:/(beach|playa|strand|lagoon)/i" to false
+            "barcos", "barco", "faros", "faro" -> "intitle:/(lighthouse|leuchtturm|sailboat|Schooner|Frigate)/i" to false
+            "trenes", "tren", "ferrocarril" -> "intitle:/(locomotive|steam_train|railway_station|viaduct|railroad)/i" to false
+            "coches", "coche", "motos", "moto" -> "intitle:/(Ferrari|Porsche|Lamborghini|Ducati|Bugatti|McLaren)/i" to false
+            "montañas", "montaña", "montana", "valles", "valle" -> "intitle:/(Matterhorn|Dolomites|Alps|Mont_Blanc|Bernina)/i" to false
+            "cataratas", "cascadas", "lagos" -> "intitle:/(waterfall|wasserfall|cascada|dettifoss)/i" to false
+            "mapas", "mapa" -> "intitle:/(Ortelius|Mercator|Piri_Reis|World_Map)/i" to true
+            "atardecer" -> "intitle:/(sunset|sunrise|sonnenuntergang)/i" to false
+            "bosques", "bosque" -> "intitle:/(redwoods|beech_forest|Waldweg|woodland)/i" to false
+            "océano", "oceano" -> "intitle:/(ocean|lighthouse|coastline)/i" to false
+            "auroras", "aurora" -> "intitle:/(Aurora|Polarlicht|Northern_lights)/i" to false
+            "animales" -> "intitle:/(Panthera_leo|African_lion|Panthera_tigris|Loxodonta|bald_eagle|leopard|cheetah|brown_bear)/i" to false
+            "castillos", "castillo" -> "intitle:/(Neuschwanstein|Alhambra|Mont-Saint-Michel|Château|Schloss|Castle)/i" to false
+            "monumento", "monumentos", "iconos", "icónicos" -> "intitle:/(Eiffel_Tower|Tour_Eiffel|Eiffelturm|Colosseo|Colosseum|Taj_Mahal|Parthenon|Sagrada_Familia)/i" to false
+            "fuente", "fuentes" -> "intitle:/(Trevi_fountain|Fontana|Springbrunnen|Neptunbrunnen|fountain)/i" to false
+            "puente", "puentes" -> "intitle:/(Golden_Gate_Bridge|Tower_Bridge|Brooklyn_Bridge|Rialto_Bridge|bridge|puente|brücke)/i" to false
+            "plaza", "plazas", "maravilla", "maravillas" -> "intitle:/(Machu_Picchu|Santorini|Petra|Grand_Canal|Plaza_Mayor|Venezia|Venice)/i" to false
+            "catedral", "catedrales" -> "intitle:/(Cathedral|Catedral|Notre-Dame|Basilica|Duomo)/i" to false
+            "torre", "torres" -> "intitle:/(Eiffel_Tower|Tour_Eiffel|Tokyo_Tower|Big_Ben)/i" to false
+            "flores", "flor" -> "intitle:/(Tulipa|sunflower|water_lily|rose_garden|tulip_festival)/i" to false
+            "parís", "paris" -> "intitle:/(Paris|Eiffel|Louvre|Seine)/i" to false
+            "tokio" -> "intitle:/(Mount_Fuji|Kinkaku|Fushimi_Inari|Himeji|Tokyo_Tower|Kyoto)/i" to false
             else -> "intitle:/${raw.replace(Regex("[^\\p{L}\\p{N}_\\s-]"), "").trim().replace(" ", "_")}/i" to false
         }
     }
@@ -262,14 +263,19 @@ object MuseumRepository {
         "emblem", "signature", "badge", "patch", "briefing", "conference",
         "ceremony", "award", "signing", "blueprint", "schematic", "portrait",
         "postkarte", "championship", "table tennis", "fountain pen", "writing",
-        "leporicypraea", "ponticus", "sprinkler"
+        "leporicypraea", "ponticus", "sprinkler", "accidente", "accident",
+        "compilation", "annotated", "statue", "sculpture", "busto", "head ",
+        "pavilion", "archmus", "rhyton", "dead "
     )
 
     private val nonAnimalBanKeywords = listOf(
         "macaque", "monkey", "chimpanzee", "gorilla", "hummingbird", "flycatcher",
         "cuckoo", "sparrow", "pigeon", "duck", "gull", "eagle", "moth", "butterfly",
         "beetle", "insect", "spider", "mushroom", "fungus", "porling", "ganoderma",
-        "snail", "shell", "lionfish", "nebularia", "nebularis", "lacinia", "chlosyne"
+        "snail", "shell", "lionfish", "nebularia", "nebularis", "lacinia", "chlosyne",
+        "wren", "trithemis", "heteractis", "amphiprion", "pez payaso", "lopinga",
+        "hipparchia", "sarangesa", "seal", "phoca", "ibex", "ladybug", "woodland brown",
+        "woodland grayling"
     )
 
     private fun isGoodPuzzleTitle(title: String, collectionId: String? = null): Boolean {
@@ -280,12 +286,20 @@ object MuseumRepository {
             return false
         }
         return when (collectionId) {
+            "monuments_iconic" -> !lower.contains("sabazios") && !lower.contains("binnenzijde")
             "fountains_iconic" -> listOf("fountain", "fontana", "fontaine", "brunnen", "fuente").any { lower.contains(it) }
             "bridges_iconic" -> listOf("bridge", "puente", "brücke", "ponte", "pont ").any { lower.contains(it) }
+            "castles_palaces" -> !lower.contains("japan") && !lower.contains("himeji")
+            "wiki_beaches" -> !lower.contains("birnbaum") && !lower.contains("café") && !lower.contains("monument")
             "wiki_cars" -> !lower.contains("corvette") && !lower.contains("museum") && !lower.contains("education")
-            "wiki_ships" -> !lower.contains("submarine") && !lower.contains("tennis")
-            "wiki_maps" -> listOf("map", "mappa", "orbis", "theatrum", "atlas", "carta").any { lower.contains(it) } &&
-                !lower.contains("czechoslovak") && !lower.contains("nobel") && !lower.contains("school")
+            "wiki_ships" -> !lower.contains("submarine") && !lower.contains("tennis") && !lower.contains("busto") && !lower.contains("graffiti")
+            "wiki_aurora" -> !lower.contains("cruiser") && !lower.contains("croiseur") && !lower.contains("apartment") &&
+                !lower.contains("hotel") && !lower.contains("mühle") && !lower.contains("brücke")
+            "wiki_flowers" -> !lower.contains("nissan")
+            "wiki_forests" -> !lower.contains("colchicum") && !lower.contains("wegweiser") && !lower.contains("water tower")
+            "wiki_deserts" -> !lower.contains("lionnes") && !lower.contains("louvre") && !lower.contains("saharatech")
+            "wiki_animals" -> !lower.contains("river") && !lower.contains("danaus") && !lower.contains("agama")
+            "wiki_maps" -> listOf("map", "orbis", "theatrum", "atlas", "world").any { lower.contains(it) }
             else -> true
         }
     }

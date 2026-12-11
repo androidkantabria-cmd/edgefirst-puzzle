@@ -37,14 +37,14 @@ object GameSaveRepository {
     private const val SOUND_KEY = "app_sound_enabled"
     private const val PLAYER_NAME_KEY = "app_player_name"
 
-    fun loadLanguageCode(): String = PlatformStorage.loadText(LANGUAGE_KEY)?.trim().orEmpty().ifBlank { "es" }
+    fun loadLanguageCode(): String = PlatformStorage.loadText(LANGUAGE_KEY)?.trim().orEmpty().ifBlank { "en" }
     fun saveLanguageCode(code: String) { PlatformStorage.saveText(LANGUAGE_KEY, code.trim()) }
 
     fun loadSoundEnabled(): Boolean = PlatformStorage.loadText(SOUND_KEY)?.trim()?.toBooleanStrictOrNull() ?: true
     fun saveSoundEnabled(enabled: Boolean) { PlatformStorage.saveText(SOUND_KEY, enabled.toString()) }
 
-    fun loadPlayerName(): String = PlatformStorage.loadText(PLAYER_NAME_KEY)?.trim().orEmpty().ifBlank { "Jugador" }
-    fun savePlayerName(name: String) { PlatformStorage.saveText(PLAYER_NAME_KEY, name.trim().ifBlank { "Jugador" }) }
+    fun loadPlayerName(): String = PlatformStorage.loadText(PLAYER_NAME_KEY)?.trim().orEmpty().ifBlank { "Player" }
+    fun savePlayerName(name: String) { PlatformStorage.saveText(PLAYER_NAME_KEY, name.trim().ifBlank { "Player" }) }
 
     fun loadDailyStreak(): Pair<Int, String?> {
         val raw = PlatformStorage.loadText(DAILY_STREAK_KEY) ?: return 0 to null

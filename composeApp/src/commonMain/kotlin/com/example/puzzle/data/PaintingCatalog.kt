@@ -2,6 +2,28 @@ package com.example.puzzle.data
 
 import com.example.puzzle.model.Painting
 import puzzle.composeapp.generated.resources.Res
+import puzzle.composeapp.generated.resources.off_animals
+import puzzle.composeapp.generated.resources.off_aurora
+import puzzle.composeapp.generated.resources.off_beaches
+import puzzle.composeapp.generated.resources.off_bridges
+import puzzle.composeapp.generated.resources.off_cars
+import puzzle.composeapp.generated.resources.off_castles
+import puzzle.composeapp.generated.resources.off_cathedrals
+import puzzle.composeapp.generated.resources.off_deserts
+import puzzle.composeapp.generated.resources.off_earth
+import puzzle.composeapp.generated.resources.off_flowers
+import puzzle.composeapp.generated.resources.off_forests
+import puzzle.composeapp.generated.resources.off_fountains
+import puzzle.composeapp.generated.resources.off_japan
+import puzzle.composeapp.generated.resources.off_maps
+import puzzle.composeapp.generated.resources.off_monuments
+import puzzle.composeapp.generated.resources.off_mountains
+import puzzle.composeapp.generated.resources.off_ships
+import puzzle.composeapp.generated.resources.off_skyscrapers
+import puzzle.composeapp.generated.resources.off_space
+import puzzle.composeapp.generated.resources.off_trains
+import puzzle.composeapp.generated.resources.off_waterfalls
+import puzzle.composeapp.generated.resources.off_wonders
 import puzzle.composeapp.generated.resources.painting_birth_venus
 import puzzle.composeapp.generated.resources.painting_garden_delights
 import puzzle.composeapp.generated.resources.painting_great_wave
@@ -19,6 +41,270 @@ import puzzle.composeapp.generated.resources.painting_water_lilies
 
 object PaintingCatalog {
     val paintings: List<Painting> = listOf(
+        Painting(
+            id = "off_monuments",
+            title = "Colosseum of Rome (Panorama)",
+            artist = "Wikimedia Commons",
+            year = "Iconic Monuments",
+            museum = "Offline HD Pack",
+            style = "Iconic Monuments",
+            description = "Panoramic dusk view of the Roman Colosseum under warm golden light.",
+            story = "The Flavian Amphitheatre in Rome, completed in 80 AD, remains one of architecture's greatest landmarks.",
+            drawableRes = Res.drawable.off_monuments,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_fountains",
+            title = "Sculpted Water Fountain",
+            artist = "Wikimedia Commons",
+            year = "Monumental Fountains",
+            museum = "Offline HD Pack",
+            style = "Monumental Fountains",
+            description = "Sunlit fountain jets framed by classical urban stonework.",
+            story = "Ornamental waterworks combine hydraulic engineering with public sculpture across historic cities.",
+            drawableRes = Res.drawable.off_fountains,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_bridges",
+            title = "Puente de San Martín, Toledo",
+            artist = "Wikimedia Commons",
+            year = "Famous Bridges",
+            museum = "Offline HD Pack",
+            style = "Famous Bridges",
+            description = "Medieval stone arch bridge spanning the Tagus River gorge in Toledo, Spain.",
+            story = "Built in the late 14th century, Puente de San Martín connected the western ramparts of imperial Toledo.",
+            drawableRes = Res.drawable.off_bridges,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_wonders",
+            title = "Three Blue Domes of Oia, Santorini",
+            artist = "Giles Laurent",
+            year = "Wonders & Squares",
+            museum = "Offline HD Pack",
+            style = "Wonders & Squares",
+            description = "Whitewashed cliffside churches overlooking the deep blue Aegean caldera.",
+            story = "Oia's cobalt-blue church domes sit high on the volcanic rim of Santorini island in the Cyclades.",
+            drawableRes = Res.drawable.off_wonders,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_castles",
+            title = "Neuschwanstein Castle, Bavaria",
+            artist = "Wikimedia Commons",
+            year = "Castles & Palaces",
+            museum = "Offline HD Pack",
+            style = "Castles & Palaces",
+            description = "19th-century alpine fairy-tale castle perched above Hohenschwangau.",
+            story = "Commissioned by King Ludwig II of Bavaria in 1869 atop a rugged Alpine crag.",
+            drawableRes = Res.drawable.off_castles,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_cathedrals",
+            title = "Basilica of Saint Francis of Assisi",
+            artist = "Wikimedia Commons",
+            year = "Cathedrals & Basilicas",
+            museum = "Offline HD Pack",
+            style = "Cathedrals & Basilicas",
+            description = "Illuminated Umbrian hillside facade of Assisi's UNESCO Basilica.",
+            story = "Dedicated in 1253, the double church rises directly out of the limestone slopes of Mount Subasio.",
+            drawableRes = Res.drawable.off_cathedrals,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_skyscrapers",
+            title = "Hong Kong Night Skyline",
+            artist = "Wikimedia Commons",
+            year = "Skyscrapers & Skylines",
+            museum = "Offline HD Pack",
+            style = "Skyscrapers & Skylines",
+            description = "Neon-lit Victoria Harbour skyscrapers reflected across evening waters.",
+            story = "Hong Kong's skyline features one of the densest concentrations of skyscrapers anywhere on Earth.",
+            drawableRes = Res.drawable.off_skyscrapers,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_beaches",
+            title = "Maldives Overwater Lagoon",
+            artist = "Wikimedia Commons",
+            year = "Beaches & Islands",
+            museum = "Offline HD Pack",
+            style = "Beaches & Islands",
+            description = "Turquoise coral atoll and overwater bungalows in the Indian Ocean.",
+            story = "Crystal-clear ring reefs protect sunlit coral lagoons across the Ari Atoll.",
+            drawableRes = Res.drawable.off_beaches,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_ships",
+            title = "Landsort Historic Lighthouse",
+            artist = "Wikimedia Commons",
+            year = "Ships & Lighthouses",
+            museum = "Offline HD Pack",
+            style = "Ships & Lighthouses",
+            description = "Sweden's oldest lighthouse standing sentinel over rocky Baltic shoals.",
+            story = "First lit in the 17th century at the southern tip of the Stockholm archipelago.",
+            drawableRes = Res.drawable.off_ships,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_trains",
+            title = "Jacobite Steam Train on Glenfinnan Viaduct",
+            artist = "Wikimedia Commons",
+            year = "Trains & Viaducts",
+            museum = "Offline HD Pack",
+            style = "Trains & Viaducts",
+            description = "Classic steam locomotive crossing the 21-arch curve through the Scottish Highlands.",
+            story = "Built in 1901, the Glenfinnan Viaduct spans 380 meters across Loch Shiel's lush valley.",
+            drawableRes = Res.drawable.off_trains,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_cars",
+            title = "Bugatti Veyron 16.4",
+            artist = "Wikimedia Commons",
+            year = "Cars & Motorcycles",
+            museum = "Offline HD Pack",
+            style = "Cars & Motorcycles",
+            description = "Quad-turbocharged W16 hypercar finished in metallic two-tone bodywork.",
+            story = "The Veyron shattered production speed records when introduced with 1,001 horsepower.",
+            drawableRes = Res.drawable.off_cars,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_mountains",
+            title = "Brenta Dolomites Alpine Peaks",
+            artist = "Wikimedia Commons",
+            year = "Mountains & Valleys",
+            museum = "Offline HD Pack",
+            style = "Mountains & Valleys",
+            description = "Jagged limestone spires catching afternoon sun across Italy's Brenta massif.",
+            story = "Part of the UNESCO Dolomites, glowing pale rose and gold at dusk.",
+            drawableRes = Res.drawable.off_mountains,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_waterfalls",
+            title = "Skradinski Buk Waterfalls, Krka",
+            artist = "Wikimedia Commons",
+            year = "Waterfalls & Rivers",
+            museum = "Offline HD Pack",
+            style = "Waterfalls & Rivers",
+            description = "Emerald travertine cascades winding through lush Croatian forest pools.",
+            story = "Seventeen terraced waterfalls form the longest barrier system along the Krka River.",
+            drawableRes = Res.drawable.off_waterfalls,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_space",
+            title = "Carina Nebula Cosmic Cliffs",
+            artist = "ESO / Hubble",
+            year = "Space & Nebulae",
+            museum = "Offline HD Pack",
+            style = "Space & Nebulae",
+            description = "Glowing pillars of interstellar gas and young stars 8,500 light-years away.",
+            story = "One of the largest and brightest star-forming nebulae visible in the southern sky.",
+            drawableRes = Res.drawable.off_space,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_earth",
+            title = "Old Faithful Geyser, Yellowstone",
+            artist = "Wikimedia Commons",
+            year = "Glaciers & Volcanoes",
+            museum = "Offline HD Pack",
+            style = "Glaciers & Volcanoes",
+            description = "Steaming geothermal plume rising over sunlit mineral sinter plains.",
+            story = "Old Faithful erupts roughly every 90 minutes above Wyoming's supervolcanic caldera.",
+            drawableRes = Res.drawable.off_earth,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_maps",
+            title = "Piri Reis Oval World Map",
+            artist = "Classical Cartography",
+            year = "World Maps",
+            museum = "Offline HD Pack",
+            style = "World Maps",
+            description = "Ornate Renaissance maritime world atlas rich with wind roses and coastlines.",
+            story = "Historic portolan cartography detailing oceans, trade winds, and early continents.",
+            drawableRes = Res.drawable.off_maps,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_animals",
+            title = "African Elephant Spraying Sand",
+            artist = "Wikimedia Commons",
+            year = "Wild Animals HD",
+            museum = "Offline HD Pack",
+            style = "Wild Animals HD",
+            description = "Desert elephant dusting itself in golden savanna sunlight.",
+            story = "Savanna elephants cool off and protect their skin from insects with golden dust baths.",
+            drawableRes = Res.drawable.off_animals,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_forests",
+            title = "Sunlit Forest Trail, Dülmen",
+            artist = "Wikimedia Commons",
+            year = "Forests & Autumn",
+            museum = "Offline HD Pack",
+            style = "Forests & Autumn",
+            description = "Green woodland corridor bordered by tall European beech trees.",
+            story = "A serene forest path ideal for sorting dappled greens and mossy earth tones.",
+            drawableRes = Res.drawable.off_forests,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_aurora",
+            title = "Northern Lights over Mývatn, Iceland",
+            artist = "Giles Laurent",
+            year = "Auroras & Skies",
+            museum = "Offline HD Pack",
+            style = "Auroras & Skies",
+            description = "Vibrant emerald aurora ribbons dancing above snowy Icelandic volcanic peaks.",
+            story = "Solar wind particles collide with Earth's magnetic field near Lake Mývatn in Arctic Iceland.",
+            drawableRes = Res.drawable.off_aurora,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_flowers",
+            title = "Tulipa Prinses Irene Blossom",
+            artist = "Wikimedia Commons",
+            year = "Flowers & Gardens",
+            museum = "Offline HD Pack",
+            style = "Flowers & Gardens",
+            description = "Flamed orange and violet heirloom Dutch tulip petals in crisp macro focus.",
+            story = "Named for Princess Irene of the Netherlands, celebrated for its rich stained-glass petals.",
+            drawableRes = Res.drawable.off_flowers,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_japan",
+            title = "Himeji White Heron Castle, Japan",
+            artist = "Wikimedia Commons",
+            year = "Japan & East",
+            museum = "Offline HD Pack",
+            style = "Japan & East",
+            description = "Multi-tiered white feudal keep framed by autumn foliage and stone ramparts.",
+            story = "Dating back to 1609, Himeji is Japan's finest surviving hilltop castle complex.",
+            drawableRes = Res.drawable.off_japan,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "off_deserts",
+            title = "Monument Valley Crimson Buttes",
+            artist = "Wikimedia Commons",
+            year = "Deserts & Canyons",
+            museum = "Offline HD Pack",
+            style = "Deserts & Canyons",
+            description = "Iconic desert highway leading straight toward towering red sandstone mesas.",
+            story = "Carved by wind and rain across the Navajo Nation border of Arizona and Utah.",
+            drawableRes = Res.drawable.off_deserts,
+            isUnlockedByDefault = true
+        ),
         Painting(
             id = "starry_night_rhone",
             title = "Noche estrellada sobre el Ródano",
