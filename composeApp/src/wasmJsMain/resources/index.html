@@ -4,6 +4,34 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>EdgeFirst Puzzle</title>
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3288877800415312" crossorigin="anonymous"></script>
+    <script>
+        window.adsbygoogle = window.adsbygoogle || [];
+        var adBreak = adConfig = function(o) { adsbygoogle.push(o); };
+        window.__edgeFirstAdConfig = function(soundOn) {
+            try {
+                adConfig({
+                    preloadAdBreaks: 'on',
+                    sound: soundOn ? 'on' : 'off'
+                });
+            } catch (e) {}
+        };
+        window.__edgeFirstShowInterstitial = function(placementName) {
+            try {
+                adBreak({
+                    type: 'next',
+                    name: placementName || 'puzzle-transition',
+                    beforeAd: function() { window.__edgeFirstAdActive = true; },
+                    afterAd: function() { window.__edgeFirstAdActive = false; },
+                    adBreakDone: function(info) {
+                        window.__edgeFirstAdActive = false;
+                        window.__edgeFirstLastAdStatus = (info && info.breakStatus) ? info.breakStatus : 'done';
+                    }
+                });
+            } catch (e) {}
+        };
+        window.__edgeFirstAdConfig(true);
+    </script>
     <style>
         html, body {
             width: 100%;
