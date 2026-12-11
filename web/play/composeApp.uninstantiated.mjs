@@ -507,8 +507,8 @@ export async function instantiate(imports={}, runInitializer=true) {
         ,
         'org.jetbrains.compose.resources.jsExportBlobAsArrayBuffer' : (blob) => blob.arrayBuffer(),
         'org.jetbrains.compose.resources.supportsCacheApi' : () => Boolean(window.caches),
-        'com.example.puzzle.jsUpdateWebAdConfig' : (soundOn) => if (window.__edgeFirstAdConfig) window.__edgeFirstAdConfig(soundOn);,
-        'com.example.puzzle.jsShowWebInterstitial' : (placementName) => if (window.__edgeFirstShowInterstitial) window.__edgeFirstShowInterstitial(placementName);,
+        'com.example.puzzle.jsUpdateWebAdConfig' : (soundOn) => window.__edgeFirstAdConfig?.(soundOn),
+        'com.example.puzzle.jsShowWebInterstitial' : (placementName) => window.__edgeFirstShowInterstitial?.(placementName),
         'com.example.puzzle.audio.jsPlayTone' : (startFreq, endFreq, durationSec, gainVal) => {
                 try {
                     const Ctx = window.AudioContext || window.webkitAudioContext;
