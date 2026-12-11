@@ -1,11 +1,11 @@
 # Consulta el contador real de descargas desde GitHub Releases
-$headers = @{ "User-Agent" = "MuseoPuzzle-Stats/1.0" }
-$releases = Invoke-RestMethod -Uri "https://api.github.com/repos/androidkantabria-cmd/museo-puzzle/releases" -Headers $headers
+$headers = @{ "User-Agent" = "EdgeFirstPuzzle-Stats/1.0" }
+$releases = Invoke-RestMethod -Uri "https://api.github.com/repos/androidkantabria-cmd/edgefirst-puzzle/releases" -Headers $headers
 
 $totalApk = 0
 $totalDesktop = 0
 
-Write-Host "`n=== CONTADOR DE DESCARGAS - MUSEO PUZZLE ===" -ForegroundColor Yellow
+Write-Host "`n=== CONTADOR DE DESCARGAS - EDGEFIRST PUZZLE ===" -ForegroundColor Yellow
 foreach ($rel in $releases) {
     Write-Host "`nRelease: $($rel.tag_name) ($($rel.name))" -ForegroundColor Cyan
     foreach ($asset in $rel.assets) {

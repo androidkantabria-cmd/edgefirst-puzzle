@@ -16,7 +16,7 @@ jobs:
         run: .\gradlew.bat :composeApp:packageMsi --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: MuseoPuzzle-Windows-MSI
+          name: EdgeFirstPuzzle-Windows-MSI
           path: composeApp/build/compose/binaries/main/msi/*.msi
 
   build-macos:
@@ -31,5 +31,5 @@ jobs:
         run: ./gradlew :composeApp:packageDmg --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: MuseoPuzzle-macOS-DMG
+          name: EdgeFirstPuzzle-macOS-DMG
           path: composeApp/build/compose/binaries/main/dmg/*.dmg

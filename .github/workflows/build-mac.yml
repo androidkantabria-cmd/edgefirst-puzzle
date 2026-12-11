@@ -24,7 +24,7 @@ jobs:
       - name: Upload macOS Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: PanoraMix-macOS
+          name: EdgeFirstPuzzle-macOS
           path: |
             composeApp/build/compose/binaries/main/dmg/*.dmg
             composeApp/build/compose/jars/*.jar
