@@ -2004,14 +2004,13 @@ fun PuzzleGameScreen(
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.size(16.dp)
                                     )
-                                    Text(
-                                        text = "←",
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Volver",
+                                        tint = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier
+                                            .size(16.dp)
                                             .clickable { exitPuzzle() }
-                                            .padding(horizontal = 4.dp, vertical = 2.dp)
                                     )
                                     Text(
                                         text = "$placedCount/${pieces.size} · ${formatTime(elapsedSeconds)}",
