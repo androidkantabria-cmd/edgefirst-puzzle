@@ -37,13 +37,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -403,6 +406,9 @@ fun PuzzleGameScreen(
     }
 
     var zoom by remember { mutableFloatStateOf(1f) }
+    var boardStretchX by remember { mutableFloatStateOf(1f) }
+    val zoomX = zoom * boardStretchX
+    val zoomY = zoom
     var panOffset by remember { mutableStateOf(Offset.Zero) }
     var activeDragPieceId by remember { mutableStateOf<Int?>(null) }
     var selectedPieceId by remember { mutableStateOf<Int?>(null) }
@@ -578,21 +584,35 @@ fun PuzzleGameScreen(
         }
     }
 
-    // Auto-rescale board cleanly whenever canvasSize changes, window resizes, or orientation flips
+    // Auto-rescale board edge-to-edge cleanly whenever canvasSize changes, window resizes, or orientation flips
     var userCustomizedView by remember(painting.id, difficulty.id) { mutableStateOf(false) }
     var lastOrientationLandscape by remember { mutableStateOf<Boolean?>(null) }
     var lastViewportSize by remember { mutableStateOf(IntSize.Zero) }
 
     fun fitBoardToViewport(size: IntSize) {
         if (size.width <= 0 || size.height <= 0) return
-        val fitScale = min(
-            size.width / boardWidth,
-            size.height / boardHeight
-        ) * 0.985f
-        zoom = fitScale.coerceIn(0.20f, 4.0f)
+        val isLandscape = size.width > size.height
+        if (isLandscape) {
+            val scaleY = (size.height.toFloat() / boardHeight).coerceIn(0.20f, 4.5f)
+            val naturalW = boardWidth * scaleY
+            if (naturalW <= size.width.toFloat()) {
+                zoom = scaleY
+                boardStretchX = (size.width.toFloat() / naturalW).coerceIn(1f, 1.50f)
+            } else {
+                zoom = min(size.width.toFloat() / boardWidth, size.height.toFloat() / boardHeight)
+                    .coerceIn(0.20f, 4.5f)
+                boardStretchX = 1f
+            }
+        } else {
+            boardStretchX = 1f
+            zoom = min(size.width.toFloat() / boardWidth, size.height.toFloat() / boardHeight)
+                .coerceIn(0.20f, 4.5f)
+        }
+        val activeZoomX = zoom * boardStretchX
+        val activeZoomY = zoom
         panOffset = Offset(
-            (size.width - boardWidth * zoom) / 2f,
-            (size.height - boardHeight * zoom) / 2f
+            (size.width - boardWidth * activeZoomX) / 2f,
+            (size.height - boardHeight * activeZoomY) / 2f
         )
     }
 
@@ -604,27 +624,33 @@ fun PuzzleGameScreen(
         val orientationChanged = lastOrientationLandscape != null && lastOrientationLandscape != isLandscapeNow
         lastOrientationLandscape = isLandscapeNow
         lastViewportSize = newSize
-        if (orientationChanged) {
-            userCustomizedView = false
-            zoomBarOffset = Offset.Zero
-            menuBarOffset = Offset.Zero
-            dockOffset = Offset.Zero
-            openTrayOffset = Offset.Zero
-            lidOffset = Offset(20f, 70f)
-            fitBoardToViewport(newSize)
-        } else if (!userCustomizedView || prev.width <= 0 || prev.height <= 0) {
+        if (orientationChanged || !userCustomizedView || prev.width <= 0 || prev.height <= 0) {
+            if (orientationChanged) {
+                userCustomizedView = false
+                zoomBarOffset = Offset.Zero
+                menuBarOffset = Offset.Zero
+                dockOffset = Offset.Zero
+                openTrayOffset = Offset.Zero
+                lidOffset = Offset(20f, 70f)
+            }
             fitBoardToViewport(newSize)
         } else {
             val scaleFactor = min(
                 newSize.width.toFloat() / prev.width.toFloat(),
                 newSize.height.toFloat() / prev.height.toFloat()
             )
-            val oldZoom = zoom.coerceAtLeast(0.05f)
-            val newZoom = (oldZoom * scaleFactor).coerceIn(0.20f, 4.5f)
+            val oldZoomY = zoom.coerceAtLeast(0.05f)
+            val oldZoomX = (oldZoomY * boardStretchX).coerceAtLeast(0.05f)
+            val newZoom = (oldZoomY * scaleFactor).coerceIn(0.20f, 4.5f)
+            val newZoomX = newZoom * boardStretchX
             val oldCenter = Offset(prev.width / 2f, prev.height / 2f)
-            val worldCenter = (oldCenter - panOffset) / oldZoom
+            val worldCenterX = (oldCenter.x - panOffset.x) / oldZoomX
+            val worldCenterY = (oldCenter.y - panOffset.y) / oldZoomY
             zoom = newZoom
-            panOffset = Offset(newSize.width / 2f, newSize.height / 2f) - worldCenter * newZoom
+            panOffset = Offset(
+                newSize.width / 2f - worldCenterX * newZoomX,
+                newSize.height / 2f - worldCenterY * newZoom
+            )
         }
     }
 
@@ -643,8 +669,8 @@ fun PuzzleGameScreen(
         if (pieceIds.isEmpty()) return
         val idsList = pieceIds.toList()
         val colsCount = kotlin.math.ceil(kotlin.math.sqrt(idsList.size.toDouble())).toInt().coerceAtLeast(1)
-        val centerX = (canvasSize.width / 2f - panOffset.x) / zoom - cellW / 2f
-        val centerY = (canvasSize.height / 2f - panOffset.y) / zoom - cellH / 2f
+        val centerX = (canvasSize.width / 2f - panOffset.x) / zoomX - cellW / 2f
+        val centerY = (canvasSize.height / 2f - panOffset.y) / zoomY - cellH / 2f
         val idToIdx = idsList.withIndex().associate { (idx, id) -> id to idx }
         pieces = pieces.map { p ->
             val idx = idToIdx[p.id]
@@ -666,9 +692,9 @@ fun PuzzleGameScreen(
         val step = dropCounter++
         val offsetAngleX = ((step % 5) - 2) * (cellW * 0.45f)
         val offsetAngleY = (((step / 5) % 3) - 1) * (cellH * 0.45f)
-        val centerWorldX = ((canvasSize.width / 2f - panOffset.x) / zoom - cellW / 2f + offsetAngleX)
+        val centerWorldX = ((canvasSize.width / 2f - panOffset.x) / zoomX - cellW / 2f + offsetAngleX)
             .coerceIn(-cellW * 1.5f, boardWidth + cellW * 0.5f)
-        val centerWorldY = ((canvasSize.height / 2f - panOffset.y) / zoom - cellH / 2f + offsetAngleY)
+        val centerWorldY = ((canvasSize.height / 2f - panOffset.y) / zoomY - cellH / 2f + offsetAngleY)
             .coerceIn(-cellH * 1.5f, boardHeight + cellH * 0.5f)
         pieces = pieces.map { p ->
             if (p.id == pieceId) {
@@ -923,6 +949,7 @@ fun PuzzleGameScreen(
         var showTopBarOnDesktop by remember { mutableStateOf(false) }
 
         Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             if (!useSideTray) {
                 Surface(
@@ -1266,7 +1293,8 @@ fun PuzzleGameScreen(
         ) {
             val boardArea: @Composable (Modifier) -> Unit = { boardModifier ->
                 val currentPieces by rememberUpdatedState(pieces)
-                val currentZoom by rememberUpdatedState(zoom)
+                val currentZoomX by rememberUpdatedState(zoomX)
+                val currentZoomY by rememberUpdatedState(zoomY)
                 val currentPanOffset by rememberUpdatedState(panOffset)
                 val currentCellW by rememberUpdatedState(cellW)
                 val currentCellH by rememberUpdatedState(cellH)
@@ -1302,12 +1330,13 @@ fun PuzzleGameScreen(
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             val firstDown = awaitFirstDown(requireUnconsumed = false)
-                            val z = currentZoom
+                            val zX = currentZoomX
+                            val zY = currentZoomY
                             val pan = currentPanOffset
                             val cW = currentCellW
                             val cH = currentCellH
-                            val worldX = (firstDown.position.x - pan.x) / z
-                            val worldY = (firstDown.position.y - pan.y) / z
+                            val worldX = (firstDown.position.x - pan.x) / zX
+                            val worldY = (firstDown.position.y - pan.y) / zY
 
                             val hit = currentPieces.lastOrNull { p ->
                                 !p.inTray && !p.isPlaced &&
@@ -1371,7 +1400,7 @@ fun PuzzleGameScreen(
                                     val gestureZoom = event.calculateZoom()
                                     val gesturePan = event.calculatePan()
                                     val centroid = event.calculateCentroid(useCurrent = false)
-                                    val oldZ = currentZoom
+                                    val oldZ = currentZoomY
                                     val newZ = (oldZ * gestureZoom).coerceIn(0.25f, 4.5f)
                                     val factor = newZ / oldZ
                                     panOffset = centroid - (centroid - currentPanOffset) * factor + gesturePan
@@ -1391,8 +1420,8 @@ fun PuzzleGameScreen(
                                     val activeId = dragPieceId
                                     if (activeId != null) {
                                         if (totalDistance > touchSlop && delta != Offset.Zero) {
-                                            val dxWorld = delta.x / currentZoom
-                                            val dyWorld = delta.y / currentZoom
+                                            val dxWorld = delta.x / currentZoomX
+                                            val dyWorld = delta.y / currentZoomY
                                             val cluster = clusterIdsFor(activeId, currentPieces)
                                             val movingGroup = if (activeId in currentSelectedGroup) {
                                                 currentSelectedGroup + cluster
@@ -1435,10 +1464,10 @@ fun PuzzleGameScreen(
                                 selectionRectStart = null
                                 selectionRectEnd = null
                                 if (s != null && e != null && totalDistance > touchSlop) {
-                                    val minX = (min(s.x, e.x) - currentPanOffset.x) / currentZoom
-                                    val maxX = (kotlin.math.max(s.x, e.x) - currentPanOffset.x) / currentZoom
-                                    val minY = (min(s.y, e.y) - currentPanOffset.y) / currentZoom
-                                    val maxY = (kotlin.math.max(s.y, e.y) - currentPanOffset.y) / currentZoom
+                                    val minX = (min(s.x, e.x) - currentPanOffset.x) / currentZoomX
+                                    val maxX = (kotlin.math.max(s.x, e.x) - currentPanOffset.x) / currentZoomX
+                                    val minY = (min(s.y, e.y) - currentPanOffset.y) / currentZoomY
+                                    val maxY = (kotlin.math.max(s.y, e.y) - currentPanOffset.y) / currentZoomY
                                     selectedGroupIds = currentPieces.filter { p ->
                                         !p.inTray && !p.isPlaced &&
                                             p.boardX + currentCellW > minX && p.boardX < maxX &&
@@ -1504,7 +1533,7 @@ fun PuzzleGameScreen(
                 Canvas(modifier = Modifier.fillMaxSize().clipToBounds()) {
                     withTransform({
                         translate(left = panOffset.x, top = panOffset.y)
-                        scale(scaleX = zoom, scaleY = zoom, pivot = Offset.Zero)
+                        scale(scaleX = zoomX, scaleY = zoomY, pivot = Offset.Zero)
                     }) {
                         // Gallery board drop shadow & layered museum frame
                         val framePad = 16f
@@ -1676,6 +1705,7 @@ fun PuzzleGameScreen(
                     tonalElevation = 4.dp,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
+                        .safeDrawingPadding()
                         .padding(10.dp)
                         .offset { IntOffset(zoomBarOffset.x.roundToInt(), zoomBarOffset.y.roundToInt()) }
                         .onSizeChanged { zoomBarSize = it }
@@ -1846,6 +1876,7 @@ fun PuzzleGameScreen(
                         tonalElevation = 6.dp,
                         modifier = Modifier
                             .align(Alignment.BottomStart)
+                            .navigationBarsPadding()
                             .padding(12.dp)
                     ) {
                         Row(
@@ -1883,9 +1914,9 @@ fun PuzzleGameScreen(
                     return
                 }
                 val localInBoard = trayDragRootPos - boardRootPos
-                val baseWorldX = ((localInBoard.x - panOffset.x) / zoom - cellW / 2f)
+                val baseWorldX = ((localInBoard.x - panOffset.x) / zoomX - cellW / 2f)
                     .coerceIn(-cellW * 1.5f, boardWidth + cellW * 0.5f)
-                val baseWorldY = ((localInBoard.y - panOffset.y) / zoom - cellH / 2f)
+                val baseWorldY = ((localInBoard.y - panOffset.y) / zoomY - cellH / 2f)
                     .coerceIn(-cellH * 1.5f, boardHeight + cellH * 0.5f)
                 val colsGrid = kotlin.math.ceil(kotlin.math.sqrt(draggedList.size.toDouble())).toInt().coerceAtLeast(1)
                 val idToSlot = draggedList.withIndex().associate { (idx, p) -> p.id to idx }
@@ -1943,6 +1974,7 @@ fun PuzzleGameScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopStart)
+                            .safeDrawingPadding()
                             .padding(8.dp)
                             .offset { IntOffset(menuBarOffset.x.roundToInt(), menuBarOffset.y.roundToInt()) }
                     ) {
@@ -2278,6 +2310,7 @@ fun PuzzleGameScreen(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
+                            .safeDrawingPadding()
                             .padding(10.dp)
                             .offset { IntOffset(dockOffset.x.roundToInt(), dockOffset.y.roundToInt()) }
                     ) {
@@ -2433,6 +2466,7 @@ fun PuzzleGameScreen(
                             onReleaseSelectedTrayPieces = { bringPiecesToBoard(selectedTrayPieceIds) },
                             panelModifier = Modifier
                                 .align(Alignment.BottomEnd)
+                                .safeDrawingPadding()
                                 .padding(end = 10.dp, bottom = 58.dp)
                                 .offset { IntOffset(openTrayOffset.x.roundToInt(), openTrayOffset.y.roundToInt()) }
                                 .onGloballyPositioned { openTrayBounds = it.boundsInRoot() },
@@ -2482,7 +2516,9 @@ fun PuzzleGameScreen(
                             cellH = cellH,
                             isSidePanel = false,
                             isDropHovered = isHoveringOpenTray,
-                            panelModifier = Modifier.onGloballyPositioned { openTrayBounds = it.boundsInRoot() },
+                            panelModifier = Modifier
+                                .navigationBarsPadding()
+                                .onGloballyPositioned { openTrayBounds = it.boundsInRoot() },
                             onFilterChange = { trayFilter = it },
                             onPackChange = { selectedPack = it },
                             onBoxChange = { selectedBox = it },
@@ -2821,7 +2857,7 @@ fun PuzzleGameScreen(
                                 left = boardOriginInContainer.x + panOffset.x,
                                 top = boardOriginInContainer.y + panOffset.y
                             )
-                            scale(scaleX = zoom, scaleY = zoom, pivot = Offset.Zero)
+                            scale(scaleX = zoomX, scaleY = zoomY, pivot = Offset.Zero)
                         }) {
                             for (piece in movingPieces) {
                                 val path = piecePaths[piece.id] ?: continue
@@ -2914,8 +2950,9 @@ fun PuzzleGameScreen(
                 val lidHoverActive = !trayHoverActive && showReferenceLid && lidBounds?.contains(magRootPos) == true
                 val boardOriginInContainer = boardRootPos - containerRootPos
                 val magScale = maxOf(zoom * 2.6f, 2.2f)
-                val worldPx = (magPtr.x - boardOriginInContainer.x - panOffset.x) / zoom
-                val worldPy = (magPtr.y - boardOriginInContainer.y - panOffset.y) / zoom
+                val magScaleX = magScale * boardStretchX
+                val worldPx = (magPtr.x - boardOriginInContainer.x - panOffset.x) / zoomX
+                val worldPy = (magPtr.y - boardOriginInContainer.y - panOffset.y) / zoomY
                 val piecePadPx = with(density) { 1.dp.toPx() }
                 val lidPadPx = with(density) { 6.dp.toPx() }
                 val lidHeaderPx = with(density) { 26.dp.toPx() }
@@ -3024,8 +3061,8 @@ fun PuzzleGameScreen(
                                 else -> {
                                     drawRect(boardTheme.backgroundColor)
                                     withTransform({
-                                        translate(left = cx - worldPx * magScale, top = cy - worldPy * magScale)
-                                        scale(scaleX = magScale, scaleY = magScale, pivot = Offset.Zero)
+                                        translate(left = cx - worldPx * magScaleX, top = cy - worldPy * magScale)
+                                        scale(scaleX = magScaleX, scaleY = magScale, pivot = Offset.Zero)
                                     }) {
                                         val framePad = 16f
                                         drawRect(
@@ -3518,7 +3555,7 @@ private fun PieceTrayPanel(
             color = if (isDropHovered) MaterialTheme.colorScheme.secondary else Color(0xFF94A3B8)
         ),
         modifier = panelModifier.then(
-            if (isSidePanel) Modifier.widthIn(min = 320.dp, max = 420.dp).heightIn(max = 265.dp) else Modifier.fillMaxWidth()
+            if (isSidePanel) Modifier.widthIn(min = 280.dp, max = 420.dp).heightIn(max = 220.dp) else Modifier.fillMaxWidth()
         )
     ) {
         Column(modifier = Modifier.padding(vertical = if (isSidePanel) 6.dp else 4.dp)) {
@@ -3551,12 +3588,7 @@ private fun PieceTrayPanel(
                         },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "· ${strings.dragBoxHint}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
@@ -3589,34 +3621,6 @@ private fun PieceTrayPanel(
                             contentDescription = strings.closeBoxDesc
                         )
                     }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val edgeCount = pieces.count { it.inTray && it.boxIndex == 0 }
-                    TrayGroupPill(
-                        label = "Bordes ($edgeCount)",
-                        selected = trayFilter == TrayFilter.EDGES,
-                        onClick = { onFilterChange(TrayFilter.EDGES) }
-                    )
-                    for (b in 1..5) {
-                        val cnt = pieces.count { it.inTray && it.boxIndex == b }
-                        TrayGroupPill(
-                            label = if (cnt > 0) "$b·$cnt" else "$b",
-                            selected = trayFilter == TrayFilter.BOX && selectedBox == b,
-                            onClick = {
-                                onBoxChange(b)
-                                onFilterChange(TrayFilter.BOX)
-                            }
-                        )
-                    }
-                    TrayGroupPill(
-                        label = "Todas (${pieces.count { it.inTray }})",
-                        selected = trayFilter == TrayFilter.ALL,
-                        onClick = { onFilterChange(TrayFilter.ALL) }
-                    )
                 }
             } else {
                 Row(
@@ -3933,6 +3937,9 @@ private fun TrayGroupPill(
                 selected -> MaterialTheme.colorScheme.primary
                 else -> MaterialTheme.colorScheme.onSurface
             },
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
         )
     }
