@@ -1,5 +1,6 @@
 package com.example.puzzle.network
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -71,7 +72,33 @@ actual suspend fun httpPostJson(url: String, jsonBody: String): String? = withCo
 
 actual suspend fun httpGetImageBitmap(url: String): ImageBitmap? = withContext(Dispatchers.IO) {
     val bytes = downloadBytes(url) ?: return@withContext null
-    runCatching {
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+    decodeBoundedBitmap(bytes, maxDimension = 2048)?.asImageBitmap()
+}
+
+internal fun decodeBoundedBitmap(bytes: ByteArray, maxDimension: Int = 2048): Bitmap? {
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val rawW = bounds.outWidth
+        val rawH = bounds.outHeight
+        if (rawW <= 0 || rawH <= 0) return@runCatching null
+
+        var sampleSize = 1
+        while (rawW / sampleSize > maxDimension || rawH / sampleSize > maxDimension) {
+            sampleSize *= 2
+        }
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        try {
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        } catch (_: OutOfMemoryError) {
+            val fallbackOpts = BitmapFactory.Options().apply {
+                inSampleSize = (sampleSize * 2).coerceAtLeast(2)
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, fallbackOpts)
+        }
     }.getOrNull()
 }

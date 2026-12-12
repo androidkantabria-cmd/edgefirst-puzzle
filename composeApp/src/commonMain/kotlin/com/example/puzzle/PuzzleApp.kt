@@ -111,6 +111,7 @@ data class FullscreenController(
 )
 
 val LocalFullscreenController = compositionLocalOf<FullscreenController?> { null }
+val LocalIsTvMode = compositionLocalOf { false }
 val LocalShowInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
 val LocalShowQrInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
 val LocalDesktopGalleryBanner = compositionLocalOf<(@Composable (isPro: Boolean, onOpenQr: () -> Unit, onOpenPro: () -> Unit, onGrantHints: (Int) -> Unit) -> Unit)?> { null }

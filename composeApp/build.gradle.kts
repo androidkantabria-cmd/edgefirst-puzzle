@@ -13,7 +13,7 @@ kotlin {
     androidLibrary {
         namespace = "com.example.puzzle.shared"
         compileSdk = 37
-        minSdk = 26
+        minSdk = 24
 
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)

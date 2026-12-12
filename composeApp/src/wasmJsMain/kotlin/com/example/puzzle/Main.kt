@@ -3,31 +3,55 @@
 package com.example.puzzle
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
-import com.example.puzzle.storage.GameSaveRepository
 import kotlinx.browser.document
-import kotlin.js.JsString
-import kotlin.js.toJsString
+import org.w3c.dom.events.Event
 
-private fun jsUpdateWebAdConfig(soundOn: Boolean): Unit =
-    js("window.__edgeFirstAdConfig?.(soundOn)")
+private fun jsIsBrowserFullscreen(): Boolean =
+    js("Boolean(document.fullscreenElement || document.webkitFullscreenElement)")
 
-private fun jsShowWebInterstitial(placementName: JsString): Unit =
-    js("window.__edgeFirstShowInterstitial?.(placementName)")
+private fun jsRequestBrowserFullscreen(): Unit =
+    js("(document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : document.documentElement.webkitRequestFullscreen?.())?.catch?.(() => {})")
+
+private fun jsExitBrowserFullscreen(): Unit =
+    js("(document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen?.())?.catch?.(() => {})")
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     val body = document.body ?: return
-    runCatching { jsUpdateWebAdConfig(GameSaveRepository.loadSoundEnabled()) }
     ComposeViewport(body) {
-        CompositionLocalProvider(
-            LocalShowInterstitialAd provides {
-                runCatching {
-                    jsUpdateWebAdConfig(GameSaveRepository.loadSoundEnabled())
-                    jsShowWebInterstitial("puzzle-transition".toJsString())
-                }
+        var isFullscreen by remember { mutableStateOf(runCatching { jsIsBrowserFullscreen() }.getOrDefault(false)) }
+
+        DisposableEffect(Unit) {
+            val listener: (Event) -> Unit = {
+                isFullscreen = runCatching { jsIsBrowserFullscreen() }.getOrDefault(false)
             }
+            document.addEventListener("fullscreenchange", listener)
+            onDispose {
+                document.removeEventListener("fullscreenchange", listener)
+            }
+        }
+
+        val toggleFullscreen = {
+            if (isFullscreen) {
+                runCatching { jsExitBrowserFullscreen() }
+            } else {
+                runCatching { jsRequestBrowserFullscreen() }
+            }
+            Unit
+        }
+
+        CompositionLocalProvider(
+            LocalFullscreenController provides FullscreenController(
+                isFullscreen = isFullscreen,
+                onToggle = toggleFullscreen
+            )
         ) {
             PuzzleApp()
         }

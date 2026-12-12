@@ -204,6 +204,7 @@ export async function instantiate(imports={}, runInitializer=true) {
         'org.w3c.dom.events.addEventListener_$external_fun_1' : (_this, p0, p1) => _this.addEventListener(p0, p1),
         'org.w3c.dom.events.addEventListener_$external_fun_2' : (_this, p0, p1) => _this.addEventListener(p0, p1),
         'org.w3c.dom.events.removeEventListener_$external_fun' : (_this, p0, p1) => _this.removeEventListener(p0, p1),
+        'org.w3c.dom.events.removeEventListener_$external_fun_1' : (_this, p0, p1) => _this.removeEventListener(p0, p1),
         'org.w3c.dom.events.ctrlKey_$external_prop_getter_1' : (_this) => _this.ctrlKey,
         'org.w3c.dom.events.shiftKey_$external_prop_getter_1' : (_this) => _this.shiftKey,
         'org.w3c.dom.events.altKey_$external_prop_getter_1' : (_this) => _this.altKey,
@@ -507,8 +508,9 @@ export async function instantiate(imports={}, runInitializer=true) {
         ,
         'org.jetbrains.compose.resources.jsExportBlobAsArrayBuffer' : (blob) => blob.arrayBuffer(),
         'org.jetbrains.compose.resources.supportsCacheApi' : () => Boolean(window.caches),
-        'com.example.puzzle.jsUpdateWebAdConfig' : (soundOn) => window.__edgeFirstAdConfig?.(soundOn),
-        'com.example.puzzle.jsShowWebInterstitial' : (placementName) => window.__edgeFirstShowInterstitial?.(placementName),
+        'com.example.puzzle.jsIsBrowserFullscreen' : () => Boolean(document.fullscreenElement || document.webkitFullscreenElement),
+        'com.example.puzzle.jsRequestBrowserFullscreen' : () => (document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : document.documentElement.webkitRequestFullscreen?.())?.catch?.(() => {}),
+        'com.example.puzzle.jsExitBrowserFullscreen' : () => (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen?.())?.catch?.(() => {}),
         'com.example.puzzle.audio.jsPlayTone' : (startFreq, endFreq, durationSec, gainVal) => {
                 try {
                     const Ctx = window.AudioContext || window.webkitAudioContext;

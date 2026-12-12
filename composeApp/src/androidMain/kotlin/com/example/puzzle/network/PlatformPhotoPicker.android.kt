@@ -1,6 +1,8 @@
 package com.example.puzzle.network
 
-import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,6 +13,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import java.io.ByteArrayInputStream
 
 @Composable
 actual fun rememberPhotoPickerLauncher(
@@ -24,13 +27,12 @@ actual fun rememberPhotoPickerLauncher(
     ) { uri: Uri? ->
         if (uri != null) {
             runCatching {
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    val bmp = BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                    if (bmp != null) {
-                        val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Mi foto"
-                        currentCallback(bmp, name)
-                    }
-                }
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: return@runCatching
+                val decoded = decodeBoundedBitmap(bytes, maxDimension = 2048) ?: return@runCatching
+                val rotated = applyExifOrientation(bytes, decoded)
+                val name = uri.lastPathSegment?.substringAfterLast('/') ?: "Mi foto"
+                currentCallback(rotated.asImageBitmap(), name)
             }
         }
     }
@@ -38,8 +40,34 @@ actual fun rememberPhotoPickerLauncher(
     return remember(launcher) {
         object : PhotoPickerLauncher {
             override fun launch() {
-                launcher.launch("image/*")
+                runCatching { launcher.launch("image/*") }
             }
         }
     }
+}
+
+private fun applyExifOrientation(bytes: ByteArray, bitmap: Bitmap): Bitmap {
+    val orientation = runCatching {
+        ByteArrayInputStream(bytes).use { stream ->
+            ExifInterface(stream).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        }
+    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+    val matrix = Matrix()
+    when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.preScale(-1f, 1f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
+        else -> return bitmap
+    }
+    return runCatching {
+        val result = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        if (result != bitmap) bitmap.recycle()
+        result
+    }.getOrDefault(bitmap)
 }

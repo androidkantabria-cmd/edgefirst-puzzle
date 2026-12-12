@@ -1464,7 +1464,7 @@ private fun DailyChallengeHeroCard(
     val dailyPiecesLabel = remember(dailyInfo) {
         val id = dailyInfo?.difficultyId ?: "100"
         val diff = DefaultDifficulties.firstOrNull { it.id == id } ?: DefaultDifficulties.first { it.id == "100" }
-        "${diff.cols * diff.rows} 🧩"
+        "${diff.cols * diff.rows} pzs"
     }
     val gradient = Brush.linearGradient(
         colors = listOf(Color(0xE80B1324), Color(0xCC0C2B4D), Color(0xC00D5C54))

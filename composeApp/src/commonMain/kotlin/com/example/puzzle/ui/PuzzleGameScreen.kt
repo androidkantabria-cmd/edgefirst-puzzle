@@ -19,6 +19,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
@@ -130,6 +135,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.puzzle.LocalFullscreenController
+import com.example.puzzle.LocalIsTvMode
 import com.example.puzzle.LocalShowInterstitialAd
 import com.example.puzzle.LocalShowQrInterstitialAd
 import com.example.puzzle.audio.PlatformSound
@@ -572,41 +578,59 @@ fun PuzzleGameScreen(
         }
     }
 
-    // Auto-rescale board cleanly whenever canvasSize changes or orientation flips Portrait <-> Landscape
+    // Auto-rescale board cleanly whenever canvasSize changes, window resizes, or orientation flips
     var userCustomizedView by remember(painting.id, difficulty.id) { mutableStateOf(false) }
     var lastOrientationLandscape by remember { mutableStateOf<Boolean?>(null) }
+    var lastViewportSize by remember { mutableStateOf(IntSize.Zero) }
 
     fun fitBoardToViewport(size: IntSize) {
         if (size.width <= 0 || size.height <= 0) return
-        val totalW = boardWidth + 44f
-        val totalH = boardHeight + 44f
         val fitScale = min(
-            size.width / totalW,
-            size.height / totalH
-        ) * 0.94f
-        zoom = fitScale.coerceIn(0.20f, 3.0f)
+            size.width / boardWidth,
+            size.height / boardHeight
+        ) * 0.985f
+        zoom = fitScale.coerceIn(0.20f, 4.0f)
         panOffset = Offset(
             (size.width - boardWidth * zoom) / 2f,
             (size.height - boardHeight * zoom) / 2f
         )
     }
 
-    LaunchedEffect(canvasSize, boardHeight) {
-        if (canvasSize.width > 0 && canvasSize.height > 0) {
-            val isLandscapeNow = canvasSize.width > canvasSize.height
-            val orientationChanged = lastOrientationLandscape != null && lastOrientationLandscape != isLandscapeNow
-            lastOrientationLandscape = isLandscapeNow
-            if (orientationChanged) {
-                userCustomizedView = false
-                zoomBarOffset = Offset.Zero
-                menuBarOffset = Offset.Zero
-                dockOffset = Offset.Zero
-                openTrayOffset = Offset.Zero
-                lidOffset = Offset(20f, 70f)
-            }
-            if (!userCustomizedView || orientationChanged) {
-                fitBoardToViewport(canvasSize)
-            }
+    fun handleViewportResize(newSize: IntSize) {
+        if (newSize.width <= 0 || newSize.height <= 0) return
+        val prev = lastViewportSize
+        if (prev == newSize) return
+        val isLandscapeNow = newSize.width > newSize.height
+        val orientationChanged = lastOrientationLandscape != null && lastOrientationLandscape != isLandscapeNow
+        lastOrientationLandscape = isLandscapeNow
+        lastViewportSize = newSize
+        if (orientationChanged) {
+            userCustomizedView = false
+            zoomBarOffset = Offset.Zero
+            menuBarOffset = Offset.Zero
+            dockOffset = Offset.Zero
+            openTrayOffset = Offset.Zero
+            lidOffset = Offset(20f, 70f)
+            fitBoardToViewport(newSize)
+        } else if (!userCustomizedView || prev.width <= 0 || prev.height <= 0) {
+            fitBoardToViewport(newSize)
+        } else {
+            val scaleFactor = min(
+                newSize.width.toFloat() / prev.width.toFloat(),
+                newSize.height.toFloat() / prev.height.toFloat()
+            )
+            val oldZoom = zoom.coerceAtLeast(0.05f)
+            val newZoom = (oldZoom * scaleFactor).coerceIn(0.20f, 4.5f)
+            val oldCenter = Offset(prev.width / 2f, prev.height / 2f)
+            val worldCenter = (oldCenter - panOffset) / oldZoom
+            zoom = newZoom
+            panOffset = Offset(newSize.width / 2f, newSize.height / 2f) - worldCenter * newZoom
+        }
+    }
+
+    LaunchedEffect(boardHeight) {
+        if (canvasSize.width > 0 && canvasSize.height > 0 && !userCustomizedView) {
+            fitBoardToViewport(canvasSize)
         }
     }
 
@@ -794,8 +818,108 @@ fun PuzzleGameScreen(
         exitPuzzle()
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useSideTray = maxWidth >= 560.dp
+    val isTvMode = LocalIsTvMode.current
+    val fullscreenController = LocalFullscreenController.current
+    var tvGrabbedPiece by remember(painting.id, difficulty.id) { mutableStateOf(false) }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent { keyEvent ->
+                if (keyEvent.type != KeyEventType.KeyDown || isCompleted || pendingBoxChoice != null || showHintProPrompt) {
+                    return@onPreviewKeyEvent false
+                }
+                when (keyEvent.key) {
+                    Key.F, Key.F11 -> {
+                        fullscreenController?.onToggle?.invoke()
+                        true
+                    }
+                    Key.R, Key.MediaPlayPause, Key.Menu -> {
+                        val targetId = selectedPieceId ?: pieces.firstOrNull { !it.inTray && !it.isPlaced }?.id
+                        if (targetId != null && enableRotation) {
+                            selectedPieceId = targetId
+                            rotatePiece(targetId)
+                            true
+                        } else false
+                    }
+                    Key.Enter, Key.NumPadEnter, Key.DirectionCenter, Key.Spacebar -> {
+                        val cur = pieces.firstOrNull { it.id == selectedPieceId && !it.inTray && !it.isPlaced }
+                        if (cur == null) {
+                            val nextBoard = pieces.firstOrNull { !it.inTray && !it.isPlaced }
+                            if (nextBoard != null) {
+                                selectedPieceId = nextBoard.id
+                                tvGrabbedPiece = true
+                                true
+                            } else if (isTvMode) {
+                                scatterActiveGroupToBoard()
+                                true
+                            } else false
+                        } else if (!tvGrabbedPiece) {
+                            tvGrabbedPiece = true
+                            true
+                        } else {
+                            tvGrabbedPiece = false
+                            val cluster = clusterIdsFor(cur.id, pieces)
+                            val (merged, flashedIds) = PuzzleEngine.snapAndMergeGroups(
+                                pieces = pieces,
+                                movedIds = cluster,
+                                cellW = cellW,
+                                cellH = cellH,
+                                toleranceFraction = snapTolerance
+                            )
+                            pieces = merged
+                            if (flashedIds.isNotEmpty()) {
+                                triggerSnapFeedback(cur.id)
+                            }
+                            recordPlacedHistory(merged)
+                            true
+                        }
+                    }
+                    Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown -> {
+                        val cur = pieces.firstOrNull { it.id == selectedPieceId && !it.inTray && !it.isPlaced }
+                        if (!tvGrabbedPiece || cur == null) {
+                            false
+                        } else {
+                            val stepX = when (keyEvent.key) {
+                                Key.DirectionLeft -> -cellW * 0.25f
+                                Key.DirectionRight -> cellW * 0.25f
+                                else -> 0f
+                            }
+                            val stepY = when (keyEvent.key) {
+                                Key.DirectionUp -> -cellH * 0.25f
+                                Key.DirectionDown -> cellH * 0.25f
+                                else -> 0f
+                            }
+                            val cluster = clusterIdsFor(cur.id, pieces)
+                            val moved = pieces.map { p ->
+                                if (p.id in cluster) {
+                                    p.copy(
+                                        boardX = (p.boardX + stepX).coerceIn(-cellW * 1.5f, boardWidth + cellW * 0.5f),
+                                        boardY = (p.boardY + stepY).coerceIn(-cellH * 1.5f, boardHeight + cellH * 0.5f)
+                                    )
+                                } else p
+                            }
+                            val (merged, flashedIds) = PuzzleEngine.snapAndMergeGroups(
+                                pieces = moved,
+                                movedIds = cluster,
+                                cellW = cellW,
+                                cellH = cellH,
+                                toleranceFraction = snapTolerance
+                            )
+                            pieces = merged
+                            if (flashedIds.isNotEmpty()) {
+                                tvGrabbedPiece = false
+                                triggerSnapFeedback(cur.id)
+                            }
+                            recordPlacedHistory(merged)
+                            true
+                        }
+                    }
+                    else -> false
+                }
+            }
+    ) {
+        val useSideTray = maxWidth >= 560.dp || isTvMode
         var showTopBarOnDesktop by remember { mutableStateOf(false) }
 
         Scaffold(
@@ -840,6 +964,18 @@ fun PuzzleGameScreen(
                                 )
                             }
 
+                            LocalFullscreenController.current?.let { fullscreen ->
+                                IconButton(
+                                    onClick = fullscreen.onToggle,
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (fullscreen.isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                        contentDescription = if (fullscreen.isFullscreen) "Salir de pantalla completa" else "Pantalla completa",
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
+                            }
                             Surface(
                                 onClick = { triggerHintOrPrompt() },
                                 shape = RoundedCornerShape(18.dp),
@@ -1161,13 +1297,7 @@ fun PuzzleGameScreen(
                         .onGloballyPositioned { boardRootPos = it.positionInRoot() }
                         .onSizeChanged { newSize ->
                             canvasSize = newSize
-                            if (newSize.width > 0 && newSize.height > 0) {
-                                val isLandscapeNow = newSize.width > newSize.height
-                                val orientationChanged = lastOrientationLandscape != null && lastOrientationLandscape != isLandscapeNow
-                                if (!userCustomizedView || orientationChanged) {
-                                    fitBoardToViewport(newSize)
-                                }
-                            }
+                            handleViewportResize(newSize)
                         }
                     .pointerInput(Unit) {
                         awaitEachGesture {
@@ -1866,24 +1996,57 @@ fun PuzzleGameScreen(
                                             .clickable { showReferenceLid = !showReferenceLid }
                                             .padding(horizontal = 4.dp, vertical = 2.dp)
                                     )
-                                    Text(
-                                        text = "🎨 ${strings.sortColorLabel}",
-                                        color = MaterialTheme.colorScheme.secondary,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
                                         modifier = Modifier
                                             .clickable { sortAllBoxesByColor() }
                                             .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    )
-                                    Text(
-                                        text = "Menú ▾",
-                                        color = MaterialTheme.colorScheme.primary,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Palette,
+                                            contentDescription = strings.sortColorLabel,
+                                            tint = MaterialTheme.colorScheme.secondary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = strings.sortColorLabel,
+                                            color = MaterialTheme.colorScheme.secondary,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                    LocalFullscreenController.current?.let { fullscreen ->
+                                        Icon(
+                                            imageVector = if (fullscreen.isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                            contentDescription = if (fullscreen.isFullscreen) "Salir de pantalla completa" else "Pantalla completa",
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier
+                                                .size(20.dp)
+                                                .clickable(onClick = fullscreen.onToggle)
+                                                .padding(2.dp)
+                                        )
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                                         modifier = Modifier
                                             .clickable { showTopBarOnDesktop = true }
                                             .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    )
+                                    ) {
+                                        Text(
+                                            text = "Menú",
+                                            color = MaterialTheme.colorScheme.primary,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Default.KeyboardArrowDown,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
                                 }
                             } else {
                                 Column(modifier = Modifier.widthIn(max = 980.dp)) {
@@ -2067,11 +2230,21 @@ fun PuzzleGameScreen(
                                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
                                             border = BorderStroke(1.dp, Color(0xFFCBD5E1))
                                         ) {
-                                            Text(
-                                                text = "Ocultar ▴",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                            ) {
+                                                Text(
+                                                    text = "Ocultar",
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                                Icon(
+                                                    imageVector = Icons.Default.KeyboardArrowUp,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                            }
                                         }
                                     }
                                     LinearProgressIndicator(
