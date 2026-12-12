@@ -3,36 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>EdgeFirst Puzzle — Play Online</title>
+    <title>EdgeFirst Puzzle — Play Online (Ad-free Desktop & Web)</title>
     <link rel="icon" type="image/png" href="../favicon.png">
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3288877800415312" crossorigin="anonymous"></script>
-    <script>
-        window.adsbygoogle = window.adsbygoogle || [];
-        var adBreak = adConfig = function(o) { adsbygoogle.push(o); };
-        window.__edgeFirstAdConfig = function(soundOn) {
-            try {
-                adConfig({
-                    preloadAdBreaks: 'on',
-                    sound: soundOn ? 'on' : 'off'
-                });
-            } catch (e) {}
-        };
-        window.__edgeFirstShowInterstitial = function(placementName) {
-            try {
-                adBreak({
-                    type: 'next',
-                    name: placementName || 'puzzle-transition',
-                    beforeAd: function() { window.__edgeFirstAdActive = true; },
-                    afterAd: function() { window.__edgeFirstAdActive = false; },
-                    adBreakDone: function(info) {
-                        window.__edgeFirstAdActive = false;
-                        window.__edgeFirstLastAdStatus = (info && info.breakStatus) ? info.breakStatus : 'done';
-                    }
-                });
-            } catch (e) {}
-        };
-        window.__edgeFirstAdConfig(true);
-    </script>
     <link rel="preload" href="composeApp.wasm" as="fetch" crossorigin="anonymous">
     <link rel="preload" href="skiko.wasm" as="fetch" crossorigin="anonymous">
     <style>
@@ -99,7 +71,7 @@
         if (typeof WebAssembly !== 'object' || typeof WebAssembly.instantiateStreaming !== 'function') {
             showBootError('Your browser does not support WebAssembly GC required for the Web edition. Please update Chrome, Edge, or Firefox.');
         } else {
-            import('./composeApp.mjs?v=25').catch((err) => {
+            import('./composeApp.mjs?v=28').catch((err) => {
                 console.error('EdgeFirst Puzzle Web boot failed:', err);
                 const detail = err && err.message ? err.message : String(err);
                 showBootError('Browser failed to load WebAssembly module (' + detail + '). Try updating your browser or reloading.');

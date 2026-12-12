@@ -9,4 +9,6 @@ actual object PlatformQrBridge {
     }
 
     actual fun consumePendingIncomingPairCode(): String? = null
+
+    actual fun consumeAutoOpenQrRequest(): Boolean = false
 }

@@ -1,6 +1,28 @@
 package com.example.puzzle
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -11,7 +33,20 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.painterResource
+import puzzle.composeapp.generated.resources.Res
+import puzzle.composeapp.generated.resources.app_logo_icon
 import com.example.puzzle.data.DailyChallengeInfo
 import com.example.puzzle.data.DeviceSyncRepository
 import com.example.puzzle.data.OnlineRoomState
@@ -85,7 +120,8 @@ fun PuzzleApp(
     externalProSignal: Int = 0,
     externalPairSignal: Int = 0,
     externalOpenQrSignal: Int = 0,
-    externalOpenProSignal: Int = 0
+    externalOpenProSignal: Int = 0,
+    showSplash: Boolean = false
 ) {
     var appLanguage by remember { mutableStateOf(AppLanguage.fromCode(GameSaveRepository.loadLanguageCode())) }
     var soundEnabled by remember { mutableStateOf(GameSaveRepository.loadSoundEnabled()) }
@@ -193,7 +229,16 @@ fun PuzzleApp(
             }
         }
 
+        var splashVisible by remember { mutableStateOf(showSplash && externalPairSignal == 0) }
+        LaunchedEffect(splashVisible) {
+            if (splashVisible) {
+                delay(1150L)
+                splashVisible = false
+            }
+        }
+
         val currentSession = activeGame
+        Box(modifier = Modifier.fillMaxSize()) {
         if (currentSession == null) {
             GalleryScreen(
                 isPro = isPro,
@@ -339,6 +384,109 @@ fun PuzzleApp(
                 }
             )
         }
+        AnimatedVisibility(
+            visible = splashVisible,
+            exit = fadeOut(animationSpec = tween(durationMillis = 360))
+        ) {
+            EdgeFirstSplashOverlay(
+                appTitle = strings.appTitle,
+                onDismiss = { splashVisible = false }
+            )
+        }
+        }
+        }
+    }
+}
+
+@Composable
+private fun EdgeFirstSplashOverlay(
+    appTitle: String,
+    onDismiss: () -> Unit
+) {
+    val logoScale = remember { Animatable(0.76f) }
+    val textAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        logoScale.animateTo(
+            targetValue = 1.0f,
+            animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing)
+        )
+        textAlpha.animateTo(
+            targetValue = 1.0f,
+            animationSpec = tween(durationMillis = 420)
+        )
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF1E3A8A),
+                        Color(0xFF0E1E46),
+                        Color(0xFF070D1F)
+                    )
+                )
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 24.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(34.dp),
+                shadowElevation = 20.dp,
+                border = BorderStroke(2.dp, Color(0xFFFDE68A).copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .size(152.dp)
+                    .scale(logoScale.value)
+            ) {
+                Image(
+                    painter = painterResource(Res.drawable.app_logo_icon),
+                    contentDescription = appTitle,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Spacer(Modifier.height(26.dp))
+            Text(
+                text = appTitle,
+                fontSize = 31.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = (-0.5).sp,
+                color = Color(0xFFFFF3C4),
+                modifier = Modifier.alpha(textAlpha.value)
+            )
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .width(72.dp)
+                    .height(3.dp)
+                    .alpha(textAlpha.value)
+                    .background(
+                        Brush.horizontalGradient(
+                            colors = listOf(Color(0xFFFBBF24), Color(0xFF38BDF8))
+                        ),
+                        shape = RoundedCornerShape(2.dp)
+                    )
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "ART & KIDS JIGSAW STUDIO",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.2.sp,
+                color = Color(0xFF93C5FD),
+                modifier = Modifier.alpha(textAlpha.value)
+            )
         }
     }
 }

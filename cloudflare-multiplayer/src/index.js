@@ -124,6 +124,8 @@ export class PuzzleRoomDO extends DurableObject {
         totalPieces,
         status: "waiting",
         winner: null,
+        chatEnabled: body.chatEnabled !== false,
+        chatMessages: [],
         createdAt: now,
         updatedAt: now,
         host: {
@@ -300,6 +302,38 @@ export class PuzzleRoomDO extends DurableObject {
       return jsonResponse({ ok: true, room });
     }
 
+    if (request.method === "POST" && path === "/chat") {
+      const room = await this.ctx.storage.get("room");
+      if (!room) {
+        return jsonResponse({ ok: false, error: "Sala no encontrada" }, 404);
+      }
+      if (room.chatEnabled === false) {
+        return jsonResponse({ ok: false, error: "El chat está desactivado en esta sala" }, 403);
+      }
+      const body = await request.json();
+      const text = String(body.text || "").trim().slice(0, 220);
+      if (!text) {
+        return jsonResponse({ ok: false, error: "Mensaje vacío" }, 400);
+      }
+      const now = Date.now();
+      const senderId = String(body.senderId || "host").slice(0, 24);
+      const senderName = String(body.senderName || "Jugador").trim().slice(0, 24) || "Jugador";
+      if (!Array.isArray(room.chatMessages)) room.chatMessages = [];
+      room.chatMessages.push({
+        id: `${now}_${Math.floor(Math.random() * 10000)}`,
+        senderId,
+        senderName,
+        text,
+        ts: now,
+      });
+      if (room.chatMessages.length > 40) {
+        room.chatMessages = room.chatMessages.slice(-40);
+      }
+      room.updatedAt = now;
+      await this.ctx.storage.put("room", room);
+      return jsonResponse({ ok: true, room });
+    }
+
     if (request.method === "GET" && path === "/state") {
       const room = await this.ctx.storage.get("room");
       if (!room) {
@@ -321,7 +355,7 @@ export class PuzzleRoomDO extends DurableObject {
         dateKey: daily.dateKey,
         seed: daily.seed,
         paintingIndex: daily.seed % 1000,
-        difficultyId: "36",
+        difficultyId: "100",
         leaderboard: (daily.leaderboard || []).slice(0, 20),
       });
     }
@@ -332,7 +366,7 @@ export class PuzzleRoomDO extends DurableObject {
       const seed = Number(body.seed) || hashDateSeed(dateKey);
       const playerName = String(body.playerName || "Jugador").trim().slice(0, 24) || "Jugador";
       const elapsedSeconds = Math.max(1, Math.round(Number(body.elapsedSeconds) || 0));
-      const pieces = Math.max(4, Math.round(Number(body.pieces) || 36));
+      const pieces = Math.max(4, Math.round(Number(body.pieces) || 100));
       const now = Date.now();
 
       let daily = await this.ctx.storage.get("daily");
@@ -642,6 +676,16 @@ export default {
       const code = progressMatch[1].toUpperCase();
       const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
       return stub.fetch("https://room/progress", {
+        method: "POST",
+        body: await request.text(),
+      });
+    }
+
+    const chatMatch = path.match(/^\/api\/rooms\/([A-Z0-9]+)\/chat$/i);
+    if (request.method === "POST" && chatMatch) {
+      const code = chatMatch[1].toUpperCase();
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(code));
+      return stub.fetch("https://room/chat", {
         method: "POST",
         body: await request.text(),
       });

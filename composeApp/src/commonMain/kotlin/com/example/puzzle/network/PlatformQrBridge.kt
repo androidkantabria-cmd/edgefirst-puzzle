@@ -5,4 +5,5 @@ expect object PlatformQrBridge {
     val canScanQrWithCamera: Boolean
     fun launchQrScanner(onResult: (String?) -> Unit)
     fun consumePendingIncomingPairCode(): String?
+    fun consumeAutoOpenQrRequest(): Boolean
 }

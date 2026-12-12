@@ -27,4 +27,6 @@ actual object PlatformQrBridge {
         AndroidQrHost.pendingPairUriOrCode = null
         return DeviceSyncRepository.extractPairCodeFromInput(raw)
     }
+
+    actual fun consumeAutoOpenQrRequest(): Boolean = false
 }

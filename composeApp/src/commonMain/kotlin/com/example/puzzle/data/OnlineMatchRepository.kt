@@ -23,6 +23,14 @@ data class CoopPlayerState(
     val activeY: Float
 )
 
+data class OnlineChatMessage(
+    val id: String,
+    val senderId: String,
+    val senderName: String,
+    val text: String,
+    val ts: Long
+)
+
 data class OnlineRoomState(
     val roomCode: String,
     val role: String,
@@ -42,7 +50,9 @@ data class OnlineRoomState(
     val guest: OnlinePlayerState?,
     val placedPieceIds: Set<Int> = emptySet(),
     val players: List<CoopPlayerState> = emptyList(),
-    val myPlayerId: String = "host"
+    val myPlayerId: String = "host",
+    val chatEnabled: Boolean = true,
+    val chatMessages: List<OnlineChatMessage> = emptyList()
 ) {
     val opponent: OnlinePlayerState?
         get() = if (role == "host") guest else host
@@ -112,7 +122,8 @@ object OnlineMatchRepository {
         difficulty: DifficultyLevel,
         isPublic: Boolean,
         mode: String = "versus",
-        cutStyle: CutStyle = CutStyle.CLASSIC
+        cutStyle: CutStyle = CutStyle.CLASSIC,
+        chatEnabled: Boolean = true
     ): String {
         val imageUrl = painting.imageUrl ?: painting.thumbnailUrl ?: ""
         return """{
@@ -120,6 +131,7 @@ object OnlineMatchRepository {
             "isPublic": $isPublic,
             "mode": ${jsonEscape(mode)},
             "cutStyle": ${jsonEscape(cutStyle.id)},
+            "chatEnabled": $chatEnabled,
             "paintingId": ${jsonEscape(painting.id)},
             "paintingTitle": ${jsonEscape(painting.title)},
             "paintingImageUrl": ${jsonEscape(imageUrl)},
@@ -135,9 +147,10 @@ object OnlineMatchRepository {
         difficulty: DifficultyLevel,
         isPublic: Boolean = false,
         mode: String = "versus",
-        cutStyle: CutStyle = CutStyle.CLASSIC
+        cutStyle: CutStyle = CutStyle.CLASSIC,
+        chatEnabled: Boolean = true
     ): OnlineMatchResult {
-        val body = buildRoomRequestJson(playerName, painting, difficulty, isPublic, mode, cutStyle)
+        val body = buildRoomRequestJson(playerName, painting, difficulty, isPublic, mode, cutStyle, chatEnabled)
         val raw = httpPostJson("${serverBaseUrl.trimEnd('/')}/api/rooms/create", body)
             ?: return OnlineMatchResult(error = "Sin conexión con el servidor online.")
         return parseMatchResult(raw, fallbackRole = "host")
@@ -155,9 +168,10 @@ object OnlineMatchRepository {
     suspend fun findMatch(
         playerName: String,
         painting: Painting,
-        difficulty: DifficultyLevel
+        difficulty: DifficultyLevel,
+        chatEnabled: Boolean = true
     ): OnlineMatchResult {
-        val body = buildRoomRequestJson(playerName, painting, difficulty, isPublic = true)
+        val body = buildRoomRequestJson(playerName, painting, difficulty, isPublic = true, chatEnabled = chatEnabled)
         val raw = httpPostJson("${serverBaseUrl.trimEnd('/')}/api/matchmaking", body)
             ?: return OnlineMatchResult(error = "Sin conexión con el servidor de matchmaking.")
         return parseMatchResult(raw, fallbackRole = "host")
@@ -206,6 +220,20 @@ object OnlineMatchRepository {
         return parseMatchResult(raw, fallbackRole = myRole).room
     }
 
+    suspend fun sendChatMessage(
+        roomCode: String,
+        senderId: String,
+        senderName: String,
+        text: String
+    ): OnlineRoomState? {
+        val clean = text.trim().take(220)
+        if (clean.isEmpty()) return null
+        val body = """{"senderId": ${jsonEscape(senderId)}, "senderName": ${jsonEscape(senderName.ifBlank { "Jugador" })}, "text": ${jsonEscape(clean)}}"""
+        val raw = httpPostJson("${serverBaseUrl.trimEnd('/')}/api/rooms/${roomCode.trim().uppercase()}/chat", body)
+            ?: return null
+        return parseMatchResult(raw, fallbackRole = senderId).room
+    }
+
     @Suppress("UNCHECKED_CAST")
     suspend fun fetchDailyChallenge(): DailyChallengeInfo? {
         val raw = httpGetText("${serverBaseUrl.trimEnd('/')}/api/daily/today") ?: return null
@@ -214,7 +242,7 @@ object OnlineMatchRepository {
         val dateKey = (root["dateKey"] as? String).orEmpty()
         val seed = (root["seed"] as? Number)?.toInt() ?: 20261210
         val paintingIndex = (root["paintingIndex"] as? Number)?.toInt() ?: 0
-        val difficultyId = (root["difficultyId"] as? String) ?: "36"
+        val difficultyId = (root["difficultyId"] as? String) ?: "100"
         val leaderboard = parseDailyLeaderboard(root["leaderboard"] as? List<Any?>)
         return DailyChallengeInfo(
             dateKey = dateKey,
@@ -305,7 +333,7 @@ object OnlineMatchRepository {
             DailyScoreEntry(
                 playerName = (m["playerName"] as? String) ?: "Jugador",
                 elapsedSeconds = (m["elapsedSeconds"] as? Number)?.toInt() ?: 0,
-                pieces = (m["pieces"] as? Number)?.toInt() ?: 36
+                pieces = (m["pieces"] as? Number)?.toInt() ?: 100
             )
         }
     }
@@ -350,6 +378,20 @@ object OnlineMatchRepository {
             )
         } ?: emptyList()
 
+        val chatMessagesRaw = map["chatMessages"] as? List<Any?>
+        val chatMessages = chatMessagesRaw?.mapNotNull { item ->
+            val cm = item as? Map<String, Any?> ?: return@mapNotNull null
+            val txt = (cm["text"] as? String).orEmpty()
+            if (txt.isBlank()) return@mapNotNull null
+            OnlineChatMessage(
+                id = (cm["id"] as? String).orEmpty(),
+                senderId = (cm["senderId"] as? String) ?: "host",
+                senderName = (cm["senderName"] as? String)?.takeIf { it.isNotBlank() } ?: "Jugador",
+                text = txt,
+                ts = (cm["ts"] as? Number)?.toLong() ?: 0L
+            )
+        } ?: emptyList()
+
         return OnlineRoomState(
             roomCode = (map["roomCode"] as? String).orEmpty(),
             role = role,
@@ -369,7 +411,9 @@ object OnlineMatchRepository {
             guest = guestMap?.let { parsePlayer(it, "Jugador 2") },
             placedPieceIds = placedIds,
             players = players,
-            myPlayerId = myPlayerId
+            myPlayerId = myPlayerId,
+            chatEnabled = (map["chatEnabled"] as? Boolean) ?: true,
+            chatMessages = chatMessages
         )
     }
 

@@ -89,12 +89,16 @@ class MainActivity : ComponentActivity() {
             loadInterstitialAd()
         }
         enableEdgeToEdge()
+        val showInitialSplash = savedInstanceState == null && externalPairSignal == 0
         setContent {
             CompositionLocalProvider(
                 LocalShowInterstitialAd provides { showInterstitialIfReady(waitIfLoading = false) },
                 LocalShowQrInterstitialAd provides { showInterstitialIfReady(waitIfLoading = true) }
             ) {
-                PuzzleApp(externalPairSignal = externalPairSignal)
+                PuzzleApp(
+                    externalPairSignal = externalPairSignal,
+                    showSplash = showInitialSplash
+                )
             }
         }
     }
@@ -149,6 +153,12 @@ class MainActivity : ComponentActivity() {
         Log.i("MuseoAds", "Showing interstitial ad")
         recordAdStatus("showInterstitialIfReady -> ad.show()")
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdShowedFullScreenContent() {
+                recordAdStatus("onAdShowedFullScreenContent -> preloading next")
+                interstitialAd = null
+                loadInterstitialAd()
+            }
+
             override fun onAdDismissedFullScreenContent() {
                 recordAdStatus("onAdDismissedFullScreenContent")
                 interstitialAd = null

@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -85,6 +86,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -116,6 +118,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -128,6 +131,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.example.puzzle.LocalFullscreenController
 import com.example.puzzle.LocalShowInterstitialAd
+import com.example.puzzle.LocalShowQrInterstitialAd
 import com.example.puzzle.audio.PlatformSound
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.DailyScoreResult
@@ -250,15 +254,11 @@ fun PuzzleGameScreen(
         }
     }
 
-    // Viewport pan & zoom
+    // Viewport pan & zoom (keep natural aspect ratio stable across Portrait <-> Landscape rotations)
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val boardWidth = 1000f
-    val boardHeight = remember(imageBitmap, canvasSize) {
-        if (canvasSize.width > canvasSize.height && canvasSize.width > 0 && canvasSize.height > 0) {
-            (1000f * canvasSize.height.toFloat() / canvasSize.width.toFloat()).coerceIn(360f, 1600f)
-        } else {
-            (1000f * imageBitmap.height.toFloat() / imageBitmap.width.toFloat()).coerceIn(500f, 1600f)
-        }
+    val boardHeight = remember(imageBitmap) {
+        (1000f * imageBitmap.height.toFloat() / imageBitmap.width.toFloat()).coerceIn(500f, 1500f)
     }
     val (cropSrcOffset, cropSrcSize) = remember(imageBitmap, boardWidth, boardHeight) {
         val targetRatio = boardWidth / boardHeight
@@ -440,8 +440,16 @@ fun PuzzleGameScreen(
         }
     }
 
+    var completionAdShown by remember(painting.id, difficulty.id, puzzleSeed) { mutableStateOf(false) }
+    val showInterstitialAd = LocalShowInterstitialAd.current
+    val showBlockingAd = LocalShowQrInterstitialAd.current ?: showInterstitialAd
+
     LaunchedEffect(isCompleted) {
         if (isCompleted) {
+            if (!isPro && !completionAdShown) {
+                completionAdShown = true
+                showBlockingAd?.invoke()
+            }
             onPuzzleCompleted(painting.id)
             if (soundEnabled) PlatformSound.playComplete()
             if (dailyDateKey != null) {
@@ -457,8 +465,19 @@ fun PuzzleGameScreen(
     }
 
     var liveOnlineRoom by remember(onlineRoom?.roomCode) { mutableStateOf(onlineRoom) }
+    var showRoomChat by remember(onlineRoom?.roomCode) { mutableStateOf(false) }
+    var chatDraft by remember(onlineRoom?.roomCode) { mutableStateOf("") }
+    var isSendingChat by remember(onlineRoom?.roomCode) { mutableStateOf(false) }
+    var seenChatCount by remember(onlineRoom?.roomCode) {
+        mutableIntStateOf(onlineRoom?.chatMessages?.size ?: 0)
+    }
     var syncedCoopPlaced by remember(onlineRoom?.roomCode) {
         mutableStateOf(onlineRoom?.placedPieceIds ?: emptySet())
+    }
+    LaunchedEffect(showRoomChat, liveOnlineRoom?.chatMessages?.size) {
+        if (showRoomChat) {
+            seenChatCount = liveOnlineRoom?.chatMessages?.size ?: seenChatCount
+        }
     }
 
     fun applyCoopRemoteState(updated: OnlineRoomState) {
@@ -553,35 +572,47 @@ fun PuzzleGameScreen(
         }
     }
 
-    // Auto-rescale board cleanly whenever canvasSize changes unless user manually zoomed/panned
+    // Auto-rescale board cleanly whenever canvasSize changes or orientation flips Portrait <-> Landscape
     var userCustomizedView by remember(painting.id, difficulty.id) { mutableStateOf(false) }
-    LaunchedEffect(canvasSize) {
-        if (!userCustomizedView && canvasSize.width > 0 && canvasSize.height > 0) {
-            val fitScale = min(
-                canvasSize.width / boardWidth,
-                canvasSize.height / boardHeight
-            )
-            zoom = fitScale.coerceIn(0.25f, 3.0f)
-            panOffset = Offset(
-                (canvasSize.width - boardWidth * zoom) / 2f,
-                (canvasSize.height - boardHeight * zoom) / 2f
-            )
+    var lastOrientationLandscape by remember { mutableStateOf<Boolean?>(null) }
+
+    fun fitBoardToViewport(size: IntSize) {
+        if (size.width <= 0 || size.height <= 0) return
+        val totalW = boardWidth + 44f
+        val totalH = boardHeight + 44f
+        val fitScale = min(
+            size.width / totalW,
+            size.height / totalH
+        ) * 0.94f
+        zoom = fitScale.coerceIn(0.20f, 3.0f)
+        panOffset = Offset(
+            (size.width - boardWidth * zoom) / 2f,
+            (size.height - boardHeight * zoom) / 2f
+        )
+    }
+
+    LaunchedEffect(canvasSize, boardHeight) {
+        if (canvasSize.width > 0 && canvasSize.height > 0) {
+            val isLandscapeNow = canvasSize.width > canvasSize.height
+            val orientationChanged = lastOrientationLandscape != null && lastOrientationLandscape != isLandscapeNow
+            lastOrientationLandscape = isLandscapeNow
+            if (orientationChanged) {
+                userCustomizedView = false
+                zoomBarOffset = Offset.Zero
+                menuBarOffset = Offset.Zero
+                dockOffset = Offset.Zero
+                openTrayOffset = Offset.Zero
+                lidOffset = Offset(20f, 70f)
+            }
+            if (!userCustomizedView || orientationChanged) {
+                fitBoardToViewport(canvasSize)
+            }
         }
     }
 
     fun resetView() {
         userCustomizedView = false
-        if (canvasSize.width > 0 && canvasSize.height > 0) {
-            val fitScale = min(
-                canvasSize.width / boardWidth,
-                canvasSize.height / boardHeight
-            )
-            zoom = fitScale.coerceIn(0.25f, 3.0f)
-            panOffset = Offset(
-                (canvasSize.width - boardWidth * zoom) / 2f,
-                (canvasSize.height - boardHeight * zoom) / 2f
-            )
-        }
+        fitBoardToViewport(canvasSize)
     }
 
     fun bringPiecesToBoard(pieceIds: Set<Int>) {
@@ -733,12 +764,10 @@ fun PuzzleGameScreen(
         recordPlacedHistory(updated)
     }
 
-    val showInterstitialAd = LocalShowInterstitialAd.current
-
     fun triggerHintOrPrompt() {
         if (onConsumeHint()) {
             applyHint()
-            if (!isPro) showInterstitialAd?.invoke()
+            if (!isPro) showBlockingAd?.invoke()
         } else {
             showHintProPrompt = true
         }
@@ -757,7 +786,7 @@ fun PuzzleGameScreen(
                 )
             )
         }
-        if (!isPro) showInterstitialAd?.invoke()
+        if (!isPro && !completionAdShown) showBlockingAd?.invoke()
         onBack()
     }
 
@@ -772,244 +801,233 @@ fun PuzzleGameScreen(
         Scaffold(
         topBar = {
             if (!useSideTray) {
-            Surface(
-                color = MaterialTheme.colorScheme.surface,
-                tonalElevation = 3.dp
-            ) {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 6.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(onClick = { exitPuzzle() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = painting.title,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "$placedCount / ${pieces.size} piezas · ${formatTime(elapsedSeconds)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 3.dp
+                ) {
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(
+                                onClick = { exitPuzzle() },
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Volver",
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f).padding(end = 6.dp)) {
+                                Text(
+                                    text = painting.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "$placedCount / ${pieces.size} · ${formatTime(elapsedSeconds)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            Surface(
+                                onClick = { triggerHintOrPrompt() },
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.60f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Lightbulb,
+                                        contentDescription = "Pista",
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = if (isPro) "∞" else "$hintsRemaining",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
 
-                        // Piece groups selector in the top bar on wide/desktop screens (mobile keeps groups in bottom tray)
-                        if (useSideTray) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                onClick = { sortAllBoxesByColor() },
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f))
                             ) {
-                                TrayGroupPill(
-                                    label = "Bordes (${pieces.count { it.inTray && it.isEdgePiece }})",
-                                    selected = trayFilter == TrayFilter.EDGES,
-                                    onClick = { trayFilter = TrayFilter.EDGES }
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.Palette,
+                                        contentDescription = strings.sortColorLabel,
+                                        modifier = Modifier.size(15.dp),
+                                        tint = MaterialTheme.colorScheme.secondary
+                                    )
+                                    Text(
+                                        text = strings.sortColorLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                onClick = { showReferenceLid = !showReferenceLid },
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (showReferenceLid) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (showReferenceLid) MaterialTheme.colorScheme.primary else Color(0xFF334155)
                                 )
-                                TrayGroupPill(
-                                    label = "Todas (${pieces.count { it.inTray }})",
-                                    selected = trayFilter == TrayFilter.ALL,
-                                    onClick = { trayFilter = TrayFilter.ALL }
-                                )
-                                TrayGroupPill(
-                                    label = "Echar al tablero",
-                                    selected = true,
-                                    onClick = { scatterActiveGroupToBoard() }
-                                )
-                                if (totalPacks > 1) {
-                                    Box {
-                                        TrayGroupPill(
-                                            label = if (trayFilter == TrayFilter.PACK) "Paq. ${selectedPack + 1} ▾" else "Paquetes ▾",
-                                            selected = trayFilter == TrayFilter.PACK,
-                                            onClick = { showGroupsMenu = true }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.PhotoLibrary,
+                                        contentDescription = strings.lidLabel,
+                                        modifier = Modifier.size(15.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = strings.lidLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            Box {
+                                Surface(
+                                    onClick = { showThemeMenu = true },
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                    border = BorderStroke(1.dp, Color(0xFF334155))
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.ColorLens,
+                                            contentDescription = "Fondo",
+                                            modifier = Modifier.size(15.dp),
+                                            tint = MaterialTheme.colorScheme.primary
                                         )
-                                        DropdownMenu(
-                                            expanded = showGroupsMenu,
-                                            onDismissRequest = { showGroupsMenu = false }
-                                        ) {
-                                            for (packIdx in 0 until totalPacks) {
-                                                val remainingInPack = pieces.count { it.inTray && it.packIndex == packIdx }
-                                                DropdownMenuItem(
-                                                    text = { Text("Paquete ${packIdx + 1} ($remainingInPack)") },
-                                                    onClick = {
-                                                        trayFilter = TrayFilter.PACK
-                                                        selectedPack = packIdx
-                                                        showGroupsMenu = false
-                                                    }
-                                                )
+                                        Text(
+                                            text = "Fondo",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                                DropdownMenu(
+                                    expanded = showThemeMenu,
+                                    onDismissRequest = { showThemeMenu = false }
+                                ) {
+                                    DefaultBoardThemes.forEach { theme ->
+                                        DropdownMenuItem(
+                                            text = { Text(theme.name) },
+                                            onClick = {
+                                                boardTheme = theme
+                                                showThemeMenu = false
                                             }
-                                        }
+                                        )
                                     }
                                 }
                             }
-                        }
 
-                        // Sort 5 boxes by real photo color, Reference Box Lid, and Background Theme
-                        Surface(
-                            onClick = { sortAllBoxesByColor() },
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.14f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
-                            modifier = Modifier.padding(horizontal = 2.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(Icons.Default.Palette, contentDescription = strings.sortColorLabel, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.secondary)
-                                Text(strings.sortColorLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.secondary)
-                            }
-                        }
-
-                        Surface(
-                            onClick = { showReferenceLid = !showReferenceLid },
-                            shape = RoundedCornerShape(18.dp),
-                            color = if (showReferenceLid) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                            border = BorderStroke(1.dp, if (showReferenceLid) MaterialTheme.colorScheme.primary else Color(0xFFCBD5E1)),
-                            modifier = Modifier.padding(horizontal = 2.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(Icons.Default.PhotoLibrary, contentDescription = strings.lidLabel, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
-                                Text(strings.lidLabel, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-
-                        // Background theme selector
-                        Box(modifier = Modifier.padding(horizontal = 2.dp)) {
                             Surface(
-                                onClick = { showThemeMenu = true },
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                border = BorderStroke(1.dp, Color(0xFFCBD5E1))
+                                onClick = { showGhost = !showGhost },
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (showGhost) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (showGhost) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else Color(0xFF334155)
+                                )
                             ) {
-                                Box(modifier = Modifier.padding(8.dp)) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
                                     Icon(
-                                        Icons.Default.ColorLens,
-                                        contentDescription = "Fondo",
-                                        modifier = Modifier.size(18.dp),
-                                        tint = MaterialTheme.colorScheme.primary
+                                        imageVector = if (showGhost) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                        contentDescription = "Guía visual",
+                                        modifier = Modifier.size(15.dp),
+                                        tint = if (showGhost) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "Guía",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (showGhost) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
                                     )
                                 }
                             }
-                            DropdownMenu(
-                                expanded = showThemeMenu,
-                                onDismissRequest = { showThemeMenu = false }
-                            ) {
-                                DefaultBoardThemes.forEach { theme ->
-                                    DropdownMenuItem(
-                                        text = { Text(theme.name) },
-                                        onClick = {
-                                            boardTheme = theme
-                                            showThemeMenu = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
 
-                        // Ghost preview toggle
-                        Surface(
-                            onClick = { showGhost = !showGhost },
-                            shape = RoundedCornerShape(18.dp),
-                            color = if (showGhost) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                            border = BorderStroke(
-                                1.dp,
-                                if (showGhost) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else Color(0xFFCBD5E1)
-                            ),
-                            modifier = Modifier.padding(horizontal = 2.dp)
-                        ) {
-                            Box(modifier = Modifier.padding(8.dp)) {
-                                Icon(
-                                    imageVector = if (showGhost) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                    contentDescription = "Guía visual",
-                                    modifier = Modifier.size(18.dp),
-                                    tint = if (showGhost) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        // Hint button (unlimited in Pro, 3 hints with ad per use on Android Free)
-                        Surface(
-                            onClick = { triggerHintOrPrompt() },
-                            shape = RoundedCornerShape(18.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
-                            modifier = Modifier.padding(horizontal = 2.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.Lightbulb,
-                                    contentDescription = "Pista",
-                                    modifier = Modifier.size(17.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                                Text(
-                                    if (isPro) "∞" else "$hintsRemaining",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-
-                        LocalFullscreenController.current?.let { fullscreen ->
                             Surface(
-                                onClick = fullscreen.onToggle,
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                                modifier = Modifier.padding(start = 2.dp)
-                            ) {
-                                Box(modifier = Modifier.padding(8.dp)) {
-                                    Icon(
-                                        imageVector = if (fullscreen.isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                                        contentDescription = if (fullscreen.isFullscreen) "Salir de pantalla completa" else "Pantalla completa",
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                        if (useSideTray) {
-                            Surface(
-                                onClick = { showTopBarOnDesktop = false },
-                                shape = RoundedCornerShape(18.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                                border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                                modifier = Modifier.padding(start = 4.dp)
+                                onClick = { scatterActiveGroupToBoard() },
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                border = BorderStroke(1.dp, Color(0xFF334155))
                             ) {
                                 Text(
-                                    text = "Ocultar barra",
+                                    text = "Echar piezas",
                                     style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
                                 )
                             }
                         }
+
+                        LinearProgressIndicator(
+                            progress = { if (pieces.isEmpty()) 0f else placedCount.toFloat() / pieces.size },
+                            modifier = Modifier.fillMaxWidth().height(3.dp)
+                        )
                     }
-                    LinearProgressIndicator(
-                        progress = { if (pieces.isEmpty()) 0f else placedCount.toFloat() / pieces.size },
-                        modifier = Modifier.fillMaxWidth().height(3.dp)
-                    )
                 }
-            }
             }
         }
     ) { innerPadding ->
@@ -1110,51 +1128,6 @@ fun PuzzleGameScreen(
                     }
                 }
         ) {
-            liveOnlineRoom?.let { room ->
-                val opp = room.opponent
-                val winnerText = when {
-                    room.winner == "coop" -> "🤝 ¡Puzzle completado en equipo!"
-                    room.winner != null && room.winner == room.role -> "🏆 ¡Has ganado!"
-                    room.winner != null -> "🏁 Ganó ${opp?.name ?: "el rival"}"
-                    else -> null
-                }
-                Surface(
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f)),
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text(
-                            text = if (room.mode == "coop") "🤝 Sala ${room.roomCode}" else "Sala ${room.roomCode}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                        Text(
-                            text = if (winnerText != null) {
-                                winnerText
-                            } else if (room.mode == "coop") {
-                                val names = room.players.joinToString(" · ") { "${it.name} (${it.placedCount})" }
-                                "${placedCount}/${pieces.size} · ${names.ifBlank { strings.waitingPlayersLabel }}"
-                            } else if (opp == null) {
-                                "Esperando rival..."
-                            } else {
-                                "Tú $placedCount/${pieces.size} · ${opp.name} ${opp.placedCount}/${room.totalPieces}"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
             val boardArea: @Composable (Modifier) -> Unit = { boardModifier ->
                 val currentPieces by rememberUpdatedState(pieces)
                 val currentZoom by rememberUpdatedState(zoom)
@@ -1188,16 +1161,12 @@ fun PuzzleGameScreen(
                         .onGloballyPositioned { boardRootPos = it.positionInRoot() }
                         .onSizeChanged { newSize ->
                             canvasSize = newSize
-                            if (!userCustomizedView && newSize.width > 0 && newSize.height > 0) {
-                                val fitScale = min(
-                                    newSize.width / boardWidth,
-                                    newSize.height / boardHeight
-                                )
-                                zoom = fitScale.coerceIn(0.25f, 3.0f)
-                                 panOffset = Offset(
-                                    (newSize.width - boardWidth * zoom) / 2f,
-                                    (newSize.height - boardHeight * zoom) / 2f
-                                )
+                            if (newSize.width > 0 && newSize.height > 0) {
+                                val isLandscapeNow = newSize.width > newSize.height
+                                val orientationChanged = lastOrientationLandscape != null && lastOrientationLandscape != isLandscapeNow
+                                if (!userCustomizedView || orientationChanged) {
+                                    fitBoardToViewport(newSize)
+                                }
                             }
                         }
                     .pointerInput(Unit) {
@@ -1567,7 +1536,9 @@ fun PuzzleGameScreen(
                     }
                 }
 
-                // Draggable Zoom & Magnifier controls overlay (handy on Desktop & for 1000-piece puzzles)
+                // Draggable Zoom & Magnifier controls overlay (smooth touch-drag from anywhere on pill)
+                var zoomBarSize by remember { mutableStateOf(IntSize.Zero) }
+                var zoomBarCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
                 Surface(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                     shape = RoundedCornerShape(24.dp),
@@ -1577,16 +1548,47 @@ fun PuzzleGameScreen(
                         .align(Alignment.TopEnd)
                         .padding(10.dp)
                         .offset { IntOffset(zoomBarOffset.x.roundToInt(), zoomBarOffset.y.roundToInt()) }
-                        .onGloballyPositioned { zoomBarBounds = it.boundsInRoot() }
+                        .onSizeChanged { zoomBarSize = it }
+                        .onGloballyPositioned {
+                            zoomBarCoords = it
+                            zoomBarBounds = it.boundsInRoot()
+                        }
                         .pointerInput(Unit) {
-                            detectDragGestures { change, dragAmount ->
-                                change.consume()
-                                val minLeft = -(containerSize.width - 210).coerceAtLeast(120).toFloat()
-                                val maxDown = (containerSize.height - 80).coerceAtLeast(120).toFloat()
-                                zoomBarOffset = Offset(
-                                    x = (zoomBarOffset.x + dragAmount.x).coerceIn(minLeft, 0f),
-                                    y = (zoomBarOffset.y + dragAmount.y).coerceIn(0f, maxDown)
-                                )
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                val touchSlop = viewConfiguration.touchSlop
+                                val startRoot = zoomBarCoords?.localToRoot(down.position) ?: down.position
+                                var prevRoot = startRoot
+                                var draggingBar = false
+
+                                while (true) {
+                                    val ev = awaitPointerEvent(pass = PointerEventPass.Initial)
+                                    val ptr = ev.changes.firstOrNull { it.id == down.id }
+                                        ?: ev.changes.firstOrNull()
+                                        ?: break
+                                    val currRoot = zoomBarCoords?.localToRoot(ptr.position) ?: ptr.position
+                                    if (!ptr.pressed) {
+                                        if (draggingBar) ptr.consume()
+                                        break
+                                    }
+                                    if (!draggingBar) {
+                                        if ((currRoot - startRoot).getDistance() > touchSlop * 0.75f) {
+                                            draggingBar = true
+                                            prevRoot = currRoot
+                                            ptr.consume()
+                                        }
+                                    } else {
+                                        ptr.consume()
+                                        val delta = currRoot - prevRoot
+                                        prevRoot = currRoot
+                                        val minLeft = -((canvasSize.width - zoomBarSize.width - 20).coerceAtLeast(0)).toFloat()
+                                        val maxDown = ((canvasSize.height - zoomBarSize.height - 20).coerceAtLeast(0)).toFloat()
+                                        zoomBarOffset = Offset(
+                                            x = (zoomBarOffset.x + delta.x).coerceIn(minLeft, 0f),
+                                            y = (zoomBarOffset.y + delta.y).coerceIn(0f, maxDown)
+                                        )
+                                    }
+                                }
                             }
                         }
                 ) {
@@ -2349,6 +2351,198 @@ fun PuzzleGameScreen(
                 }
             }
 
+            liveOnlineRoom?.let { room ->
+                val opp = room.opponent
+                val winnerText = when {
+                    room.winner == "coop" -> "🤝 ¡Puzzle completado en equipo!"
+                    room.winner != null && room.winner == room.role -> "🏆 ¡Has ganado!"
+                    room.winner != null -> "🏁 Ganó ${opp?.name ?: "el rival"}"
+                    else -> null
+                }
+                val unreadChat = (room.chatMessages.size - seenChatCount).coerceAtLeast(0)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 6.dp, start = 10.dp, end = 10.dp)
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f)),
+                        shadowElevation = 4.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (room.mode == "coop") "🤝 Sala ${room.roomCode}" else "Sala ${room.roomCode}",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            Text(
+                                text = if (winnerText != null) {
+                                    winnerText
+                                } else if (room.mode == "coop") {
+                                    val names = room.players.joinToString(" · ") { "${it.name} (${it.placedCount})" }
+                                    "${placedCount}/${pieces.size} · ${names.ifBlank { strings.waitingPlayersLabel }}"
+                                } else if (opp == null) {
+                                    "Esperando rival..."
+                                } else {
+                                    "Tú $placedCount/${pieces.size} · ${opp.name} ${opp.placedCount}/${room.totalPieces}"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (room.chatEnabled) {
+                                Surface(
+                                    onClick = { showRoomChat = !showRoomChat },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (showRoomChat || unreadChat > 0) {
+                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.24f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
+                                    },
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f))
+                                ) {
+                                    Text(
+                                        text = if (unreadChat > 0) "💬 Chat ($unreadChat)" else "💬 Chat",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.secondary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (room.chatEnabled && showRoomChat) {
+                        val chatScroll = rememberScrollState()
+                        LaunchedEffect(room.chatMessages.size) {
+                            chatScroll.animateScrollTo(chatScroll.maxValue)
+                        }
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            shadowElevation = 10.dp,
+                            modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Chat de sala ${room.roomCode}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    IconButton(
+                                        onClick = { showRoomChat = false },
+                                        modifier = Modifier.size(24.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = "Cerrar chat",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 52.dp, max = 160.dp)
+                                        .verticalScroll(chatScroll),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    if (room.chatMessages.isEmpty()) {
+                                        Text(
+                                            text = "Sin mensajes aún. ¡Saluda al equipo!",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        room.chatMessages.forEach { msg ->
+                                            val isMine = msg.senderId == room.myPlayerId
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = if (isMine) {
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                Text(
+                                                    text = "${msg.senderName}: ${msg.text}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    OutlinedTextField(
+                                        value = chatDraft,
+                                        onValueChange = { if (it.length <= 220) chatDraft = it },
+                                        placeholder = { Text("Escribe un mensaje...") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Button(
+                                        enabled = !isSendingChat && chatDraft.isNotBlank(),
+                                        onClick = {
+                                            val textToSend = chatDraft.trim()
+                                            if (textToSend.isEmpty()) return@Button
+                                            isSendingChat = true
+                                            effectScope.launch {
+                                                val updated = OnlineMatchRepository.sendChatMessage(
+                                                    roomCode = room.roomCode,
+                                                    senderId = room.myPlayerId,
+                                                    senderName = playerDisplayName,
+                                                    text = textToSend
+                                                )
+                                                isSendingChat = false
+                                                if (updated != null) {
+                                                    liveOnlineRoom = updated
+                                                    seenChatCount = updated.chatMessages.size
+                                                    chatDraft = ""
+                                                }
+                                            }
+                                        }
+                                    ) {
+                                        Text("Enviar")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             if (showReferenceLid) {
                 val lidWidthDp = when (lidSizeLevel) {
                     0 -> 175.dp
@@ -2875,19 +3069,19 @@ fun PuzzleGameScreen(
             title = { Text("Sin pistas disponibles") },
             text = {
                 Text(
-                    if (showInterstitialAd != null) {
-                        "Has usado tus 3 pistas. Mira un anuncio para recargar 3 pistas más, o pásate a Pro para tener pistas ilimitadas."
+                    if (showBlockingAd != null) {
+                        "Has usado tus 3 pistas gratuitas. Mira un anuncio para recargar 3 pistas más (en modo Free cada pista muestra anuncio) o pásate a Pro para pistas ilimitadas."
                     } else {
                         "Has usado tus pistas gratuitas de la versión Free. En la versión Pro tienes pistas ilimitadas."
                     }
                 )
             },
             confirmButton = {
-                if (showInterstitialAd != null) {
+                if (showBlockingAd != null) {
                     Button(
                         onClick = {
                             showHintProPrompt = false
-                            showInterstitialAd.invoke()
+                            showBlockingAd.invoke()
                             onGrantHints(3)
                         }
                     ) {
@@ -2899,7 +3093,7 @@ fun PuzzleGameScreen(
                     }
                 }
             },
-            dismissButton = if (showInterstitialAd != null) {
+            dismissButton = if (showBlockingAd != null) {
                 {
                     TextButton(onClick = { showHintProPrompt = false }) {
                         Text("Cerrar")
@@ -3151,10 +3345,10 @@ private fun PieceTrayPanel(
             color = if (isDropHovered) MaterialTheme.colorScheme.secondary else Color(0xFF94A3B8)
         ),
         modifier = panelModifier.then(
-            if (isSidePanel) Modifier.widthIn(min = 520.dp, max = 660.dp).heightIn(max = 520.dp) else Modifier.fillMaxWidth()
+            if (isSidePanel) Modifier.widthIn(min = 320.dp, max = 420.dp).heightIn(max = 265.dp) else Modifier.fillMaxWidth()
         )
     ) {
-        Column(modifier = Modifier.padding(vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(vertical = if (isSidePanel) 6.dp else 4.dp)) {
             if (isSidePanel) {
                 Row(
                     modifier = Modifier
@@ -3253,7 +3447,7 @@ private fun PieceTrayPanel(
                 }
             } else {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     LazyRow(
@@ -3261,66 +3455,67 @@ private fun PieceTrayPanel(
                         modifier = Modifier
                             .weight(1f)
                             .horizontalWheelScroll(filterRowState, scrollScope),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         item {
-                            FilterChip(
+                            TrayGroupPill(
+                                label = "Todas (${pieces.count { it.inTray }})",
                                 selected = trayFilter == TrayFilter.ALL,
-                                onClick = { onFilterChange(TrayFilter.ALL) },
-                                label = { Text("Todas (${pieces.count { it.inTray }})") }
+                                onClick = { onFilterChange(TrayFilter.ALL) }
                             )
                         }
                         item {
-                            FilterChip(
+                            TrayGroupPill(
+                                label = "Bordes (${pieces.count { it.inTray && it.boxIndex == 0 }})",
                                 selected = trayFilter == TrayFilter.EDGES,
-                                onClick = { onFilterChange(TrayFilter.EDGES) },
-                                label = { Text("Bordes (${pieces.count { it.inTray && it.boxIndex == 0 }})") }
+                                onClick = { onFilterChange(TrayFilter.EDGES) }
                             )
                         }
                         if (totalPacks > 1) {
                             items((0 until totalPacks).toList()) { packIdx ->
                                 val remainingInPack = pieces.count { it.inTray && it.packIndex == packIdx }
-                                FilterChip(
+                                TrayGroupPill(
+                                    label = "Paq. ${packIdx + 1} ($remainingInPack)",
                                     selected = trayFilter == TrayFilter.PACK && selectedPack == packIdx,
                                     onClick = {
                                         onFilterChange(TrayFilter.PACK)
                                         onPackChange(packIdx)
-                                    },
-                                    label = { Text("Paquete ${packIdx + 1} ($remainingInPack)") }
+                                    }
                                 )
                             }
                         }
                         items((1..5).toList()) { boxNum ->
                             val boxCount = pieces.count { it.inTray && it.boxIndex == boxNum }
-                            FilterChip(
+                            TrayGroupPill(
+                                label = if (boxCount > 0) "Caja $boxNum ($boxCount)" else "Caja $boxNum",
                                 selected = trayFilter == TrayFilter.BOX && selectedBox == boxNum,
                                 onClick = {
                                     onBoxChange(boxNum)
                                     onFilterChange(TrayFilter.BOX)
-                                },
-                                label = { Text("Caja $boxNum ($boxCount)") }
+                                }
                             )
                         }
                         item {
-                            FilterChip(
+                            TrayGroupPill(
+                                label = "Echar",
                                 selected = false,
-                                onClick = onScatterGroup,
-                                label = { Text("Echar al tablero") }
+                                onClick = onScatterGroup
                             )
                         }
                     }
-                    IconButton(onClick = onHideTray) {
+                    IconButton(onClick = onHideTray, modifier = Modifier.size(30.dp)) {
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Ocultar barra de piezas"
+                            contentDescription = "Ocultar barra de piezas",
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(if (isSidePanel) 5.dp else 3.dp))
 
             if (trayPieces.isEmpty()) {
                 val emptyBoxName = when (trayFilter) {
@@ -3330,7 +3525,7 @@ private fun PieceTrayPanel(
                     TrayFilter.PACK -> "este paquete"
                 }
                 Box(
-                    modifier = if (isSidePanel) Modifier.fillMaxSize().padding(16.dp) else Modifier.fillMaxWidth().height(84.dp),
+                    modifier = if (isSidePanel) Modifier.fillMaxSize().padding(12.dp) else Modifier.fillMaxWidth().height(42.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -3430,10 +3625,10 @@ private fun PieceTrayPanel(
                         }
                 ) {
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 108.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        columns = GridCells.Adaptive(minSize = 58.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
                         gridItems(trayPieces, key = { it.id }) { piece ->
@@ -3499,7 +3694,7 @@ private fun PieceTrayPanel(
                     contentPadding = PaddingValues(horizontal = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier
-                        .height(98.dp)
+                        .height(52.dp)
                         .horizontalWheelScroll(trayRowState, scrollScope)
                 ) {
                     items(trayPieces, key = { it.id }) { piece ->
@@ -3628,8 +3823,8 @@ private fun TrayPieceItem(
 
     Box(
         modifier = Modifier
-            .size(if (isSidePanel) 108.dp else 94.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .size(if (isSidePanel) 58.dp else 48.dp)
+            .clip(RoundedCornerShape(10.dp))
             .background(if (isSelected) Color(0xFF0EA5E9).copy(alpha = 0.20f) else Color.Transparent)
             .onGloballyPositioned {
                 itemRootPos = it.positionInRoot()

@@ -3,8 +3,11 @@ package com.example.puzzle
 import com.example.puzzle.data.DesktopAdConfigRepository
 import com.example.puzzle.data.DeviceSyncRepository
 import com.example.puzzle.data.QrCodeEncoder
+import com.example.puzzle.model.DefaultDifficulties
+import com.example.puzzle.model.WorldCollections
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -60,5 +63,15 @@ class QrCodeAndSyncTest {
         assertTrue(DesktopAdConfigRepository.fallbackAds.size >= 3)
         assertNotNull(DesktopAdConfigRepository.fallbackAds.firstOrNull { it.rewardHints > 0 })
         assertTrue(DesktopAdConfigRepository.fallbackAds.all { it.safeForKids && it.title.isNotBlank() && it.targetUrl.isNotBlank() })
+    }
+
+    @Test
+    fun freeRulesAllowAllCollectionsAndUpTo100PiecesIncludingDailyChallenge() {
+        assertTrue(WorldCollections.none { it.isProOnly })
+        val dailyDiff = DefaultDifficulties.first { it.id == "100" }
+        assertEquals(100, dailyDiff.cols * dailyDiff.rows)
+        assertFalse(dailyDiff.isProOnly)
+        assertTrue(DefaultDifficulties.filter { it.cols * it.rows <= 100 }.none { it.isProOnly })
+        assertTrue(DefaultDifficulties.filter { it.cols * it.rows > 100 }.all { it.isProOnly })
     }
 }
