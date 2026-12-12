@@ -1,5 +1,6 @@
 package com.example.puzzle
 
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.os.Handler
@@ -9,6 +10,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import com.example.puzzle.network.AndroidQrHost
 import com.example.puzzle.network.AndroidUrlContext
 import com.example.puzzle.storage.PlatformStorage
 import com.google.android.gms.ads.AdRequest
@@ -17,11 +22,16 @@ import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
 
 class MainActivity : ComponentActivity() {
     private var interstitialAd: InterstitialAd? = null
     private var isLoadingAd = false
+    private var pendingShowInterstitialUntilMs = 0L
+    private var externalPairSignal by mutableIntStateOf(0)
 
     private val interstitialUnitId: String by lazy {
         val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -38,10 +48,40 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun handleIncomingPairIntent(intent: Intent?) {
+        val dataStr = intent?.dataString ?: return
+        if (dataStr.contains("pair", ignoreCase = true) || dataStr.contains("code=", ignoreCase = true)) {
+            AndroidQrHost.pendingPairUriOrCode = dataStr
+            externalPairSignal += 1
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingPairIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PlatformStorage.init(this)
         AndroidUrlContext.appContext = applicationContext
+        AndroidQrHost.launchScanner = { onResult ->
+            runCatching {
+                val options = GmsBarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                    .enableAutoZoom()
+                    .build()
+                GmsBarcodeScanning.getClient(this, options)
+                    .startScan()
+                    .addOnSuccessListener { barcode -> onResult(barcode.rawValue) }
+                    .addOnCanceledListener { onResult(null) }
+                    .addOnFailureListener { onResult(null) }
+            }.onFailure {
+                onResult(null)
+            }
+        }
+        handleIncomingPairIntent(intent)
         runCatching { File(filesDir, "ad_status.txt").writeText("") }
         recordAdStatus("onCreate init MobileAds (unit=$interstitialUnitId)")
         MobileAds.initialize(this) { status ->
@@ -51,9 +91,10 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             CompositionLocalProvider(
-                LocalShowInterstitialAd provides { showInterstitialIfReady() }
+                LocalShowInterstitialAd provides { showInterstitialIfReady(waitIfLoading = false) },
+                LocalShowQrInterstitialAd provides { showInterstitialIfReady(waitIfLoading = true) }
             ) {
-                PuzzleApp()
+                PuzzleApp(externalPairSignal = externalPairSignal)
             }
         }
     }
@@ -73,6 +114,10 @@ class MainActivity : ComponentActivity() {
                     recordAdStatus("onAdLoaded")
                     interstitialAd = ad
                     isLoadingAd = false
+                    if (pendingShowInterstitialUntilMs > System.currentTimeMillis()) {
+                        pendingShowInterstitialUntilMs = 0L
+                        showInterstitialIfReady(waitIfLoading = false)
+                    }
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
@@ -86,14 +131,21 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun showInterstitialIfReady() {
+    private fun showInterstitialIfReady(waitIfLoading: Boolean = false) {
+        if (isFinishing || isDestroyed) return
         val ad = interstitialAd
         if (ad == null) {
             Log.w("MuseoAds", "Interstitial not ready yet, reloading...")
-            recordAdStatus("showInterstitialIfReady -> ad==null")
+            if (waitIfLoading) {
+                pendingShowInterstitialUntilMs = System.currentTimeMillis() + 12_000L
+                recordAdStatus("showInterstitialIfReady -> ad==null (queued 12s)")
+            } else {
+                recordAdStatus("showInterstitialIfReady -> ad==null")
+            }
             loadInterstitialAd()
             return
         }
+        pendingShowInterstitialUntilMs = 0L
         Log.i("MuseoAds", "Showing interstitial ad")
         recordAdStatus("showInterstitialIfReady -> ad.show()")
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {

@@ -235,6 +235,7 @@ export async function instantiate(imports={}, runInitializer=true) {
         'org.w3c.dom.MediaQueryList_$external_class_instanceof' : (x) => x instanceof MediaQueryList,
         'org.w3c.dom.MediaQueryList_$external_class_get' : () => MediaQueryList,
         'org.w3c.dom.protocol_$external_prop_getter' : (_this) => _this.protocol,
+        'org.w3c.dom.search_$external_prop_getter' : (_this) => _this.search,
         'org.w3c.dom.tabIndex_$external_prop_setter' : (_this, v) => _this.tabIndex = v,
         'org.w3c.dom.innerText_$external_prop_setter' : (_this, v) => _this.innerText = v,
         'org.w3c.dom.click_$external_fun' : (_this, ) => _this.click(),
@@ -307,7 +308,6 @@ export async function instantiate(imports={}, runInitializer=true) {
         'org.w3c.dom.MediaQueryListEvent_$external_class_get' : () => MediaQueryListEvent,
         'org.w3c.dom.parsing.DOMParser_$external_fun' : () => new DOMParser(),
         'org.w3c.dom.parsing.parseFromString_$external_fun' : (_this, p0, p1) => _this.parseFromString(p0, p1),
-        'org.w3c.fetch.RequestInit_js_code' : (method, headers, body, referrer, referrerPolicy, mode, credentials, cache, redirect, integrity, keepalive, window) => ({ method: method, headers: headers, body: body, referrer: referrer, referrerPolicy: referrerPolicy, mode: mode, credentials: credentials, cache: cache, redirect: redirect, integrity: integrity, keepalive: keepalive, window: window }),
         'org.w3c.fetch.ok_$external_prop_getter' : (_this) => _this.ok,
         'org.w3c.fetch.clone_$external_fun' : (_this, ) => _this.clone(),
         'org.w3c.fetch.arrayBuffer_$external_fun' : (_this, ) => _this.arrayBuffer(),
@@ -530,8 +530,8 @@ export async function instantiate(imports={}, runInitializer=true) {
                     osc.stop(now + durationSec);
                 } catch (e) {}
             },
-        'com.example.puzzle.network.formUrlEncodedHeaders' : () => ({ 'Content-Type': 'application/x-www-form-urlencoded' }),
-        'com.example.puzzle.network.jsonHeaders' : () => ({ 'Content-Type': 'application/json; charset=utf-8' }),
+        'com.example.puzzle.network.fetchGetWithTimeout' : (url, timeoutMs) => (() => { const c = typeof AbortController !== 'undefined' ? new AbortController() : null; const t = c ? setTimeout(() => c.abort(), timeoutMs) : 0; return fetch(url, c ? { signal: c.signal } : undefined).finally(() => { if (t) clearTimeout(t); }); })(),
+        'com.example.puzzle.network.fetchPostWithTimeout' : (url, contentType, body, timeoutMs) => (() => { const c = typeof AbortController !== 'undefined' ? new AbortController() : null; const t = c ? setTimeout(() => c.abort(), timeoutMs) : 0; return fetch(url, { method: 'POST', headers: { 'Content-Type': contentType }, body: body, signal: c ? c.signal : undefined }).finally(() => { if (t) clearTimeout(t); }); })(),
         'com.example.puzzle.network.openBrowserImagePicker' : (onLoaded) => {
             const input = document.createElement('input');
             input.type = 'file';

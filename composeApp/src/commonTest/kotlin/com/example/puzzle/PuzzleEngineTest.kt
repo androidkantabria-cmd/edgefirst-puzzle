@@ -1,10 +1,12 @@
 package com.example.puzzle
 
+import com.example.puzzle.data.MuseumRepository
 import com.example.puzzle.data.PaintingCatalog
 import com.example.puzzle.data.SimpleJson
 import com.example.puzzle.engine.PuzzleEngine
 import com.example.puzzle.model.DefaultBoardThemes
 import com.example.puzzle.model.DefaultDifficulties
+import com.example.puzzle.model.WorldCollections
 import com.example.puzzle.storage.GameSaveRepository
 import com.example.puzzle.storage.SavedPuzzleGame
 import kotlin.test.Test
@@ -118,5 +120,57 @@ class PuzzleEngineTest {
         assertTrue(GameSaveRepository.verifyProCode("museo-vip"))
         assertTrue(GameSaveRepository.verifyProCode(" MUSEO-REGALO "))
         assertFalse(GameSaveRepository.verifyProCode("INVALIDO"))
+    }
+
+    @Test
+    fun allWorldCollectionsHavePreloadedFallbackDrawables() {
+        for (col in WorldCollections) {
+            assertNotNull(
+                PaintingCatalog.collectionFallbackDrawable(col.id),
+                "Expected preloaded fallback drawable for collection ${col.id}"
+            )
+        }
+        assertTrue(PaintingCatalog.paintings.all { it.title.isNotBlank() && it.style.isNotBlank() })
+    }
+
+    @Test
+    fun museumRepositoryPeekCacheAndSeriesKeyAreSafe() {
+        assertEquals(null, MuseumRepository.peekCachedImage(null))
+        assertEquals(null, MuseumRepository.peekCachedImage(""))
+        assertTrue(MuseumRepository.seriesKey("Colosseum of Rome (2024) - 01").isNotBlank())
+    }
+
+    @Test
+    fun completedPuzzlesPersistDeduplicateAndCheckStatus() {
+        GameSaveRepository.clearCompletedIds()
+        assertTrue(GameSaveRepository.loadCompletedIds().isEmpty())
+
+        GameSaveRepository.markPuzzleCompleted("off_monuments")
+        GameSaveRepository.markPuzzleCompleted("off_bridges")
+        GameSaveRepository.markPuzzleCompleted("off_monuments")
+
+        val completed = GameSaveRepository.loadCompletedIds()
+        assertEquals(2, completed.size)
+        assertTrue(GameSaveRepository.isPuzzleCompleted("off_monuments"))
+        assertTrue(GameSaveRepository.isPuzzleCompleted("off_bridges"))
+        assertFalse(GameSaveRepository.isPuzzleCompleted("off_wonders"))
+
+        GameSaveRepository.clearCompletedIds()
+    }
+
+    @Test
+    fun kidsPuzzlesAndCollectionsAreConfiguredForAges3Plus() {
+        val kidsPaintings = PaintingCatalog.paintings.filter { it.id.startsWith("kids_") }
+        assertEquals(90, kidsPaintings.size)
+        assertEquals(90, kidsPaintings.map { it.id }.toSet().size)
+        assertTrue(kidsPaintings.all { it.drawableRes != null && it.isUnlockedByDefault })
+
+        val kidsCollections = WorldCollections.filter { it.id.startsWith("kids_") }
+        assertEquals(5, kidsCollections.size)
+        assertTrue(kidsCollections.all { !it.isProOnly && PaintingCatalog.collectionFallbackDrawable(it.id) != null })
+
+        assertEquals(4, DefaultDifficulties.first().totalPieces)
+        assertTrue(DefaultDifficulties.any { it.totalPieces == 6 && it.rows == 2 && it.cols == 3 })
+        assertEquals(1000, DefaultDifficulties.last().totalPieces)
     }
 }

@@ -8,7 +8,7 @@ import org.jetbrains.skia.Image
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val USER_AGENT = "ObrasMaestrasPuzzle/1.0 (https://example.com)"
+private const val USER_AGENT = "EdgeFirstPuzzle/1.0 (https://androidkantabria-cmd.github.io/edgefirst-puzzle/)"
 
 private fun downloadBytes(urlString: String): ByteArray? {
     var conn: HttpURLConnection? = null

@@ -19,12 +19,14 @@ private fun jsShowWebInterstitial(placementName: JsString): Unit =
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     val body = document.body ?: return
-    jsUpdateWebAdConfig(GameSaveRepository.loadSoundEnabled())
+    runCatching { jsUpdateWebAdConfig(GameSaveRepository.loadSoundEnabled()) }
     ComposeViewport(body) {
         CompositionLocalProvider(
             LocalShowInterstitialAd provides {
-                jsUpdateWebAdConfig(GameSaveRepository.loadSoundEnabled())
-                jsShowWebInterstitial("puzzle-transition".toJsString())
+                runCatching {
+                    jsUpdateWebAdConfig(GameSaveRepository.loadSoundEnabled())
+                    jsShowWebInterstitial("puzzle-transition".toJsString())
+                }
             }
         ) {
             PuzzleApp()

@@ -1,7 +1,18 @@
 package com.example.puzzle.data
 
 import com.example.puzzle.model.Painting
+import org.jetbrains.compose.resources.DrawableResource
 import puzzle.composeapp.generated.resources.Res
+import puzzle.composeapp.generated.resources.kids_castle
+import puzzle.composeapp.generated.resources.kids_dinosaurs
+import puzzle.composeapp.generated.resources.kids_farm
+import puzzle.composeapp.generated.resources.kids_fruits
+import puzzle.composeapp.generated.resources.kids_jungle
+import puzzle.composeapp.generated.resources.kids_ocean
+import puzzle.composeapp.generated.resources.kids_pirates
+import puzzle.composeapp.generated.resources.kids_space
+import puzzle.composeapp.generated.resources.kids_vehicles
+import puzzle.composeapp.generated.resources.kids_woodland
 import puzzle.composeapp.generated.resources.off_animals
 import puzzle.composeapp.generated.resources.off_aurora
 import puzzle.composeapp.generated.resources.off_beaches
@@ -40,7 +51,161 @@ import puzzle.composeapp.generated.resources.painting_wanderer
 import puzzle.composeapp.generated.resources.painting_water_lilies
 
 object PaintingCatalog {
+    private val collectionFallbackMap: Map<String, DrawableResource> = mapOf(
+        "monuments_iconic" to Res.drawable.off_monuments,
+        "fountains_iconic" to Res.drawable.off_fountains,
+        "bridges_iconic" to Res.drawable.off_bridges,
+        "wonders_plazas" to Res.drawable.off_wonders,
+        "castles_palaces" to Res.drawable.off_castles,
+        "wiki_cathedrals" to Res.drawable.off_cathedrals,
+        "wiki_skyscrapers" to Res.drawable.off_skyscrapers,
+        "wiki_beaches" to Res.drawable.off_beaches,
+        "wiki_ships" to Res.drawable.off_ships,
+        "wiki_trains" to Res.drawable.off_trains,
+        "wiki_cars" to Res.drawable.off_cars,
+        "wiki_mountains" to Res.drawable.off_mountains,
+        "wiki_waterfalls" to Res.drawable.off_waterfalls,
+        "nasa_space" to Res.drawable.off_space,
+        "nasa_earth" to Res.drawable.off_earth,
+        "wiki_maps" to Res.drawable.off_maps,
+        "wiki_animals" to Res.drawable.off_animals,
+        "wiki_forests" to Res.drawable.off_forests,
+        "wiki_aurora" to Res.drawable.off_aurora,
+        "wiki_flowers" to Res.drawable.off_flowers,
+        "wiki_japan" to Res.drawable.off_japan,
+        "wiki_deserts" to Res.drawable.off_deserts,
+        "kids_animals_cute" to Res.drawable.kids_jungle,
+        "kids_dinos_ocean" to Res.drawable.kids_dinosaurs,
+        "kids_space_trains" to Res.drawable.kids_space,
+        "kids_nature_butterflies" to Res.drawable.kids_farm,
+        "kids_castles_fairy" to Res.drawable.kids_castle
+    )
+
+    fun collectionFallbackDrawable(collectionId: String): DrawableResource? =
+        collectionFallbackMap[collectionId]
+
     val paintings: List<Painting> = listOf(
+        Painting(
+            id = "kids_dinosaurs",
+            title = "Valle de Dinosaurios Amigables",
+            artist = "Zona Infantil 3+",
+            year = "3+ años",
+            museum = "Zona Infantil 3+",
+            style = "Infantil 3+",
+            description = "Dinosaurios sonrientes en un valle soleado con cascadas y palmeras.",
+            story = "¡Un puzzle colorido y muy fácil pensado para niñas y niños desde 3 años!",
+            drawableRes = Res.drawable.kids_dinosaurs,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "kids_space",
+            title = "Cohete Espacial y Perrito Astronauta",
+            artist = "Zona Infantil 3+",
+            year = "3+ años",
+            museum = "Zona Infantil 3+",
+            style = "Infantil 3+",
+            description = "Un cohete feliz viajando entre planetas de colores y estrellas sonrientes.",
+            story = "Explora el espacio sin girar piezas y con fichas grandes desde 4 piezas.",
+            drawableRes = Res.drawable.kids_space,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "kids_farm",
+            title = "La Granja Feliz",
+            artist = "Zona Infantil 3+",
+            year = "3+ años",
+            museum = "Zona Infantil 3+",
+            style = "Infantil 3+",
+            description = "Vaca, ovejas, cerdito, poni y patitos bajo un brillante arcoíris.",
+            story = "Aprende los animales de la granja encajando cada ficha con facilidad.",
+            drawableRes = Res.drawable.kids_farm,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "kids_ocean",
+            title = "Aventura Bajo el Mar",
+            artist = "Zona Infantil 3+",
+            year = "3+ años",
+            museum = "Zona Infantil 3+",
+            style = "Infantil 3+",
+            description = "Tortuga marina, delfines, pez payaso, pulpo simpático y tesoro.",
+            story = "Sumérgete en un arrecife luminoso lleno de amigos marinos.",
+            drawableRes = Res.drawable.kids_ocean,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "kids_castle",
+            title = "Castillo Mágico y Dragón",
+            artist = "Zona Infantil 3+",
+            year = "3+ años",
+            museum = "Zona Infantil 3+",
+            style = "Infantil 3+",
+            description = "Un castillo de cuento con torres de colores y un dragón simpático.",
+            story = "Un puente arcoíris da la bienvenida al jardín encantado.",
+            drawableRes = Res.drawable.kids_castle,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "kids_vehicles",
+            title = "Ciudad de Trenes y Vehículos",
+            artist = "Zona Infantil 3+",
+            year = "3+ años",
+            museum = "Zona Infantil 3+",
+            style = "Infantil 3+",
+            description = "Camión de bomberos, autobús escolar, tren de vapor y avión arcoíris.",
+            story = "Vehículos alegres y coloridos ideales para primeras partidas desde 3 años.",
+            drawableRes = Res.drawable.kids_vehicles,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "kids_jungle",
+            title = "Amigos de la Selva",
+            artist = "Zona Infantil 3+",
+            year = "3+ años",
+            museum = "Zona Infantil 3+",
+            style = "Infantil 3+",
+            description = "Elefantito, jirafa, leoncito, mono y guacamayos en el río.",
+            story = "Colores vivos y figuras grandes pensadas para manos pequeñas.",
+            drawableRes = Res.drawable.kids_jungle,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "kids_fruits",
+            title = "Picnic de Frutas Sonrientes",
+            artist = "Zona Infantil 3+",
+            year = "3+ años",
+            museum = "Zona Infantil 3+",
+            style = "Infantil 3+",
+            description = "Fresa, plátano, naranja, sandía, uvas y mariposas felices.",
+            story = "Un divertido picnic saludable lleno de colores y sonrisas.",
+            drawableRes = Res.drawable.kids_fruits,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "kids_pirates",
+            title = "Barco Pirata del Cachorro",
+            artist = "Zona Infantil 3+",
+            year = "3+ años",
+            museum = "Zona Infantil 3+",
+            style = "Infantil 3+",
+            description = "Perrito capitán y gatito marinero rumbo a la isla del tesoro.",
+            story = "Navega en aguas tranquilas bajo el arcoíris con fichas grandes.",
+            drawableRes = Res.drawable.kids_pirates,
+            isUnlockedByDefault = true
+        ),
+        Painting(
+            id = "kids_woodland",
+            title = "Casita Seta del Bosque",
+            artist = "Zona Infantil 3+",
+            year = "3+ años",
+            museum = "Zona Infantil 3+",
+            style = "Infantil 3+",
+            description = "Zorrito, conejito, cervatillo y erizo en una pradera con flores.",
+            story = "Encuentra a todos los animalitos del bosque alrededor de la seta roja.",
+            drawableRes = Res.drawable.kids_woodland,
+            isUnlockedByDefault = true
+        )
+    ) + extraKidsStoryPaintings + listOf(
         Painting(
             id = "off_monuments",
             title = "Colosseum of Rome (Panorama)",

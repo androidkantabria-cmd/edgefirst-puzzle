@@ -173,9 +173,11 @@ fun PuzzleGameScreen(
     isPro: Boolean = false,
     hintsRemaining: Int,
     onConsumeHint: () -> Boolean,
+    onGrantHints: (Int) -> Unit = {},
     onSaveGame: (SavedPuzzleGame) -> Unit,
     onClearSavedGame: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onPuzzleCompleted: (String) -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
     val localImage: ImageBitmap? = painting.drawableRes?.let { imageResource(it) }
@@ -276,14 +278,39 @@ fun PuzzleGameScreen(
     val cellW = boardWidth / difficulty.cols
     val cellH = boardHeight / difficulty.rows
 
+    val isKidsEasyMode = remember(painting.id, painting.style, painting.museum) {
+        painting.id.startsWith("kids_") || painting.style.contains("3+") || painting.museum.contains("3+")
+    }
+    val snapTolerance = if (isKidsEasyMode) 0.42f else 0.28f
+
     var pieces by remember(painting.id, difficulty.id, puzzleSeed, initialPieces) {
         mutableStateOf(
-            if (initialPieces != null) PuzzleEngine.normalizeBoxes(initialPieces)
-            else PuzzleEngine.generatePieces(
-                difficulty,
-                enableRotation = enableRotation,
-                seed = puzzleSeed ?: kotlin.random.Random.nextInt()
-            )
+            if (initialPieces != null) {
+                PuzzleEngine.normalizeBoxes(initialPieces)
+            } else {
+                val generated = PuzzleEngine.generatePieces(
+                    difficulty,
+                    enableRotation = enableRotation,
+                    seed = puzzleSeed ?: kotlin.random.Random.nextInt()
+                )
+                if (isKidsEasyMode && generated.size <= 16) {
+                    val colsGrid = kotlin.math.ceil(kotlin.math.sqrt(generated.size.toDouble() * (boardWidth / boardHeight))).toInt().coerceAtLeast(2)
+                    val rowsGrid = kotlin.math.ceil(generated.size.toDouble() / colsGrid).toInt().coerceAtLeast(1)
+                    val usableW = (boardWidth - cellW * 1.3f).coerceAtLeast(cellW)
+                    val usableH = (boardHeight - cellH * 1.5f).coerceAtLeast(cellH)
+                    generated.mapIndexed { idx, p ->
+                        val c = idx % colsGrid
+                        val r = idx / colsGrid
+                        val xFrac = if (colsGrid <= 1) 0.5f else c.toFloat() / (colsGrid - 1)
+                        val yFrac = if (rowsGrid <= 1) 0.45f else r.toFloat() / (rowsGrid - 1)
+                        val sx = (cellW * 0.25f + usableW * xFrac).coerceIn(cellW * 0.1f, boardWidth - cellW * 1.1f)
+                        val sy = (cellH * 0.25f + usableH * yFrac).coerceIn(cellH * 0.1f, boardHeight - cellH * 1.2f)
+                        p.copy(inTray = false, rotation = if (enableRotation) p.rotation else 0, boardX = sx, boardY = sy)
+                    }
+                } else {
+                    generated
+                }
+            }
         )
     }
 
@@ -415,6 +442,7 @@ fun PuzzleGameScreen(
 
     LaunchedEffect(isCompleted) {
         if (isCompleted) {
+            onPuzzleCompleted(painting.id)
             if (soundEnabled) PlatformSound.playComplete()
             if (dailyDateKey != null) {
                 localDailyStreak = GameSaveRepository.recordDailyCompletion(dailyDateKey)
@@ -596,10 +624,11 @@ fun PuzzleGameScreen(
     }
 
     fun rotatePiece(pieceId: Int) {
+        if (!enableRotation) return
         val updated = pieces.map { p ->
             if (p.id == pieceId && !p.isPlaced) {
                 val rotated = p.copy(rotation = (p.rotation + 90) % 360)
-                if (PuzzleEngine.shouldSnap(rotated, cellW, cellH)) {
+                if (PuzzleEngine.shouldSnap(rotated, cellW, cellH, snapTolerance)) {
                     triggerSnapFeedback(pieceId)
                     rotated.copy(
                         isPlaced = true,
@@ -705,6 +734,15 @@ fun PuzzleGameScreen(
     }
 
     val showInterstitialAd = LocalShowInterstitialAd.current
+
+    fun triggerHintOrPrompt() {
+        if (onConsumeHint()) {
+            applyHint()
+            if (!isPro) showInterstitialAd?.invoke()
+        } else {
+            showHintProPrompt = true
+        }
+    }
 
     fun exitPuzzle() {
         if (!isCompleted && pieces.isNotEmpty()) {
@@ -905,15 +943,9 @@ fun PuzzleGameScreen(
                             }
                         }
 
-                        // Hint button (unlimited in Pro, limited in Free)
+                        // Hint button (unlimited in Pro, 3 hints with ad per use on Android Free)
                         Surface(
-                            onClick = {
-                                if (onConsumeHint()) {
-                                    applyHint()
-                                } else {
-                                    showHintProPrompt = true
-                                }
-                            },
+                            onClick = { triggerHintOrPrompt() },
                             shape = RoundedCornerShape(18.dp),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
@@ -1270,7 +1302,10 @@ fun PuzzleGameScreen(
                                             }
                                             pieces = currentPieces.map { p ->
                                                 if (p.id in movingGroup) {
-                                                    p.copy(boardX = p.boardX + dxWorld, boardY = p.boardY + dyWorld)
+                                                    p.copy(
+                                                        boardX = (p.boardX + dxWorld).coerceIn(-cW * 1.5f, boardWidth + cW * 0.5f),
+                                                        boardY = (p.boardY + dyWorld).coerceIn(-cH * 1.5f, boardHeight + cH * 0.5f)
+                                                    )
                                                 } else p
                                             }
                                             val pointerRoot = currentBoardRootPos + change.position
@@ -1327,7 +1362,7 @@ fun PuzzleGameScreen(
                                 hoveredBoxNum = null
                                 isHoveringOpenTray = false
                                 if (totalDistance <= touchSlop) {
-                                    if (cluster.size == 1) {
+                                    if (cluster.size == 1 && enableRotation) {
                                         rotatePiece(releasedId)
                                     }
                                 } else if (dropBox != null) {
@@ -1337,7 +1372,8 @@ fun PuzzleGameScreen(
                                         pieces = currentPieces,
                                         movedIds = movedIds,
                                         cellW = currentCellW,
-                                        cellH = currentCellH
+                                        cellH = currentCellH,
+                                        toleranceFraction = snapTolerance
                                     )
                                     pieces = merged
                                     recordPlacedHistory(merged)
@@ -1641,29 +1677,31 @@ fun PuzzleGameScreen(
                                 )
                             }
                         }
-                        Surface(
-                            onClick = { rotatePiece(selectedFloating.id) },
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(24.dp),
-                            tonalElevation = 6.dp
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        if (enableRotation) {
+                            Surface(
+                                onClick = { rotatePiece(selectedFloating.id) },
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(24.dp),
+                                tonalElevation = 6.dp
                             ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.RotateRight,
-                                    contentDescription = "Girar 90°",
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = "Girar 90°",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.RotateRight,
+                                        contentDescription = "Girar 90°",
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = "Girar 90°",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
                             }
                         }
                     }
@@ -1736,7 +1774,8 @@ fun PuzzleGameScreen(
                         pieces = updated,
                         movedIds = draggedIds,
                         cellW = cellW,
-                        cellH = cellH
+                        cellH = cellH,
+                        toleranceFraction = snapTolerance
                     )
                 } else {
                     updated to emptySet()
@@ -1990,9 +2029,7 @@ fun PuzzleGameScreen(
                                             }
                                         }
                                         Surface(
-                                            onClick = {
-                                                if (onConsumeHint()) applyHint() else showHintProPrompt = true
-                                            },
+                                            onClick = { triggerHintOrPrompt() },
                                             shape = RoundedCornerShape(18.dp),
                                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
                                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
@@ -2791,11 +2828,13 @@ fun PuzzleGameScreen(
             },
             dismissButton = {
                 Row {
-                    TextButton(onClick = {
-                        longPressPieceId = null
-                        rotatePiece(targetId)
-                    }) {
-                        Text("Girar 90°")
+                    if (enableRotation) {
+                        TextButton(onClick = {
+                            longPressPieceId = null
+                            rotatePiece(targetId)
+                        }) {
+                            Text("Girar 90°")
+                        }
                     }
                     TextButton(onClick = { longPressPieceId = null }) {
                         Text("Cancelar")
@@ -2835,12 +2874,39 @@ fun PuzzleGameScreen(
             onDismissRequest = { showHintProPrompt = false },
             title = { Text("Sin pistas disponibles") },
             text = {
-                Text("Has usado tus pistas gratuitas de la versión Free. En la versión Pro tienes pistas ilimitadas.")
+                Text(
+                    if (showInterstitialAd != null) {
+                        "Has usado tus 3 pistas. Mira un anuncio para recargar 3 pistas más, o pásate a Pro para tener pistas ilimitadas."
+                    } else {
+                        "Has usado tus pistas gratuitas de la versión Free. En la versión Pro tienes pistas ilimitadas."
+                    }
+                )
             },
             confirmButton = {
-                Button(onClick = { showHintProPrompt = false }) {
-                    Text("Entendido")
+                if (showInterstitialAd != null) {
+                    Button(
+                        onClick = {
+                            showHintProPrompt = false
+                            showInterstitialAd.invoke()
+                            onGrantHints(3)
+                        }
+                    ) {
+                        Text("Ver anuncio (+3 pistas)")
+                    }
+                } else {
+                    Button(onClick = { showHintProPrompt = false }) {
+                        Text("Entendido")
+                    }
                 }
+            },
+            dismissButton = if (showInterstitialAd != null) {
+                {
+                    TextButton(onClick = { showHintProPrompt = false }) {
+                        Text("Cerrar")
+                    }
+                }
+            } else {
+                null
             }
         )
     }
@@ -3708,12 +3774,18 @@ private fun DrawScope.drawRealisticJigsawPiece(
         )
     }
 
-    // Borde fino exclusivamente cuando está seleccionada o arrastrándose
+    // Borde fino cian cuando está activa; borde blanco muy fino en fichas sueltas para verlas sobre el tablero
     if (isActive) {
         drawPath(
             path = path,
             color = Color(0xFF38BDF8).copy(alpha = 0.90f),
             style = Stroke(width = 1.4f)
+        )
+    } else if (!isPlaced) {
+        drawPath(
+            path = path,
+            color = Color.White.copy(alpha = 0.58f),
+            style = Stroke(width = 1.0f)
         )
     }
 }

@@ -8,6 +8,61 @@ const CORS_HEADERS = {
 
 const COOP_COLORS = ["#0EA5E9", "#10B981", "#F59E0B", "#EC4899"];
 
+const DEFAULT_DESKTOP_ADS = [
+  {
+    id: "pro_gumroad",
+    placement: "both",
+    badge: "PRO · SIN ANUNCIOS",
+    title: "EdgeFirst Pro · Pago único 7,90 €",
+    subtitle: "Hasta 1000 piezas, pistas ilimitadas, cero anuncios y Pro compartido por QR con tu móvil Android.",
+    cta: "Hazte Pro (7,90 €)",
+    targetUrl: "https://kantabrian.gumroad.com/l/mcvtpl",
+    accent: "gold",
+    countdownSec: 4,
+    rewardHints: 0,
+    safeForKids: true,
+  },
+  {
+    id: "qr_companion",
+    placement: "banner",
+    badge: "QR · MÓVIL ↔ PC",
+    title: "Conecta tu APK Android por código QR",
+    subtitle: "Sincroniza tus puzzles completados, Pro y salas Co-op al instante estilo WhatsApp Web.",
+    cta: "Abrir QR",
+    targetUrl: "app://open-qr",
+    accent: "cyan",
+    countdownSec: 0,
+    rewardHints: 0,
+    safeForKids: true,
+  },
+  {
+    id: "web_adsense",
+    placement: "both",
+    badge: "WEB OFICIAL",
+    title: "Juega también gratis en navegador",
+    subtitle: "Abre EdgeFirst Puzzle Web para apoyar el proyecto con anuncios web oficiales y jugar sin instalar nada.",
+    cta: "Jugar en Web",
+    targetUrl: "https://androidkantabria-cmd.github.io/edgefirst-puzzle/play/",
+    accent: "emerald",
+    countdownSec: 4,
+    rewardHints: 2,
+    safeForKids: true,
+  },
+  {
+    id: "coffee_gumroad",
+    placement: "both",
+    badge: "APOYO DIRECTO",
+    title: "Apoya nuevas ilustraciones y colecciones HD",
+    subtitle: "Si disfrutas los puzzles offline e infantiles 3+, invítanos a un café seguro en Gumroad.",
+    cta: "Invitar a un café ☕",
+    targetUrl: "https://kantabrian.gumroad.com/l/vroztx",
+    accent: "amber",
+    countdownSec: 4,
+    rewardHints: 2,
+    safeForKids: true,
+  },
+];
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -314,7 +369,7 @@ export class PuzzleRoomDO extends DurableObject {
       const share = {
         code: body.code,
         title: String(body.title || "Puzzle compartido").slice(0, 80),
-        artist: String(body.artist || "PanoraMix").slice(0, 60),
+        artist: String(body.artist || "EdgeFirst Puzzle").slice(0, 60),
         imageUrl: String(body.imageUrl || ""),
         difficultyId: String(body.difficultyId || "36"),
         cols: Number(body.cols) || 6,
@@ -333,6 +388,138 @@ export class PuzzleRoomDO extends DurableObject {
         return jsonResponse({ ok: false, error: "Código de puzzle no encontrado" }, 404);
       }
       return jsonResponse({ ok: true, share });
+    }
+
+    if (request.method === "POST" && path === "/pair-create") {
+      const body = await request.json();
+      const now = Date.now();
+      const completed = Array.isArray(body.completedIds)
+        ? [...new Set(body.completedIds.map((x) => String(x || "").trim()).filter(Boolean))].slice(0, 1000)
+        : [];
+      const pair = {
+        pairCode: String(body.pairCode || "").trim().toUpperCase(),
+        linkedDevices: [String(body.deviceRole || "pc").trim().toLowerCase() || "pc"],
+        playerName: String(body.playerName || "Jugador").trim().slice(0, 24) || "Jugador",
+        isPro: Boolean(body.isPro),
+        hintsRemaining: Math.max(0, Math.round(Number(body.hintsRemaining) || 3)),
+        completedIds: completed,
+        sharedRoomCode: String(body.sharedRoomCode || "").trim().toUpperCase(),
+        sharedCode: String(body.sharedCode || "").trim().toUpperCase(),
+        createdAt: now,
+        updatedAt: now,
+        expiresAt: now + 30 * 60 * 1000,
+      };
+      await this.ctx.storage.put("pair", pair);
+      return jsonResponse({
+        ok: true,
+        pairCode: pair.pairCode,
+        qrUri: `edgefirstpuzzle://pair?code=${pair.pairCode}`,
+        webUrl: `https://androidkantabria-cmd.github.io/edgefirst-puzzle/play/?pair=${pair.pairCode}`,
+        pair,
+      });
+    }
+
+    if (request.method === "POST" && path === "/pair-sync") {
+      const pair = await this.ctx.storage.get("pair");
+      const now = Date.now();
+      if (!pair || (pair.expiresAt && now > pair.expiresAt)) {
+        return jsonResponse({ ok: false, error: "Código QR caducado o no encontrado" }, 404);
+      }
+      const body = await request.json();
+      const role = String(body.deviceRole || "mobile").trim().toLowerCase() || "mobile";
+      const devices = Array.isArray(pair.linkedDevices) ? [...pair.linkedDevices] : [];
+      if (!devices.includes(role)) {
+        devices.push(role);
+      }
+      const incomingCompleted = Array.isArray(body.completedIds)
+        ? body.completedIds.map((x) => String(x || "").trim()).filter(Boolean)
+        : [];
+      const mergedCompleted = [...new Set([...(pair.completedIds || []), ...incomingCompleted])].slice(0, 1000);
+      const incomingName = String(body.playerName || "").trim().slice(0, 24);
+      const nextName =
+        incomingName && incomingName.toLowerCase() !== "jugador" && incomingName.toLowerCase() !== "player"
+          ? incomingName
+          : (pair.playerName || incomingName || "Jugador");
+
+      const nextPair = {
+        ...pair,
+        linkedDevices: devices,
+        playerName: nextName,
+        isPro: Boolean(pair.isPro) || Boolean(body.isPro),
+        hintsRemaining: Math.max(Number(pair.hintsRemaining) || 0, Number(body.hintsRemaining) || 0),
+        completedIds: mergedCompleted,
+        sharedRoomCode:
+          body.sharedRoomCode !== undefined
+            ? String(body.sharedRoomCode || "").trim().toUpperCase()
+            : (pair.sharedRoomCode || ""),
+        sharedCode:
+          body.sharedCode !== undefined
+            ? String(body.sharedCode || "").trim().toUpperCase()
+            : (pair.sharedCode || ""),
+        updatedAt: now,
+        expiresAt: Math.max(Number(pair.expiresAt) || now, now + 30 * 60 * 1000),
+      };
+      await this.ctx.storage.put("pair", nextPair);
+      return jsonResponse({ ok: true, pair: nextPair });
+    }
+
+    if (request.method === "GET" && path === "/pair-get") {
+      const pair = await this.ctx.storage.get("pair");
+      if (!pair || (pair.expiresAt && Date.now() > pair.expiresAt)) {
+        return jsonResponse({ ok: false, error: "Código QR caducado o no encontrado" }, 404);
+      }
+      return jsonResponse({ ok: true, pair });
+    }
+
+    if (request.method === "GET" && path === "/ads-desktop-get") {
+      const saved = await this.ctx.storage.get("desktopAds");
+      const ads = Array.isArray(saved) && saved.length > 0 ? saved : DEFAULT_DESKTOP_ADS;
+      return jsonResponse({ ok: true, version: 1, ads });
+    }
+
+    if (request.method === "POST" && path === "/ads-desktop-set") {
+      const body = await request.json();
+      if (!Array.isArray(body.ads) || body.ads.length === 0) {
+        return jsonResponse({ ok: false, error: "Se requiere un array ads no vacío" }, 400);
+      }
+      await this.ctx.storage.put("desktopAds", body.ads.slice(0, 20));
+      return jsonResponse({ ok: true, count: body.ads.length });
+    }
+
+    if (request.method === "POST" && path === "/ads-event") {
+      const body = await request.json();
+      const adId = String(body.adId || "unknown").trim().slice(0, 64) || "unknown";
+      const placement = String(body.placement || "banner").trim().slice(0, 32) || "banner";
+      const eventType = String(body.eventType || "impression").trim().slice(0, 32) || "impression";
+      const stats = (await this.ctx.storage.get("desktopAdStats")) || {
+        impressions: 0,
+        clicks: 0,
+        rewards: 0,
+        byAd: {},
+      };
+      if (eventType === "click") stats.clicks += 1;
+      else if (eventType === "reward") stats.rewards += 1;
+      else stats.impressions += 1;
+
+      const entry = stats.byAd[adId] || { impressions: 0, clicks: 0, rewards: 0, lastPlacement: placement };
+      if (eventType === "click") entry.clicks += 1;
+      else if (eventType === "reward") entry.rewards += 1;
+      else entry.impressions += 1;
+      entry.lastPlacement = placement;
+      entry.updatedAt = Date.now();
+      stats.byAd[adId] = entry;
+      await this.ctx.storage.put("desktopAdStats", stats);
+      return jsonResponse({ ok: true, stats });
+    }
+
+    if (request.method === "GET" && path === "/ads-stats") {
+      const stats = (await this.ctx.storage.get("desktopAdStats")) || {
+        impressions: 0,
+        clicks: 0,
+        rewards: 0,
+        byAd: {},
+      };
+      return jsonResponse({ ok: true, stats });
     }
 
     return jsonResponse({ ok: false, error: "Not found" }, 404);
@@ -379,7 +566,11 @@ export default {
     const path = url.pathname;
 
     if (path === "/" || path === "/health") {
-      return jsonResponse({ ok: true, service: "panoramix-online", features: ["versus", "coop", "daily", "share"] });
+      return jsonResponse({
+        ok: true,
+        service: "panoramix-online",
+        features: ["versus", "coop", "daily", "share", "pair", "desktop-ads"],
+      });
     }
 
     if (request.method === "POST" && path === "/api/rooms/create") {
@@ -503,6 +694,59 @@ export default {
       const code = shareGetMatch[1].toUpperCase();
       const stub = env.ROOMS.get(env.ROOMS.idFromName(`SHARE-${code}`));
       return stub.fetch("https://share/share-get", { method: "GET" });
+    }
+
+    if (request.method === "POST" && path === "/api/pair/create") {
+      const body = await request.json();
+      const pairCode = generateRoomCode();
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(`PAIR-${pairCode}`));
+      return stub.fetch("https://pair/pair-create", {
+        method: "POST",
+        body: JSON.stringify({ ...body, pairCode }),
+      });
+    }
+
+    const pairSyncMatch = path.match(/^\/api\/pair\/([A-Z0-9]+)\/sync$/i);
+    if (request.method === "POST" && pairSyncMatch) {
+      const pairCode = pairSyncMatch[1].toUpperCase();
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(`PAIR-${pairCode}`));
+      return stub.fetch("https://pair/pair-sync", {
+        method: "POST",
+        body: await request.text(),
+      });
+    }
+
+    const pairGetMatch = path.match(/^\/api\/pair\/([A-Z0-9]+)$/i);
+    if (request.method === "GET" && pairGetMatch) {
+      const pairCode = pairGetMatch[1].toUpperCase();
+      const stub = env.ROOMS.get(env.ROOMS.idFromName(`PAIR-${pairCode}`));
+      return stub.fetch("https://pair/pair-get", { method: "GET" });
+    }
+
+    if (request.method === "GET" && path === "/api/ads/desktop") {
+      const stub = env.ROOMS.get(env.ROOMS.idFromName("DESKTOP-ADS-GLOBAL"));
+      return stub.fetch("https://ads/ads-desktop-get", { method: "GET" });
+    }
+
+    if (request.method === "POST" && path === "/api/ads/desktop") {
+      const stub = env.ROOMS.get(env.ROOMS.idFromName("DESKTOP-ADS-GLOBAL"));
+      return stub.fetch("https://ads/ads-desktop-set", {
+        method: "POST",
+        body: await request.text(),
+      });
+    }
+
+    if (request.method === "POST" && path === "/api/ads/event") {
+      const stub = env.ROOMS.get(env.ROOMS.idFromName("DESKTOP-ADS-GLOBAL"));
+      return stub.fetch("https://ads/ads-event", {
+        method: "POST",
+        body: await request.text(),
+      });
+    }
+
+    if (request.method === "GET" && path === "/api/ads/stats") {
+      const stub = env.ROOMS.get(env.ROOMS.idFromName("DESKTOP-ADS-GLOBAL"));
+      return stub.fetch("https://ads/ads-stats", { method: "GET" });
     }
 
     return jsonResponse({ ok: false, error: "Ruta no encontrada" }, 404);

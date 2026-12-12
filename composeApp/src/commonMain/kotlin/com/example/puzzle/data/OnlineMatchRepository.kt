@@ -287,7 +287,7 @@ object OnlineMatchRepository {
         return SharedPuzzleData(
             code = (map["code"] as? String) ?: clean,
             title = (map["title"] as? String) ?: "Puzzle compartido",
-            artist = (map["artist"] as? String) ?: "PanoraMix",
+            artist = (map["artist"] as? String) ?: "EdgeFirst Puzzle",
             imageUrl = (map["imageUrl"] as? String).orEmpty(),
             difficultyId = (map["difficultyId"] as? String) ?: "36",
             cols = (map["cols"] as? Number)?.toInt() ?: 6,

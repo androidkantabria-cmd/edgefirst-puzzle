@@ -36,6 +36,7 @@ object GameSaveRepository {
     private const val LANGUAGE_KEY = "app_language_code"
     private const val SOUND_KEY = "app_sound_enabled"
     private const val PLAYER_NAME_KEY = "app_player_name"
+    private const val COMPLETED_PUZZLES_KEY = "completed_puzzle_ids"
 
     fun loadLanguageCode(): String = PlatformStorage.loadText(LANGUAGE_KEY)?.trim().orEmpty().ifBlank { "en" }
     fun saveLanguageCode(code: String) { PlatformStorage.saveText(LANGUAGE_KEY, code.trim()) }
@@ -146,6 +147,26 @@ object GameSaveRepository {
 
     fun clearActiveGame() {
         PlatformStorage.remove(ACTIVE_GAME_KEY)
+    }
+
+    fun loadCompletedIds(): Set<String> {
+        val raw = PlatformStorage.loadText(COMPLETED_PUZZLES_KEY) ?: return emptySet()
+        return raw.lines().map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    fun markPuzzleCompleted(paintingId: String): Set<String> {
+        val cleanId = paintingId.trim()
+        if (cleanId.isEmpty()) return loadCompletedIds()
+        val updated = loadCompletedIds() + cleanId
+        PlatformStorage.saveText(COMPLETED_PUZZLES_KEY, updated.joinToString("\n"))
+        return updated
+    }
+
+    fun isPuzzleCompleted(paintingId: String): Boolean =
+        paintingId.trim() in loadCompletedIds()
+
+    internal fun clearCompletedIds() {
+        PlatformStorage.remove(COMPLETED_PUZZLES_KEY)
     }
 
     internal fun encodeSavedGame(game: SavedPuzzleGame): String {

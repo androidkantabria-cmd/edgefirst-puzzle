@@ -1,10 +1,21 @@
 package com.example.puzzle.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +25,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,12 +33,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,13 +49,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BeachAccess
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Castle
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.DirectionsBoat
@@ -59,6 +78,7 @@ import androidx.compose.material.icons.filled.Park
 import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
@@ -76,11 +96,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -93,11 +111,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -106,6 +130,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.puzzle.LocalDesktopGalleryBanner
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.DailyChallengeInfo
 import com.example.puzzle.data.GumroadConfig
@@ -113,6 +138,7 @@ import com.example.puzzle.data.MuseumRepository
 import com.example.puzzle.data.OnlineMatchRepository
 import com.example.puzzle.data.OnlineRoomState
 import com.example.puzzle.data.PaintingCatalog
+import com.example.puzzle.data.QrPairSession
 import com.example.puzzle.data.SharedPuzzleData
 import com.example.puzzle.i18n.AppLanguage
 import com.example.puzzle.i18n.LocalAppLanguage
@@ -131,6 +157,7 @@ import com.example.puzzle.storage.GameSaveRepository
 import com.example.puzzle.storage.SavedPuzzleGame
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
+import kotlin.math.abs
 
 @Composable
 fun GalleryScreen(
@@ -140,6 +167,12 @@ fun GalleryScreen(
     savedGame: SavedPuzzleGame?,
     soundEnabled: Boolean = true,
     playerDisplayName: String = "Jugador",
+    completedIds: Set<String> = emptySet(),
+    activePairSession: QrPairSession? = null,
+    externalOpenQrSignal: Int = 0,
+    externalOpenProSignal: Int = 0,
+    onPairSessionUpdated: (QrPairSession) -> Unit = {},
+    onGrantHints: (Int) -> Unit = {},
     onChangeLanguage: (AppLanguage) -> Unit = {},
     onToggleSound: (Boolean) -> Unit = {},
     onChangePlayerName: (String) -> Unit = {},
@@ -170,14 +203,39 @@ fun GalleryScreen(
     var showOnlineDialog by remember { mutableStateOf(false) }
     var showDailyDialog by remember { mutableStateOf(false) }
     var showShareCodeDialog by remember { mutableStateOf(false) }
+    var showQrLinkDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(externalOpenQrSignal) {
+        if (externalOpenQrSignal > 0) showQrLinkDialog = true
+    }
+
+    LaunchedEffect(externalOpenProSignal) {
+        if (externalOpenProSignal > 0 && !isPro) showProDialog = true
+    }
 
     var dailyInfo by remember { mutableStateOf<DailyChallengeInfo?>(null) }
     val (dailyStreak, _) = remember(savedGame, showDailyDialog) { GameSaveRepository.loadDailyStreak() }
+    var collectionFilter by remember { mutableIntStateOf(0) }
+    var completionFilter by remember { mutableIntStateOf(0) } // 0 = All, 1 = Pending, 2 = Done
+    var offlineKidsOnly by remember { mutableStateOf(false) }
+    val offlineDoneCount = remember(completedIds) {
+        PaintingCatalog.paintings.count { it.id in completedIds }
+    }
     val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         dailyInfo = OnlineMatchRepository.fetchDailyChallenge()
+    }
+
+    LaunchedEffect(Unit) {
+        MuseumRepository.prefetchGalleryWarmup(WorldCollections, maxCollections = 3, thumbsPerCollection = 6)
+    }
+
+    LaunchedEffect(museumPaintings) {
+        if (museumPaintings.isNotEmpty()) {
+            MuseumRepository.prefetchPaintingThumbnails(museumPaintings, limit = 12)
+        }
     }
 
     val photoPicker = rememberPhotoPickerLauncher { bitmap, fileName ->
@@ -330,6 +388,15 @@ fun GalleryScreen(
                             onClick = { showOnlineDialog = true }
                         )
                         Spacer(Modifier.width(4.dp))
+                        val isQrLinked = (activePairSession?.linkedDevices?.size ?: 0) >= 2
+                        IconButton(onClick = { showQrLinkDialog = true }, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                imageVector = Icons.Default.QrCode2,
+                                contentDescription = "Vincular PC / Móvil (QR)",
+                                tint = if (isQrLinked) Color(0xFF34D399) else MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
                         IconButton(onClick = { showShareCodeDialog = true }, modifier = Modifier.size(36.dp)) {
                             Icon(
                                 imageVector = Icons.Default.Share,
@@ -390,19 +457,26 @@ fun GalleryScreen(
                         }
                     }
 
-                    PrimaryTabRow(selectedTabIndex = activeTab) {
-                        Tab(
-                            selected = activeTab == 0,
-                            onClick = { activeTab = 0 },
-                            text = { Text(strings.tabOffline) }
-                        )
-                        Tab(
-                            selected = activeTab == 1,
-                            onClick = { activeTab = 1 },
-                            text = { Text(strings.tabGalleryHd) }
-                        )
-                    }
+                    SegmentedGalleryTabs(
+                        offlineLabel = "${strings.tabOffline} · $offlineDoneCount/${PaintingCatalog.paintings.size}",
+                        galleryLabel = "${strings.tabGalleryHd} · ${completedIds.size} ✓",
+                        selectedTab = activeTab,
+                        onSelectTab = { activeTab = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
                 }
+            }
+        },
+        bottomBar = {
+            if (!isPro) {
+                LocalDesktopGalleryBanner.current?.invoke(
+                    isPro,
+                    { showQrLinkDialog = true },
+                    { showProDialog = true },
+                    onGrantHints
+                )
             }
         }
     ) { innerPadding ->
@@ -516,7 +590,7 @@ fun GalleryScreen(
                         },
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
-                        border = BorderStroke(1.dp, Color(0xFFCBD5E1))
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -552,7 +626,26 @@ fun GalleryScreen(
             }
 
             if (isExploreHome) {
-                // Modern Explore Home with Daily Challenge Hero Card + Iconic Visual Collection Tiles
+                val filteredCollections = remember(collectionFilter) {
+                    when (collectionFilter) {
+                        1 -> WorldCollections.filter { it.id.startsWith("kids_") }
+                        2 -> WorldCollections.filter { !it.isProOnly }
+                        3 -> WorldCollections.filter {
+                            it.id in setOf("nasa_space", "nasa_earth", "wiki_mountains", "wiki_waterfalls", "wiki_beaches", "wiki_aurora", "wiki_forests", "wiki_animals", "wiki_flowers", "wiki_deserts")
+                        }
+                        4 -> WorldCollections.filter {
+                            it.id in setOf("monuments_iconic", "fountains_iconic", "bridges_iconic", "wonders_plazas", "castles_palaces", "wiki_cathedrals", "wiki_skyscrapers", "wiki_japan")
+                        }
+                        else -> WorldCollections
+                    }
+                }
+                val instantPicks = remember {
+                    PaintingCatalog.paintings.filter { !it.id.startsWith("kids_") }.take(8)
+                }
+                val kidsOfflinePicks = remember {
+                    PaintingCatalog.paintings.filter { it.id.startsWith("kids_") }
+                }
+                // Modern Explore Home with Daily Challenge Spotlight + Instant Play Strip + 0ms Collection Tiles
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 195.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -581,34 +674,78 @@ fun GalleryScreen(
                     }
 
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)
-                        ) {
-                            Text(
-                                text = strings.exploreCollectionsTitle,
-                                fontSize = 20.sp,
-                                letterSpacing = (-0.4).sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Surface(
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                                shape = RoundedCornerShape(12.dp)
+                        FeaturedQuickPlayStrip(
+                            paintings = instantPicks,
+                            completedIds = completedIds,
+                            onSelectPainting = { selectedPainting = it }
+                        )
+                    }
+
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        KidsZoneStrip(
+                            kidsPaintings = kidsOfflinePicks,
+                            completedIds = completedIds,
+                            onSelectPainting = { selectedPainting = it },
+                            onOpenKidsCollections = {
+                                WorldCollections.firstOrNull { it.id == "kids_animals_cute" }?.let { loadMuseum(it) }
+                            }
+                        )
+                    }
+
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
                             ) {
                                 Text(
-                                    text = "${WorldCollections.size} temas HD",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    text = strings.exploreCollectionsTitle,
+                                    fontSize = 20.sp,
+                                    letterSpacing = (-0.4).sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onBackground
                                 )
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
+                                ) {
+                                    Text(
+                                        text = "${filteredCollections.size} HD",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val filterLabels = listOf(
+                                    "All (${WorldCollections.size})",
+                                    "🧸 ${strings.kidsFilterLabel}",
+                                    "Free",
+                                    "Nature & 4K",
+                                    "Landmarks"
+                                )
+                                items(filterLabels.indices.toList(), key = { it }) { idx ->
+                                    val selected = collectionFilter == idx
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { collectionFilter = idx },
+                                        label = {
+                                            Text(
+                                                text = filterLabels[idx],
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                            )
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
 
-                    items(WorldCollections, key = { it.id }) { collection ->
+                    items(filteredCollections, key = { it.id }) { collection ->
                         val locked = collection.isProOnly && !isPro
                         ModernCollectionCard(
                             collection = collection,
@@ -619,17 +756,35 @@ fun GalleryScreen(
                     }
                 }
             } else {
-                val localFiltered = remember(searchQuery) {
-                    val q = searchQuery.trim().lowercase()
-                    if (q.isEmpty()) PaintingCatalog.paintings
-                    else PaintingCatalog.paintings.filter { p ->
-                        p.title.lowercase().contains(q) ||
-                            p.artist.lowercase().contains(q) ||
-                            p.museum.lowercase().contains(q) ||
-                            p.style.lowercase().contains(q)
+                val indexedSource = remember(activeTab, searchQuery, museumPaintings, offlineKidsOnly) {
+                    val baseList = if (activeTab == 0) {
+                        val q = searchQuery.trim().lowercase()
+                        PaintingCatalog.paintings
+                            .mapIndexed { idx, p -> (idx + 1) to p }
+                            .filter { (_, p) ->
+                                val matchesKids = !offlineKidsOnly || p.id.startsWith("kids_")
+                                val matchesQuery = q.isEmpty() ||
+                                    p.title.lowercase().contains(q) ||
+                                    p.artist.lowercase().contains(q) ||
+                                    p.museum.lowercase().contains(q) ||
+                                    p.style.lowercase().contains(q)
+                                matchesKids && matchesQuery
+                            }
+                    } else {
+                        museumPaintings.mapIndexed { idx, p -> (idx + 1) to p }
+                    }
+                    baseList
+                }
+                val doneInListCount = remember(indexedSource, completedIds) {
+                    indexedSource.count { (_, p) -> p.id in completedIds }
+                }
+                val displayedPaintings = remember(indexedSource, completionFilter, completedIds) {
+                    when (completionFilter) {
+                        1 -> indexedSource.filter { (_, p) -> p.id !in completedIds }
+                        2 -> indexedSource.filter { (_, p) -> p.id in completedIds }
+                        else -> indexedSource
                     }
                 }
-                val displayedPaintings = if (activeTab == 0) localFiltered else museumPaintings
 
                 if (activeTab == 1 && isLoadingMuseum) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -641,7 +796,7 @@ fun GalleryScreen(
                             Text(strings.loadingGallery, style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                } else if (activeTab == 1 && museumError != null && displayedPaintings.isEmpty()) {
+                } else if (activeTab == 1 && museumError != null && indexedSource.isEmpty()) {
                     Box(
                         modifier = Modifier.fillMaxSize().padding(24.dp),
                         contentAlignment = Alignment.Center
@@ -661,38 +816,105 @@ fun GalleryScreen(
                         }
                     }
                 } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 230.dp),
-                        contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(displayedPaintings, key = { it.id }) { painting ->
-                            val isUnlocked = isPro || painting.isUnlockedByDefault || painting.id in unlockedIds
-                            PaintingCard(
-                                painting = painting,
-                                isUnlocked = isUnlocked,
-                                onClick = {
-                                    if (isUnlocked) {
-                                        selectedPainting = painting
-                                    } else {
-                                        showProDialog = true
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (indexedSource.isNotEmpty()) {
+                            val totalInList = indexedSource.size
+                            val pendingInList = (totalInList - doneInListCount).coerceAtLeast(0)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                            ) {
+                                Surface(
+                                    color = Color(0xFF34D399).copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.42f))
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.CheckCircle,
+                                            contentDescription = null,
+                                            tint = Color(0xFF34D399),
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = "$doneInListCount / $totalInList · $pendingInList ${strings.pendingBadge.lowercase()}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF34D399)
+                                        )
                                     }
                                 }
-                            )
-                        }
-                        if (activeTab == 1 && displayedPaintings.isNotEmpty()) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center
+                                LazyRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.weight(1f)
                                 ) {
-                                    OutlinedButton(
-                                        onClick = { loadMore() },
-                                        enabled = !isLoadingMore
+                                    val filterSpecs = listOf(
+                                        0 to "${strings.allFilterLabel} ($totalInList)",
+                                        1 to "${strings.pendingFilterLabel} ($pendingInList)",
+                                        2 to "${strings.doneFilterLabel} ($doneInListCount)"
+                                    )
+                                    items(filterSpecs, key = { it.first }) { (idx, label) ->
+                                        FilterChip(
+                                            selected = completionFilter == idx,
+                                            onClick = { completionFilter = idx },
+                                            label = { Text(label, style = MaterialTheme.typography.labelMedium) }
+                                        )
+                                    }
+                                    if (activeTab == 0) {
+                                        item(key = "kids_only") {
+                                            FilterChip(
+                                                selected = offlineKidsOnly,
+                                                onClick = { offlineKidsOnly = !offlineKidsOnly },
+                                                label = { Text("🧸 ${strings.kidsFilterLabel}", style = MaterialTheme.typography.labelMedium) }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        LazyVerticalGrid(
+                            columns = GridCells.Adaptive(minSize = 230.dp),
+                            contentPadding = PaddingValues(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(displayedPaintings, key = { (_, p) -> p.id }) { (puzzleNumber, painting) ->
+                                val isUnlocked = isPro || painting.isUnlockedByDefault || painting.id in unlockedIds
+                                val isCompleted = painting.id in completedIds
+                                PaintingCard(
+                                    painting = painting,
+                                    puzzleNumber = puzzleNumber,
+                                    isUnlocked = isUnlocked,
+                                    isCompleted = isCompleted,
+                                    onClick = {
+                                        if (isUnlocked) {
+                                            selectedPainting = painting
+                                        } else {
+                                            showProDialog = true
+                                        }
+                                    }
+                                )
+                            }
+                            if (activeTab == 1 && indexedSource.isNotEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
-                                        Text(if (isLoadingMore) strings.loadingMoreBtn else strings.loadMoreBtn)
+                                        OutlinedButton(
+                                            onClick = { loadMore() },
+                                            enabled = !isLoadingMore
+                                        ) {
+                                            Text(if (isLoadingMore) strings.loadingMoreBtn else strings.loadMoreBtn)
+                                        }
                                     }
                                 }
                             }
@@ -784,6 +1006,18 @@ fun GalleryScreen(
             }
         )
     }
+
+    if (showQrLinkDialog) {
+        QrLinkDialog(
+            activeSession = activePairSession,
+            playerName = playerDisplayName,
+            isPro = isPro,
+            hintsRemaining = hintsRemaining,
+            completedIds = completedIds,
+            onSessionUpdated = onPairSessionUpdated,
+            onDismiss = { showQrLinkDialog = false }
+        )
+    }
 }
 
 @Composable
@@ -817,6 +1051,489 @@ private fun HeaderActionPill(
 }
 
 @Composable
+private fun ShimmerPlaceholder(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition()
+    val translateX by transition.animateFloat(
+        initialValue = -300f,
+        targetValue = 900f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1250, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        )
+    )
+    val shimmerBrush = Brush.linearGradient(
+        colors = listOf(
+            Color(0xFF131D33),
+            Color(0xFF213356),
+            Color(0xFF131D33)
+        ),
+        start = Offset(translateX, 0f),
+        end = Offset(translateX + 360f, 220f)
+    )
+    Box(modifier = modifier.background(shimmerBrush))
+}
+
+@Composable
+private fun SegmentedGalleryTabs(
+    offlineLabel: String,
+    galleryLabel: String,
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = Color(0xFF0E1629),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+        modifier = modifier.height(44.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(offlineLabel, galleryLabel).forEachIndexed { idx, label ->
+                val selected = selectedTab == idx
+                val pillColor by animateColorAsState(
+                    targetValue = if (selected) Color(0xFF1E3256) else Color.Transparent,
+                    animationSpec = tween(220)
+                )
+                val borderColor by animateColorAsState(
+                    targetValue = if (selected) Color(0xFFE8C078).copy(alpha = 0.55f) else Color.Transparent,
+                    animationSpec = tween(220)
+                )
+                val textColor by animateColorAsState(
+                    targetValue = if (selected) Color(0xFFF7D996) else Color(0xFF94A3B8),
+                    animationSpec = tween(220)
+                )
+                Surface(
+                    onClick = { onSelectTab(idx) },
+                    shape = RoundedCornerShape(20.dp),
+                    color = pillColor,
+                    border = BorderStroke(1.dp, borderColor),
+                    modifier = Modifier.weight(1f).fillMaxHeight()
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                            color = textColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.horizontalMouseDragScroll(listState: LazyListState): Modifier =
+    pointerInput(listState) {
+        val touchSlop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (down.type != PointerType.Mouse) return@awaitEachGesture
+            var totalDx = 0f
+            var totalDy = 0f
+            var dragging = false
+            while (true) {
+                val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                val delta = change.positionChange()
+                totalDx += delta.x
+                totalDy += delta.y
+                if (!dragging && abs(totalDx) > touchSlop && abs(totalDx) > abs(totalDy)) {
+                    dragging = true
+                }
+                if (dragging && delta.x != 0f) {
+                    listState.dispatchRawDelta(-delta.x)
+                    change.consume()
+                }
+            }
+        }
+    }
+
+@Composable
+private fun CarouselScrollControls(
+    listState: LazyListState,
+    accentColor: Color
+) {
+    val scope = rememberCoroutineScope()
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val canLeft = listState.canScrollBackward
+        val canRight = listState.canScrollForward
+        Surface(
+            onClick = { if (canLeft) scope.launch { listState.animateScrollBy(-380f) } },
+            enabled = canLeft,
+            color = if (canLeft) accentColor.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+            shape = CircleShape,
+            border = BorderStroke(
+                1.dp,
+                if (canLeft) accentColor.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.12f)
+            ),
+            modifier = Modifier.size(28.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = "Scroll left",
+                    tint = if (canLeft) Color.White else Color.White.copy(alpha = 0.30f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        Surface(
+            onClick = { if (canRight) scope.launch { listState.animateScrollBy(380f) } },
+            enabled = canRight,
+            color = if (canRight) accentColor.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+            shape = CircleShape,
+            border = BorderStroke(
+                1.dp,
+                if (canRight) accentColor.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.12f)
+            ),
+            modifier = Modifier.size(28.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Scroll right",
+                    tint = if (canRight) Color.White else Color.White.copy(alpha = 0.30f),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeaturedQuickPlayStrip(
+    paintings: List<Painting>,
+    completedIds: Set<String>,
+    onSelectPainting: (Painting) -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val listState = rememberLazyListState()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Bolt,
+                    contentDescription = null,
+                    tint = Color(0xFFE8C078),
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = "Instant Play · 0 ms",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CarouselScrollControls(listState = listState, accentColor = Color(0xFFE8C078))
+                Surface(
+                    color = Color(0xFF34D399).copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.35f))
+                ) {
+                    Text(
+                        text = "${PaintingCatalog.paintings.count { it.id in completedIds }}/${PaintingCatalog.paintings.size} ✓",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF34D399),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
+        LazyRow(
+            state = listState,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.fillMaxWidth().horizontalMouseDragScroll(listState)
+        ) {
+            items(paintings.mapIndexed { idx, p -> (idx + 1) to p }, key = { (_, p) -> "instant_${p.id}" }) { (num, painting) ->
+                val isDone = painting.id in completedIds
+                Card(
+                    onClick = { onSelectPainting(painting) },
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(
+                        width = if (isDone) 1.6.dp else 1.dp,
+                        color = if (isDone) Color(0xFF34D399).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.14f)
+                    ),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                    modifier = Modifier.width(188.dp).height(112.dp)
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        painting.drawableRes?.let { res ->
+                            Image(
+                                painter = painterResource(res),
+                                contentDescription = painting.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color(0x18090F1D), Color(0xD8090F1D))
+                                    )
+                                )
+                                .padding(10.dp)
+                        ) {
+                            Surface(
+                                color = Color.Black.copy(alpha = 0.60f),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.align(Alignment.TopStart)
+                            ) {
+                                Text(
+                                    text = "#${num.toString().padStart(2, '0')}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFFE8C078),
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                            Surface(
+                                color = if (isDone) Color(0xFF059669).copy(alpha = 0.92f) else Color.Black.copy(alpha = 0.52f),
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.align(Alignment.TopEnd)
+                            ) {
+                                if (isDone) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = strings.doneBadge,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = strings.doneBadge,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayArrow,
+                                        contentDescription = null,
+                                        tint = Color(0xFFE8C078),
+                                        modifier = Modifier.padding(4.dp).size(14.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.align(Alignment.BottomStart)) {
+                                Text(
+                                    text = painting.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = painting.style,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFBAE6FD),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KidsZoneStrip(
+    kidsPaintings: List<Painting>,
+    completedIds: Set<String>,
+    onSelectPainting: (Painting) -> Unit,
+    onOpenKidsCollections: () -> Unit
+) {
+    val strings = LocalAppStrings.current
+    val listState = rememberLazyListState()
+    val kidsDone = kidsPaintings.count { it.id in completedIds }
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xFF1A1736),
+        border = BorderStroke(
+            width = 1.2.dp,
+            brush = Brush.linearGradient(listOf(Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF38BDF8)))
+        ),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Surface(
+                        color = Color(0xFFEC4899).copy(alpha = 0.22f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.ChildCare,
+                                contentDescription = null,
+                                tint = Color(0xFFFBBF24),
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    }
+                    Column {
+                        Text(
+                            text = strings.kidsSectionTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${strings.kidsAgeTag} · $kidsDone/${kidsPaintings.size} ✓",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color(0xFFFDE68A),
+                            maxLines = 1
+                        )
+                    }
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CarouselScrollControls(listState = listState, accentColor = Color(0xFFEC4899))
+                    Surface(
+                        onClick = onOpenKidsCollections,
+                        color = Color(0xFFEC4899),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            text = "+100 HD 3+",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+            LazyRow(
+                state = listState,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth().horizontalMouseDragScroll(listState)
+            ) {
+                items(kidsPaintings.mapIndexed { idx, p -> (idx + 1) to p }, key = { (_, p) -> "kids_${p.id}" }) { (num, painting) ->
+                    val isDone = painting.id in completedIds
+                    Card(
+                        onClick = { onSelectPainting(painting) },
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(
+                            width = if (isDone) 1.8.dp else 1.2.dp,
+                            color = if (isDone) Color(0xFF34D399) else Color(0xFFF59E0B).copy(alpha = 0.45f)
+                        ),
+                        modifier = Modifier.width(176.dp).height(114.dp)
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            painting.drawableRes?.let { res ->
+                                Image(
+                                    painter = painterResource(res),
+                                    contentDescription = painting.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(Color(0x14090F1D), Color(0xDB090F1D))
+                                        )
+                                    )
+                                    .padding(9.dp)
+                            ) {
+                                Surface(
+                                    color = Color(0xFFEC4899).copy(alpha = 0.90f),
+                                    shape = RoundedCornerShape(8.dp),
+                                    modifier = Modifier.align(Alignment.TopStart)
+                                ) {
+                                    Text(
+                                        text = "#${num.toString().padStart(2, '0')} · 3+",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                if (isDone) {
+                                    Surface(
+                                        color = Color(0xFF059669).copy(alpha = 0.95f),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.align(Alignment.TopEnd)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = strings.doneBadge,
+                                            tint = Color.White,
+                                            modifier = Modifier.padding(4.dp).size(13.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = painting.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.align(Alignment.BottomStart)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun DailyChallengeHeroCard(
     dailyInfo: DailyChallengeInfo?,
     streak: Int,
@@ -824,88 +1541,104 @@ private fun DailyChallengeHeroCard(
     onOpenLeaderboard: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val todayPainting = remember(dailyInfo) {
+        val idx = (dailyInfo?.paintingIndex ?: 0).coerceAtLeast(0)
+        PaintingCatalog.paintings[idx % PaintingCatalog.paintings.size]
+    }
     val gradient = Brush.linearGradient(
-        colors = listOf(Color(0xFF0F172A), Color(0xFF0369A1), Color(0xFF0D9488))
+        colors = listOf(Color(0xE80B1324), Color(0xCC0C2B4D), Color(0xC00D5C54))
     )
     Surface(
         shape = RoundedCornerShape(22.dp),
-        shadowElevation = 6.dp,
+        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, Color(0xFFE8C078).copy(alpha = 0.35f)),
         modifier = Modifier.fillMaxWidth()
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(gradient)
-                .padding(18.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxWidth()
+        Box(modifier = Modifier.fillMaxWidth()) {
+            todayPainting.drawableRes?.let { res ->
+                Image(
+                    painter = painterResource(res),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize().alpha(0.32f)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(gradient)
+                    .padding(18.dp)
             ) {
-                Surface(
-                    color = Color.White.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier.size(52.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.EmojiEvents,
-                            contentDescription = null,
-                            tint = Color(0xFFFBBF24),
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Surface(
+                        color = Color(0xFFE8C078).copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE8C078).copy(alpha = 0.45f)),
+                        modifier = Modifier.size(52.dp)
                     ) {
-                        Text(
-                            text = strings.dailyHeroTitle,
-                            fontSize = 18.sp,
-                            letterSpacing = (-0.3).sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White
-                        )
-                        Surface(
-                            color = Color(0xFFFBBF24).copy(alpha = 0.22f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(
-                                text = "🔥 ${strings.streakLabel}: $streak",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFFFDE68A),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.EmojiEvents,
+                                contentDescription = null,
+                                tint = Color(0xFFFBBF24),
+                                modifier = Modifier.size(30.dp)
                             )
                         }
                     }
-                    Text(
-                        text = dailyInfo?.dateKey?.let { "${strings.dailyHeroSubtitle} · $it" }
-                            ?: strings.dailyHeroSubtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.85f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                OutlinedButton(
-                    onClick = onOpenLeaderboard,
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
-                ) {
-                    Text(strings.rankingBtn)
-                }
-                Button(
-                    onClick = onPlayToday,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color.White,
-                        contentColor = Color(0xFF0F172A)
-                    )
-                ) {
-                    Text(strings.playDailyNow, fontWeight = FontWeight.Bold)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = strings.dailyHeroTitle,
+                                fontSize = 18.sp,
+                                letterSpacing = (-0.3).sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                            Surface(
+                                color = Color(0xFFFBBF24).copy(alpha = 0.22f),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Text(
+                                    text = "🔥 ${strings.streakLabel}: $streak",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFFDE68A),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = dailyInfo?.dateKey?.let { "${strings.dailyHeroSubtitle} · $it" }
+                                ?: strings.dailyHeroSubtitle,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.White.copy(alpha = 0.88f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onOpenLeaderboard,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
+                    ) {
+                        Text(strings.rankingBtn)
+                    }
+                    Button(
+                        onClick = onPlayToday,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFFE8C078),
+                            contentColor = Color(0xFF1F1404)
+                        )
+                    ) {
+                        Text(strings.playDailyNow, fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
         }
@@ -931,6 +1664,7 @@ private fun collectionIconFor(id: String): ImageVector = when (id) {
     "wiki_animals" -> Icons.Default.Pets
     "wiki_forests" -> Icons.Default.Park
     "wiki_flowers" -> Icons.Default.LocalFlorist
+    "kids_animals_cute", "kids_dinos_ocean", "kids_space_trains", "kids_nature_butterflies", "kids_castles_fairy" -> Icons.Default.ChildCare
     else -> Icons.Default.Collections
 }
 
@@ -944,34 +1678,67 @@ private fun ModernCollectionCard(
     val gradient = Brush.linearGradient(
         colors = listOf(Color(collection.accentStart), Color(collection.accentEnd))
     )
-    var coverBitmap by remember(collection.previewUrl) { mutableStateOf<ImageBitmap?>(null) }
+    val fallbackDrawable = remember(collection.id) { PaintingCatalog.collectionFallbackDrawable(collection.id) }
     val preview = collection.previewUrl
-    if (preview != null) {
+    var coverBitmap by remember(preview) {
+        mutableStateOf<ImageBitmap?>(MuseumRepository.peekCachedImage(preview))
+    }
+    if (preview != null && coverBitmap == null) {
         LaunchedEffect(preview) {
             coverBitmap = MuseumRepository.loadCachedImage(preview)
         }
+    }
+    val remoteAlpha by animateFloatAsState(
+        targetValue = if (coverBitmap != null) 1f else 0f,
+        animationSpec = tween(durationMillis = 360)
+    )
+    val badgeBg = when (collection.badge) {
+        "TOP" -> Color(0xFF059669)
+        "4K" -> Color(0xFF0284C7)
+        "NEW" -> Color(0xFFD97706)
+        "RETRO" -> Color(0xFFB45309)
+        "PRO" -> Color(0xFF9333EA)
+        "3+" -> Color(0xFFEC4899)
+        else -> Color(0xFF0F172A)
     }
 
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+        border = BorderStroke(
+            width = 1.2.dp,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color(collection.accentStart).copy(alpha = 0.72f),
+                    Color.White.copy(alpha = 0.22f),
+                    Color(collection.accentEnd).copy(alpha = 0.72f)
+                )
+            )
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .height(156.dp)
+            .height(160.dp)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(gradient)
         ) {
+            fallbackDrawable?.let { res ->
+                Image(
+                    painter = painterResource(res),
+                    contentDescription = localizedName,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
             coverBitmap?.let { bmp ->
                 Image(
                     bitmap = bmp,
                     contentDescription = localizedName,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize().alpha(remoteAlpha)
                 )
             }
 
@@ -982,9 +1749,9 @@ private fun ModernCollectionCard(
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                Color(0x2A090F1D),
+                                Color(0x28090F1D),
                                 Color(0x45090F1D),
-                                Color(0xE0090F1D)
+                                Color(0xEB090F1D)
                             )
                         )
                     )
@@ -996,9 +1763,9 @@ private fun ModernCollectionCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Surface(
-                        color = Color.Black.copy(alpha = 0.34f),
+                        color = Color.Black.copy(alpha = 0.42f),
                         shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.26f)),
                         modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -1011,9 +1778,9 @@ private fun ModernCollectionCard(
                         }
                     }
                     Surface(
-                        color = Color.Black.copy(alpha = 0.44f),
+                        color = badgeBg.copy(alpha = 0.88f),
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.26f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
@@ -1486,24 +2253,39 @@ private fun ProUpgradeDialog(
 @Composable
 private fun PaintingCard(
     painting: Painting,
+    puzzleNumber: Int,
     isUnlocked: Boolean,
+    isCompleted: Boolean,
     onClick: () -> Unit
 ) {
-    var remoteBitmap by remember(painting.thumbnailUrl) { mutableStateOf<ImageBitmap?>(null) }
-    var loadFinished by remember(painting.thumbnailUrl) { mutableStateOf(false) }
+    val strings = LocalAppStrings.current
+    val numTag = "#${puzzleNumber.toString().padStart(2, '0')}"
     val thumbUrl = painting.thumbnailUrl
-    if (painting.drawableRes == null && thumbUrl != null) {
+    var remoteBitmap by remember(thumbUrl) {
+        mutableStateOf<ImageBitmap?>(MuseumRepository.peekCachedImage(thumbUrl))
+    }
+    var loadFinished by remember(thumbUrl) { mutableStateOf(remoteBitmap != null) }
+    if (painting.drawableRes == null && thumbUrl != null && remoteBitmap == null) {
         LaunchedEffect(thumbUrl) {
             loadFinished = false
             remoteBitmap = MuseumRepository.loadCachedImage(thumbUrl)
             loadFinished = true
         }
     }
+    val remoteAlpha by animateFloatAsState(
+        targetValue = if (remoteBitmap != null) 1f else 0f,
+        animationSpec = tween(durationMillis = 320)
+    )
 
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            width = if (isCompleted) 1.8.dp else 1.dp,
+            color = if (isCompleted) Color(0xFF34D399).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.10f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
@@ -1528,7 +2310,7 @@ private fun PaintingCard(
                                 bitmap = bmp,
                                 contentDescription = painting.title,
                                 contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
+                                modifier = Modifier.fillMaxSize().alpha(remoteAlpha)
                             )
                         }
                     }
@@ -1543,9 +2325,7 @@ private fun PaintingCard(
                         }
                     }
                     else -> {
-                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp)
-                        }
+                        ShimmerPlaceholder(modifier = Modifier.fillMaxSize())
                     }
                 }
 
@@ -1560,17 +2340,47 @@ private fun PaintingCard(
                         )
                 )
                 Surface(
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.9f),
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
                     shape = RoundedCornerShape(8.dp),
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(10.dp)
                 ) {
                     Text(
-                        text = if (isUnlocked) painting.style else "${painting.style} · PRO",
+                        text = if (isUnlocked) "$numTag · ${painting.style}" else "$numTag · ${painting.style} · PRO",
                         style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
+                }
+                if (isCompleted) {
+                    Surface(
+                        color = Color(0xFF059669).copy(alpha = 0.94f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = strings.doneBadge,
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = strings.doneBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color.White
+                            )
+                        }
+                    }
                 }
                 if (!isUnlocked) {
                     Surface(
@@ -1628,9 +2438,13 @@ private fun PaintingCard(
                 )
                 Spacer(Modifier.width(8.dp))
                 Icon(
-                    imageVector = if (isUnlocked) Icons.Default.PlayArrow else Icons.Default.Lock,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    imageVector = when {
+                        isCompleted -> Icons.Default.CheckCircle
+                        isUnlocked -> Icons.Default.PlayArrow
+                        else -> Icons.Default.Lock
+                    },
+                    contentDescription = if (isCompleted) strings.doneBadge else null,
+                    tint = if (isCompleted) Color(0xFF34D399) else MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -1652,11 +2466,16 @@ private fun PuzzleSetupDialog(
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
 
-    var selectedDifficulty by remember { mutableStateOf(DefaultDifficulties[2]) }
+    val isKidsPuzzle = remember(painting.id, painting.style, painting.museum) {
+        painting.id.startsWith("kids_") || painting.style.contains("3+") || painting.museum.contains("3+")
+    }
+    var selectedDifficulty by remember(painting.id, isKidsPuzzle) {
+        mutableStateOf(if (isKidsPuzzle) DefaultDifficulties[0] else DefaultDifficulties[3])
+    }
     var selectedTheme by remember { mutableStateOf(DefaultBoardThemes[0]) }
     var selectedCutStyle by remember { mutableStateOf(CutStyle.CLASSIC) }
-    var showGhost by remember { mutableStateOf(true) }
-    var enableRotation by remember { mutableStateOf(true) }
+    var showGhost by remember(painting.id, isKidsPuzzle) { mutableStateOf(true) }
+    var enableRotation by remember(painting.id, isKidsPuzzle) { mutableStateOf(!isKidsPuzzle) }
     var shareStatus by remember { mutableStateOf<String?>(null) }
     var isSharing by remember { mutableStateOf(false) }
 
@@ -1679,6 +2498,21 @@ private fun PuzzleSetupDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (isKidsPuzzle) {
+                    Surface(
+                        color = Color(0xFFEC4899).copy(alpha = 0.20f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFFEC4899).copy(alpha = 0.55f))
+                    ) {
+                        Text(
+                            text = "🧸 ${strings.kidsAgeTag}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFFFDE68A),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
                 Text(
                     text = painting.description,
                     style = MaterialTheme.typography.bodySmall,

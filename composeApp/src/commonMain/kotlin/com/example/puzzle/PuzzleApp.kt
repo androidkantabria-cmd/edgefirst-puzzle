@@ -1,7 +1,7 @@
 package com.example.puzzle
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -13,8 +13,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import com.example.puzzle.data.DailyChallengeInfo
+import com.example.puzzle.data.DeviceSyncRepository
 import com.example.puzzle.data.OnlineRoomState
+import com.example.puzzle.data.QrPairSession
 import com.example.puzzle.data.SharedPuzzleData
+import com.example.puzzle.network.PlatformQrBridge
 import com.example.puzzle.i18n.AppLanguage
 import com.example.puzzle.i18n.LocalAppLanguage
 import com.example.puzzle.i18n.LocalAppStrings
@@ -46,22 +49,25 @@ private data class ActiveGameSession(
     val onlineRoom: OnlineRoomState? = null
 )
 
-private val PanoraMixColorScheme = lightColorScheme(
-    primary = Color(0xFF0284C7),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE0F2FE),
-    onPrimaryContainer = Color(0xFF0C4A6E),
-    secondary = Color(0xFF0D9488),
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFCCFBF1),
-    onSecondaryContainer = Color(0xFF134E4A),
-    tertiary = Color(0xFFD97706),
-    background = Color(0xFFF3F6FB),
-    onBackground = Color(0xFF0F172A),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFE6EDF6),
-    onSurfaceVariant = Color(0xFF475569)
+private val EdgeFirstColorScheme = darkColorScheme(
+    primary = Color(0xFFE8C078),
+    onPrimary = Color(0xFF1F1404),
+    primaryContainer = Color(0xFF1D2E4E),
+    onPrimaryContainer = Color(0xFFF7D996),
+    secondary = Color(0xFF38BDF8),
+    onSecondary = Color(0xFF062033),
+    secondaryContainer = Color(0xFF13334C),
+    onSecondaryContainer = Color(0xFFBAE6FD),
+    tertiary = Color(0xFF34D399),
+    onTertiary = Color(0xFF052E1E),
+    background = Color(0xFF0B1120),
+    onBackground = Color(0xFFF5F2EB),
+    surface = Color(0xFF111A2E),
+    onSurface = Color(0xFFF5F2EB),
+    surfaceVariant = Color(0xFF1A2742),
+    onSurfaceVariant = Color(0xFFA8B5CC),
+    outline = Color(0xFF2D3E5E),
+    outlineVariant = Color(0xFF23324D)
 )
 
 data class FullscreenController(
@@ -71,9 +77,16 @@ data class FullscreenController(
 
 val LocalFullscreenController = compositionLocalOf<FullscreenController?> { null }
 val LocalShowInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
+val LocalShowQrInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
+val LocalDesktopGalleryBanner = compositionLocalOf<(@Composable (isPro: Boolean, onOpenQr: () -> Unit, onOpenPro: () -> Unit, onGrantHints: (Int) -> Unit) -> Unit)?> { null }
 
 @Composable
-fun PuzzleApp(externalProSignal: Int = 0) {
+fun PuzzleApp(
+    externalProSignal: Int = 0,
+    externalPairSignal: Int = 0,
+    externalOpenQrSignal: Int = 0,
+    externalOpenProSignal: Int = 0
+) {
     var appLanguage by remember { mutableStateOf(AppLanguage.fromCode(GameSaveRepository.loadLanguageCode())) }
     var soundEnabled by remember { mutableStateOf(GameSaveRepository.loadSoundEnabled()) }
     var savedPlayerName by remember { mutableStateOf(GameSaveRepository.loadPlayerName()) }
@@ -83,19 +96,16 @@ fun PuzzleApp(externalProSignal: Int = 0) {
         LocalAppLanguage provides appLanguage,
         LocalAppStrings provides strings
     ) {
-        MaterialTheme(colorScheme = PanoraMixColorScheme) {
+        MaterialTheme(colorScheme = EdgeFirstColorScheme) {
             val initialProgress = remember { GameSaveRepository.loadPlayerProgress() }
             var unlockedIds by remember { mutableStateOf(initialProgress.unlockedIds) }
             var hintsRemaining by remember { mutableIntStateOf(initialProgress.hintsRemaining) }
             var isPro by remember { mutableStateOf(initialProgress.isPro) }
             var savedGame by remember { mutableStateOf(GameSaveRepository.loadActiveGame()) }
             var activeGame by remember { mutableStateOf<ActiveGameSession?>(null) }
-
-        LaunchedEffect(externalProSignal) {
-            if (externalProSignal > 0) {
-                isPro = true
-            }
-        }
+            var completedIds by remember { mutableStateOf(GameSaveRepository.loadCompletedIds()) }
+            var activePairSession by remember { mutableStateOf<QrPairSession?>(null) }
+            var lastPushedPairState by remember { mutableStateOf<String?>(null) }
 
         fun persistProgress(
             newHints: Int = hintsRemaining,
@@ -111,6 +121,78 @@ fun PuzzleApp(externalProSignal: Int = 0) {
             )
         }
 
+        fun applyPairSessionState(session: QrPairSession) {
+            activePairSession = session
+            var progressChanged = false
+            if (session.isPro && !isPro) {
+                isPro = true
+                progressChanged = true
+            }
+            if (session.hintsRemaining > hintsRemaining) {
+                hintsRemaining = session.hintsRemaining
+                progressChanged = true
+            }
+            if (progressChanged) {
+                persistProgress()
+            }
+            val newCompleted = session.completedIds - completedIds
+            if (newCompleted.isNotEmpty()) {
+                var latest = completedIds
+                for (id in newCompleted) {
+                    latest = GameSaveRepository.markPuzzleCompleted(id)
+                }
+                completedIds = latest
+            }
+            lastPushedPairState = "${session.pairCode}|$isPro|$hintsRemaining|${completedIds.size}|$savedPlayerName"
+        }
+
+        val showQrInterstitialAd = LocalShowQrInterstitialAd.current ?: LocalShowInterstitialAd.current
+
+        LaunchedEffect(externalProSignal) {
+            if (externalProSignal > 0) {
+                isPro = true
+                persistProgress(newIsPro = true)
+            }
+        }
+
+        LaunchedEffect(externalPairSignal) {
+            val incoming = PlatformQrBridge.consumePendingIncomingPairCode()
+            if (!incoming.isNullOrBlank()) {
+                val (synced, _) = DeviceSyncRepository.syncPairSession(
+                    pairCode = incoming,
+                    deviceRole = PlatformQrBridge.deviceRole,
+                    playerName = savedPlayerName,
+                    isPro = isPro,
+                    hintsRemaining = hintsRemaining,
+                    completedIds = completedIds
+                )
+                if (synced != null) {
+                    applyPairSessionState(synced)
+                    if (PlatformQrBridge.deviceRole == "mobile" && !isPro) {
+                        showQrInterstitialAd?.invoke()
+                    }
+                }
+            }
+        }
+
+        LaunchedEffect(activePairSession?.pairCode, isPro, hintsRemaining, completedIds.size, savedPlayerName) {
+            val code = activePairSession?.pairCode ?: return@LaunchedEffect
+            val sig = "$code|$isPro|$hintsRemaining|${completedIds.size}|$savedPlayerName"
+            if (sig == lastPushedPairState) return@LaunchedEffect
+            lastPushedPairState = sig
+            val (synced, _) = DeviceSyncRepository.syncPairSession(
+                pairCode = code,
+                deviceRole = PlatformQrBridge.deviceRole,
+                playerName = savedPlayerName,
+                isPro = isPro,
+                hintsRemaining = hintsRemaining,
+                completedIds = completedIds
+            )
+            if (synced != null) {
+                applyPairSessionState(synced)
+            }
+        }
+
         val currentSession = activeGame
         if (currentSession == null) {
             GalleryScreen(
@@ -120,6 +202,17 @@ fun PuzzleApp(externalProSignal: Int = 0) {
                 savedGame = savedGame,
                 soundEnabled = soundEnabled,
                 playerDisplayName = savedPlayerName,
+                completedIds = completedIds,
+                activePairSession = activePairSession,
+                externalOpenQrSignal = externalOpenQrSignal,
+                externalOpenProSignal = externalOpenProSignal,
+                onPairSessionUpdated = { session -> applyPairSessionState(session) },
+                onGrantHints = { amount ->
+                    if (amount > 0) {
+                        hintsRemaining += amount
+                        persistProgress(newHints = hintsRemaining)
+                    }
+                },
                 onChangeLanguage = { lang ->
                     appLanguage = lang
                     GameSaveRepository.saveLanguageCode(lang.code)
@@ -215,6 +308,12 @@ fun PuzzleApp(externalProSignal: Int = 0) {
                 onlineRoom = currentSession.onlineRoom,
                 isPro = isPro,
                 hintsRemaining = hintsRemaining,
+                onGrantHints = { amount ->
+                    if (amount > 0) {
+                        hintsRemaining += amount
+                        persistProgress(newHints = hintsRemaining)
+                    }
+                },
                 onConsumeHint = {
                     if (isPro) {
                         true
@@ -234,7 +333,10 @@ fun PuzzleApp(externalProSignal: Int = 0) {
                     GameSaveRepository.clearActiveGame()
                     savedGame = null
                 },
-                onBack = { activeGame = null }
+                onBack = { activeGame = null },
+                onPuzzleCompleted = { paintingId ->
+                    completedIds = GameSaveRepository.markPuzzleCompleted(paintingId)
+                }
             )
         }
         }

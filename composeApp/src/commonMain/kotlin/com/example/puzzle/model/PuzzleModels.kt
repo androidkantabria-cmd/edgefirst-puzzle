@@ -273,6 +273,61 @@ val WorldCollections = listOf(
         accentStart = 0xFFD97706,
         accentEnd = 0xFFEA580C,
         previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/6/60/Forrest_Gump_Point_Monument_Valley_November_2018_001.jpg/330px-Forrest_Gump_Point_Monument_Valley_November_2018_001.jpg"
+    ),
+    MuseumCollection(
+        id = "kids_animals_cute",
+        name = "Animales Adorables 3+",
+        city = "Perritos · Gatitos · Pandas · Koalas",
+        searchQuery = "filetype:bitmap puppy OR kitten OR koala OR panda OR elephant OR rabbit",
+        isProOnly = false,
+        badge = "3+",
+        accentStart = 0xFFF59E0B,
+        accentEnd = 0xFFEC4899,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/5/50/Desert_elephant_%28Loxodonta_africana%29_spraying_sand.jpg/330px-Desert_elephant_%28Loxodonta_africana%29_spraying_sand.jpg"
+    ),
+    MuseumCollection(
+        id = "kids_dinos_ocean",
+        name = "Dinosaurios y Mar 3+",
+        city = "Dinosaurios · Delfines · Tortugas",
+        searchQuery = "filetype:bitmap dinosaur OR triceratops OR dolphin OR sea turtle OR clownfish",
+        isProOnly = false,
+        badge = "3+",
+        accentStart = 0xFF06B6D4,
+        accentEnd = 0xFF10B981,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Diamonds_Thudufushi_Beach_and_Water_Villas%2C_May_2017_-09.jpg/330px-Diamonds_Thudufushi_Beach_and_Water_Villas%2C_May_2017_-09.jpg"
+    ),
+    MuseumCollection(
+        id = "kids_space_trains",
+        name = "Cohetes y Trenes 3+",
+        city = "Cohetes · Planetas · Trenes · Barcos",
+        searchQuery = "filetype:bitmap steam locomotive OR fire engine OR sailboat OR hot air balloon",
+        isProOnly = false,
+        badge = "3+",
+        accentStart = 0xFF6366F1,
+        accentEnd = 0xFF38BDF8,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Jacobite_on_Glenfinnan_Viaduct_2_20211024.jpg/330px-Jacobite_on_Glenfinnan_Viaduct_2_20211024.jpg"
+    ),
+    MuseumCollection(
+        id = "kids_nature_butterflies",
+        name = "Mariposas y Arcoíris 3+",
+        city = "Mariposas · Arcoíris · Girasoles",
+        searchQuery = "filetype:bitmap incategory:Quality_images butterfly OR rainbow OR sunflower OR tulip",
+        isProOnly = false,
+        badge = "3+",
+        accentStart = 0xFF10B981,
+        accentEnd = 0xFFF59E0B,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/b/b2/Triumph_Tulip_Tulipa_%27Prinses_Irene%27_Single_2859px.jpg/330px-Triumph_Tulip_Tulipa_%27Prinses_Irene%27_Single_2859px.jpg"
+    ),
+    MuseumCollection(
+        id = "kids_castles_fairy",
+        name = "Castillos y Cuentos 3+",
+        city = "Castillos · Carruseles · Globos",
+        searchQuery = "filetype:bitmap Neuschwanstein OR carousel OR windmill OR hot air balloon",
+        isProOnly = false,
+        badge = "3+",
+        accentStart = 0xFFEC4899,
+        accentEnd = 0xFF8B5CF6,
+        previewUrl = "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a3/Neuschwanstein_Castle_2024.jpg/330px-Neuschwanstein_Castle_2024.jpg"
     )
 )
 
@@ -290,7 +345,8 @@ data class DifficultyLevel(
 }
 
 val DefaultDifficulties = listOf(
-    DifficultyLevel("4", "4 piezas", 2, 2, "Móvil · Rápido", isProOnly = false),
+    DifficultyLevel("4", "4 piezas", 2, 2, "Infantil 3+ · Muy fácil", isProOnly = false),
+    DifficultyLevel("6", "6 piezas", 2, 3, "Infantil 3+ · Fácil", isProOnly = false),
     DifficultyLevel("9", "9 piezas", 3, 3, "Móvil · Fácil", isProOnly = false),
     DifficultyLevel("16", "16 piezas", 4, 4, "Móvil · Casual", isProOnly = false),
     DifficultyLevel("25", "25 piezas", 5, 5, "Móvil · Normal", isProOnly = false),

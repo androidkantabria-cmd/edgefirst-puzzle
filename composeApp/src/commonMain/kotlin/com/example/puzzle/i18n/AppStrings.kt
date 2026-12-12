@@ -97,7 +97,15 @@ data class AppStrings(
     val boxOpenQuestionBody: String,
     val dumpAllBtn: String,
     val oneByOneBtn: String,
-    val dragBoxHint: String
+    val dragBoxHint: String,
+    val doneBadge: String,
+    val pendingBadge: String,
+    val allFilterLabel: String,
+    val pendingFilterLabel: String,
+    val doneFilterLabel: String,
+    val kidsSectionTitle: String,
+    val kidsFilterLabel: String,
+    val kidsAgeTag: String
 ) {
     fun collectionName(id: String, fallback: String): String = when (langCode) {
         "en" -> when (id) {
@@ -123,6 +131,11 @@ data class AppStrings(
             "wiki_flowers" -> "Flowers & Gardens"
             "wiki_japan" -> "Japan & East"
             "wiki_deserts" -> "Deserts & Canyons"
+            "kids_animals_cute" -> "Cute Animals 3+"
+            "kids_dinos_ocean" -> "Dinos & Ocean 3+"
+            "kids_space_trains" -> "Rockets & Trains 3+"
+            "kids_nature_butterflies" -> "Butterflies & Rainbows 3+"
+            "kids_castles_fairy" -> "Castles & Fairy Tales 3+"
             else -> fallback
         }
         "fr" -> when (id) {
@@ -142,6 +155,11 @@ data class AppStrings(
             "nasa_space" -> "Espace & Nébuleuses"
             "nasa_earth" -> "Glaciers & Volcans"
             "wiki_maps" -> "Cartes du Monde"
+            "kids_animals_cute" -> "Animaux Mignons 3+"
+            "kids_dinos_ocean" -> "Dinos & Océan 3+"
+            "kids_space_trains" -> "Fusées & Trains 3+"
+            "kids_nature_butterflies" -> "Papillons & Arcs-en-ciel 3+"
+            "kids_castles_fairy" -> "Châteaux & Contes 3+"
             else -> fallback
         }
         "de" -> when (id) {
@@ -159,6 +177,11 @@ data class AppStrings(
             "wiki_mountains" -> "Berge & Täler"
             "wiki_waterfalls" -> "Wasserfälle & Flüsse"
             "nasa_space" -> "Weltraum & Nebel"
+            "kids_animals_cute" -> "Süße Tiere 3+"
+            "kids_dinos_ocean" -> "Dinos & Meer 3+"
+            "kids_space_trains" -> "Raketen & Züge 3+"
+            "kids_nature_butterflies" -> "Schmetterlinge & Buntes 3+"
+            "kids_castles_fairy" -> "Märchenschlösser 3+"
             else -> fallback
         }
         "pt" -> when (id) {
@@ -176,6 +199,11 @@ data class AppStrings(
             "wiki_mountains" -> "Montanhas e Vales"
             "wiki_waterfalls" -> "Cascatas e Rios"
             "nasa_space" -> "Espaço e Nebulosas"
+            "kids_animals_cute" -> "Animais Fofos 3+"
+            "kids_dinos_ocean" -> "Dinossauros e Mar 3+"
+            "kids_space_trains" -> "Foguetes e Comboios 3+"
+            "kids_nature_butterflies" -> "Borboletas e Arco-íris 3+"
+            "kids_castles_fairy" -> "Castelos e Contos 3+"
             else -> fallback
         }
         "it" -> when (id) {
@@ -193,6 +221,11 @@ data class AppStrings(
             "wiki_mountains" -> "Montagne e Valli"
             "wiki_waterfalls" -> "Cascate e Fiumi"
             "nasa_space" -> "Spazio e Nebulose"
+            "kids_animals_cute" -> "Animali Teneri 3+"
+            "kids_dinos_ocean" -> "Dinosauri e Mare 3+"
+            "kids_space_trains" -> "Razzi e Treni 3+"
+            "kids_nature_butterflies" -> "Farfalle e Arcobaleni 3+"
+            "kids_castles_fairy" -> "Castelli e Fiabe 3+"
             else -> fallback
         }
         else -> fallback
@@ -311,7 +344,15 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         boxOpenQuestionBody = "La caja está abierta. ¿Quieres echar todas sus fichas al tablero ahora o prefieres soltarlas de una en una?",
         dumpAllBtn = "Tirar todas",
         oneByOneBtn = "De una en una",
-        dragBoxHint = "Arrastra la caja"
+        dragBoxHint = "Arrastra la caja",
+        doneBadge = "Hecho",
+        pendingBadge = "Pendiente",
+        allFilterLabel = "Todos",
+        pendingFilterLabel = "Pendientes",
+        doneFilterLabel = "Hechos",
+        kidsSectionTitle = "Zona Infantil · Desde 3 años",
+        kidsFilterLabel = "Niños 3+",
+        kidsAgeTag = "3+ años · 4–9 piezas"
     ).apply { langCode = "es" }
 
     AppLanguage.EN -> AppStrings(
@@ -394,7 +435,15 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         boxOpenQuestionBody = "The box is open. Would you like to scatter all its pieces onto the board or pull them out one by one?",
         dumpAllBtn = "Scatter all",
         oneByOneBtn = "One by one",
-        dragBoxHint = "Drag box"
+        dragBoxHint = "Drag box",
+        doneBadge = "Done",
+        pendingBadge = "Pending",
+        allFilterLabel = "All",
+        pendingFilterLabel = "Pending",
+        doneFilterLabel = "Done",
+        kidsSectionTitle = "Kids Zone · Ages 3+",
+        kidsFilterLabel = "Kids 3+",
+        kidsAgeTag = "Ages 3+ · 4–9 pcs"
     ).apply { langCode = "en" }
 
     AppLanguage.FR -> AppStrings(
@@ -477,7 +526,15 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         boxOpenQuestionBody = "La boîte est ouverte. Voulez-vous déposer toutes ses pièces maintenant ou les sortir une par une ?",
         dumpAllBtn = "Tout vider",
         oneByOneBtn = "Une par une",
-        dragBoxHint = "Déplacer la boîte"
+        dragBoxHint = "Déplacer la boîte",
+        doneBadge = "Fait",
+        pendingBadge = "À faire",
+        allFilterLabel = "Tous",
+        pendingFilterLabel = "À faire",
+        doneFilterLabel = "Faits",
+        kidsSectionTitle = "Espace Enfants · Dès 3 ans",
+        kidsFilterLabel = "Enfants 3+",
+        kidsAgeTag = "3+ ans · 4–9 pièces"
     ).apply { langCode = "fr" }
 
     AppLanguage.DE -> AppStrings(
@@ -560,7 +617,15 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         boxOpenQuestionBody = "Die Box ist offen. Möchtest du alle Teile aufs Brett legen oder sie einzeln herausziehen?",
         dumpAllBtn = "Alle ausleeren",
         oneByOneBtn = "Einzeln",
-        dragBoxHint = "Box verschieben"
+        dragBoxHint = "Box verschieben",
+        doneBadge = "Fertig",
+        pendingBadge = "Offen",
+        allFilterLabel = "Alle",
+        pendingFilterLabel = "Offen",
+        doneFilterLabel = "Fertig",
+        kidsSectionTitle = "Kinderzone · Ab 3 Jahren",
+        kidsFilterLabel = "Kinder 3+",
+        kidsAgeTag = "Ab 3 J. · 4–9 Teile"
     ).apply { langCode = "de" }
 
     AppLanguage.PT -> AppStrings(
@@ -643,7 +708,15 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         boxOpenQuestionBody = "A caixa está aberta. Queres deitar todas as peças no tabuleiro ou tirá-las uma a uma?",
         dumpAllBtn = "Deitar todas",
         oneByOneBtn = "Uma a uma",
-        dragBoxHint = "Arrastar caixa"
+        dragBoxHint = "Arrastar caixa",
+        doneBadge = "Feito",
+        pendingBadge = "Pendente",
+        allFilterLabel = "Todos",
+        pendingFilterLabel = "Pendentes",
+        doneFilterLabel = "Feitos",
+        kidsSectionTitle = "Zona Infantil · 3+ anos",
+        kidsFilterLabel = "Crianças 3+",
+        kidsAgeTag = "3+ anos · 4–9 peças"
     ).apply { langCode = "pt" }
 
     AppLanguage.IT -> AppStrings(
@@ -726,7 +799,15 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         boxOpenQuestionBody = "La scatola è aperta. Vuoi mettere tutti i pezzi sul tavolo o estrarli uno alla volta?",
         dumpAllBtn = "Metti tutti",
         oneByOneBtn = "Uno alla volta",
-        dragBoxHint = "Sposta scatola"
+        dragBoxHint = "Sposta scatola",
+        doneBadge = "Fatto",
+        pendingBadge = "Da fare",
+        allFilterLabel = "Tutti",
+        pendingFilterLabel = "Da fare",
+        doneFilterLabel = "Fatti",
+        kidsSectionTitle = "Area Bambini · Dai 3 anni",
+        kidsFilterLabel = "Bambini 3+",
+        kidsAgeTag = "3+ anni · 4–9 pezzi"
     ).apply { langCode = "it" }
 }
 

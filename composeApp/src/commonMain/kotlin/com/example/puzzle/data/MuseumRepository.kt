@@ -5,14 +5,17 @@ import com.example.puzzle.model.MuseumCollection
 import com.example.puzzle.model.Painting
 import com.example.puzzle.network.httpGetImageBitmap
 import com.example.puzzle.network.httpGetText
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
 object MuseumRepository {
     private val searchCache = mutableMapOf<String, List<Painting>>()
     private val imageCache = mutableMapOf<String, ImageBitmap>()
-    private val imageDownloadSemaphore = Semaphore(8)
+    private val imageDownloadSemaphore = Semaphore(4)
     private val thumbWidthRegex = Regex("/\\d+px-")
     private val seriesSuffixRegex = Regex("(\\s+--\\s+\\d+.*|\\s+[-#]?\\d+[a-z]?$|\\s+\\(\\d+\\)$|\\s+g\\d+$|\\s+v\\d+$|\\s+edit$)", RegexOption.IGNORE_CASE)
 
@@ -30,29 +33,75 @@ object MuseumRepository {
             .take(42)
     }
 
+    fun peekCachedImage(url: String?): ImageBitmap? {
+        if (url.isNullOrBlank()) return null
+        val cleanUrl = canonicalMediaUrl(url)
+        return imageCache[cleanUrl] ?: imageCache[url]
+    }
+
     suspend fun loadCachedImage(url: String): ImageBitmap? {
         val cleanUrl = canonicalMediaUrl(url)
         imageCache[cleanUrl]?.let { return it }
         imageCache[url]?.let { return it }
 
-        val first = imageDownloadSemaphore.withPermit {
-            imageCache[cleanUrl]?.let { return@withPermit it }
-            httpGetImageBitmap(cleanUrl) ?: if (cleanUrl != url) httpGetImageBitmap(url) else null
-        }
-        val loaded = if (first != null) {
-            first
-        } else {
-            delay(250)
-            imageDownloadSemaphore.withPermit {
+        var loaded: ImageBitmap? = null
+        val backoffMs = longArrayOf(0L, 250L, 650L)
+        for (waitMs in backoffMs) {
+            if (waitMs > 0L) delay(waitMs)
+            loaded = imageDownloadSemaphore.withPermit {
+                imageCache[cleanUrl]?.let { return@withPermit it }
                 httpGetImageBitmap(cleanUrl) ?: if (cleanUrl != url) httpGetImageBitmap(url) else null
             }
-        } ?: return null
+            if (loaded != null) break
+        }
+        if (loaded == null) return null
 
         if (imageCache.size > 240) {
             imageCache.keys.take(50).forEach { imageCache.remove(it) }
         }
         imageCache[cleanUrl] = loaded
         return loaded
+    }
+
+    /**
+     * Quietly preloads the top free collections' metadata and leading thumbnails
+     * in the background after initial screen render so opening a collection feels instant.
+     */
+    suspend fun prefetchGalleryWarmup(
+        collections: List<MuseumCollection>,
+        maxCollections: Int = 3,
+        thumbsPerCollection: Int = 6
+    ) {
+        delay(450)
+        val targets = collections.filter { !it.isProOnly }.take(maxCollections)
+        for (col in targets) {
+            val items = runCatching { fetchMuseumPaintings(col, page = 1) }.getOrDefault(emptyList())
+            if (items.isNotEmpty()) {
+                prefetchPaintingThumbnails(items, limit = thumbsPerCollection)
+            }
+            delay(150)
+        }
+    }
+
+    /**
+     * Preloads remote thumbnails for a visible list of paintings using bounded concurrency.
+     */
+    suspend fun prefetchPaintingThumbnails(paintings: List<Painting>, limit: Int = 10) {
+        val urls = paintings
+            .asSequence()
+            .filter { it.drawableRes == null }
+            .mapNotNull { it.thumbnailUrl }
+            .filter { peekCachedImage(it) == null }
+            .take(limit)
+            .toList()
+        if (urls.isEmpty()) return
+        coroutineScope {
+            for (u in urls) {
+                launch {
+                    runCatching { loadCachedImage(u) }
+                }
+            }
+        }
     }
 
     // Optional API key for Pixabay (https://pixabay.com/api/docs/) to add extra 16:9 stock photos
@@ -62,14 +111,64 @@ object MuseumRepository {
         val cacheKey = "museum:${museum.id}:p$page"
         searchCache[cacheKey]?.let { return it }
         val offset = (page - 1).coerceAtLeast(0) * 50
-        val results = when (museum.id) {
-            "wiki_maps" -> queryWikimedia(
+        val results = when {
+            museum.id == "wiki_maps" -> queryWikimedia(
                 rawSearch = museum.searchQuery,
                 museumLabel = museum.name,
                 collectionId = museum.id,
                 onlyLandscape = false,
                 offset = offset
             )
+            museum.id.startsWith("kids_") && page == 1 -> coroutineScope {
+                val p1 = async {
+                    runCatching {
+                        queryWikimedia(
+                            rawSearch = museum.searchQuery,
+                            museumLabel = museum.name,
+                            collectionId = museum.id,
+                            onlyLandscape = true,
+                            offset = 0
+                        )
+                    }.getOrDefault(emptyList())
+                }
+                val p2 = async {
+                    runCatching {
+                        queryWikimedia(
+                            rawSearch = museum.searchQuery,
+                            museumLabel = museum.name,
+                            collectionId = museum.id,
+                            onlyLandscape = true,
+                            offset = 50
+                        )
+                    }.getOrDefault(emptyList())
+                }
+                val p3 = async {
+                    runCatching {
+                        if (museum.id == "kids_space_trains") {
+                            queryNasa("planet OR rocket OR astronaut", limit = 60, page = 1)
+                        } else {
+                            queryWikimedia(
+                                rawSearch = museum.searchQuery,
+                                museumLabel = museum.name,
+                                collectionId = museum.id,
+                                onlyLandscape = true,
+                                offset = 100
+                            )
+                        }
+                    }.getOrDefault(emptyList())
+                }
+                (p1.await() + p2.await() + p3.await())
+                    .distinctBy { seriesKey(it.title).ifBlank { it.id } }
+                    .take(100)
+                    .map { it.copy(style = "Infantil 3+", museum = museum.name) }
+            }
+            museum.id.startsWith("kids_") -> queryWikimedia(
+                rawSearch = museum.searchQuery,
+                museumLabel = museum.name,
+                collectionId = museum.id,
+                onlyLandscape = true,
+                offset = offset + 100
+            ).map { it.copy(style = "Infantil 3+") }
             else -> queryWikimedia(
                 rawSearch = museum.searchQuery,
                 museumLabel = museum.name,
@@ -112,6 +211,8 @@ object MuseumRepository {
             "flores", "flor" -> "intitle:/(Tulipa|sunflower|water_lily|rose_garden|tulip_festival)/i" to false
             "parís", "paris" -> "intitle:/(Paris|Eiffel|Louvre|Seine)/i" to false
             "tokio" -> "intitle:/(Mount_Fuji|Kinkaku|Fushimi_Inari|Himeji|Tokyo_Tower|Kyoto)/i" to false
+            "niños", "ninos", "infantil", "kids" -> "puppy OR kitten OR butterfly OR dinosaur OR panda OR dolphin" to true
+            "dinosaurios", "dinosaurio" -> "dinosaur OR triceratops OR tyrannosaurus" to true
             else -> "intitle:/${raw.replace(Regex("[^\\p{L}\\p{N}_\\s-]"), "").trim().replace(" ", "_")}/i" to false
         }
     }
@@ -282,7 +383,8 @@ object MuseumRepository {
         val lower = title.lowercase()
         if (junkKeywords.any { lower.contains(it) }) return false
         if (lower.startsWith("img ") || lower.startsWith("dsc ") || lower.startsWith("dscn")) return false
-        if (collectionId != "wiki_animals" && nonAnimalBanKeywords.any { lower.contains(it) }) {
+        val isKidsCollection = collectionId?.startsWith("kids_") == true
+        if (!isKidsCollection && collectionId != "wiki_animals" && nonAnimalBanKeywords.any { lower.contains(it) }) {
             return false
         }
         return when (collectionId) {
@@ -422,12 +524,16 @@ object MuseumRepository {
             val infoList = page["imageinfo"] as? List<Any?> ?: continue
             val info = infoList.firstOrNull() as? Map<String, Any?> ?: continue
 
+            val isKids = collectionId?.startsWith("kids_") == true
+            val minW = if (isKids) 800.0 else 1000.0
+            val minH = if (isKids) 500.0 else 600.0
             val w = (info["width"] as? Number)?.toDouble() ?: 0.0
             val h = (info["height"] as? Number)?.toDouble() ?: 0.0
-            if (w < 1000.0 || h < 600.0) continue
+            if (w < minW || h < minH) continue
             if (onlyLandscape) {
                 val ratio = w / h
-                if (ratio < 1.25 || ratio > 2.35) continue
+                val minRatio = if (isKids) 1.0 else 1.25
+                if (ratio < minRatio || ratio > 2.4) continue
             }
 
             val rawThumb = info["thumburl"] as? String
