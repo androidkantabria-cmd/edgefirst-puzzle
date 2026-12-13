@@ -110,7 +110,16 @@ data class FullscreenController(
     val onToggle: () -> Unit
 )
 
+data class ProStoreController(
+    val priceLabel: String? = null,
+    val isBillingReady: Boolean = false,
+    val statusMessage: String? = null,
+    val onBuyPro: () -> Unit,
+    val onRestorePro: () -> Unit
+)
+
 val LocalFullscreenController = compositionLocalOf<FullscreenController?> { null }
+val LocalProStoreController = compositionLocalOf<ProStoreController?> { null }
 val LocalIsTvMode = compositionLocalOf { false }
 val LocalShowInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
 val LocalShowQrInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }

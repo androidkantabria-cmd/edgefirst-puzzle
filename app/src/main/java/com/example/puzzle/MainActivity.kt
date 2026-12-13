@@ -47,9 +47,11 @@ class MainActivity : ComponentActivity() {
     private var adFailureReportedThisSession = false
     private var pendingShowInterstitialUntilMs = 0L
     private var externalPairSignal by mutableIntStateOf(0)
+    private var externalProSignal by mutableIntStateOf(0)
     private var isFullscreen by mutableStateOf(false)
     private var isTvMode = false
     private var hasPlayServices = false
+    private lateinit var playBilling: PlayBillingHelper
 
     private val interstitialUnitId: String
         get() {
@@ -193,6 +195,11 @@ class MainActivity : ComponentActivity() {
             null
         }
         handleIncomingPairIntent(intent)
+        playBilling = PlayBillingHelper(
+            activity = this,
+            hasPlayServices = hasPlayServices,
+            onProUnlocked = { externalProSignal += 1 }
+        ).also { it.initialize() }
         runCatching { File(filesDir, "ad_status.txt").writeText("") }
         if (hasPlayServices && !isTvMode) {
             val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
@@ -236,14 +243,29 @@ class MainActivity : ComponentActivity() {
                     onToggle = { applySystemBarsFullscreen(!isFullscreen) }
                 ),
                 LocalShowInterstitialAd provides { showInterstitialIfReady(waitIfLoading = false) },
-                LocalShowQrInterstitialAd provides { showInterstitialIfReady(waitIfLoading = true) }
+                LocalShowQrInterstitialAd provides { showInterstitialIfReady(waitIfLoading = true) },
+                LocalProStoreController provides ProStoreController(
+                    priceLabel = playBilling.priceLabel,
+                    isBillingReady = playBilling.isBillingReady,
+                    statusMessage = playBilling.statusMessage,
+                    onBuyPro = { playBilling.buyPro() },
+                    onRestorePro = { playBilling.restorePurchases(silent = false) }
+                )
             ) {
                 PuzzleApp(
+                    externalProSignal = externalProSignal,
                     externalPairSignal = externalPairSignal,
                     showSplash = showInitialSplash
                 )
             }
         }
+    }
+
+    override fun onDestroy() {
+        if (::playBilling.isInitialized) {
+            playBilling.destroy()
+        }
+        super.onDestroy()
     }
 
     private fun loadInterstitialAd() {

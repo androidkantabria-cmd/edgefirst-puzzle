@@ -49,6 +49,7 @@ dependencies {
     implementation(libs.material)
     implementation("com.google.android.gms:play-services-ads:25.5.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.android.billingclient:billing-ktx:7.1.1")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

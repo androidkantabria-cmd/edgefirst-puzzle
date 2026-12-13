@@ -133,6 +133,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.puzzle.LocalDesktopGalleryBanner
+import com.example.puzzle.LocalProStoreController
 import com.example.puzzle.data.BugReportRepository
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.DailyChallengeInfo
@@ -2186,6 +2187,13 @@ private fun ProUpgradeDialog(
     onDismiss: () -> Unit,
     @Suppress("UNUSED_PARAMETER") onActivatePro: () -> Unit
 ) {
+    val store = LocalProStoreController.current
+    val buyLabel = if (!store?.priceLabel.isNullOrBlank()) {
+        "Comprar en Google Play · ${store?.priceLabel}"
+    } else {
+        "Conectar con Google Play"
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -2214,17 +2222,36 @@ private fun ProUpgradeDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Compra única segura gestionada por Google Play Billing (próximamente disponible en Play Store).",
+                        text = store?.statusMessage ?: if (store?.isBillingReady == true) {
+                            "Google Play Billing conectado · pago único seguro en Play Store."
+                        } else {
+                            "Compra única segura gestionada por Google Play Billing."
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.padding(10.dp)
                     )
                 }
+                if (store != null) {
+                    OutlinedButton(
+                        onClick = store.onRestorePro,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Restaurar compra de Play Store")
+                    }
+                }
             }
         },
         confirmButton = {
-            Button(onClick = onDismiss) {
-                Text("Entendido")
+            Button(onClick = {
+                if (store != null) store.onBuyPro() else onDismiss()
+            }) {
+                Text(buyLabel)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cerrar")
             }
         }
     )
