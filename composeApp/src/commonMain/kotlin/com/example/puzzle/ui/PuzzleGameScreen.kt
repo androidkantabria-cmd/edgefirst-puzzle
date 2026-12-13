@@ -2370,8 +2370,8 @@ fun PuzzleGameScreen(
                                 )
                                 TrayGroupPill(
                                     label = when {
-                                        isCompactViewport && edgeInTrayCount > 0 -> "B·$edgeInTrayCount"
-                                        isCompactViewport -> "B"
+                                        isCompactViewport && edgeInTrayCount > 0 -> "${strings.edgesLabel}·$edgeInTrayCount"
+                                        isCompactViewport -> strings.edgesLabel
                                         edgeInTrayCount > 0 -> "${strings.edgesLabel} ($edgeInTrayCount)"
                                         else -> strings.edgesLabel
                                     },
@@ -3771,7 +3771,7 @@ private fun PieceTrayPanel(
                         item {
                             val ec = pieces.count { it.inTray && it.boxIndex == 0 }
                             TrayGroupPill(
-                                label = if (compact) "B·$ec" else "Bordes ($ec)",
+                                label = if (compact) "${strings.edgesLabel}·$ec" else "${strings.edgesLabel} ($ec)",
                                 selected = trayFilter == TrayFilter.EDGES,
                                 compact = compact,
                                 onClick = { onFilterChange(TrayFilter.EDGES) }

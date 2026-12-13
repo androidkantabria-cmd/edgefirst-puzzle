@@ -4,6 +4,7 @@ import android.app.UiModeManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -19,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.example.puzzle.data.BugReportRepository
 import com.example.puzzle.network.AndroidQrHost
 import com.example.puzzle.network.AndroidUrlContext
 import com.example.puzzle.storage.PlatformStorage
@@ -35,11 +37,14 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : ComponentActivity() {
     private var interstitialAd: InterstitialAd? = null
     private var isLoadingAd = false
     private var adFailureStreak = 0
+    private var adFailureReportedThisSession = false
     private var pendingShowInterstitialUntilMs = 0L
     private var externalPairSignal by mutableIntStateOf(0)
     private var isFullscreen by mutableStateOf(false)
@@ -59,6 +64,69 @@ class MainActivity : ComponentActivity() {
     private fun recordAdStatus(msg: String) {
         runCatching {
             File(filesDir, "ad_status.txt").appendText("${System.currentTimeMillis()}: $msg\n")
+        }
+    }
+
+    private fun appVersionInfo(): Pair<String, Int> = runCatching {
+        val info = packageManager.getPackageInfo(packageName, 0)
+        val verName = info.versionName ?: "1.0"
+        val verCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else @Suppress("DEPRECATION") info.versionCode
+        verName to verCode
+    }.getOrDefault("1.0" to 1)
+
+    private fun postBugJsonSync(payloadJson: String): Boolean {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(BugReportRepository.ENDPOINT).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                connectTimeout = 8_000
+                readTimeout = 10_000
+            }
+            conn.outputStream.use { it.write(payloadJson.toByteArray(Charsets.UTF_8)) }
+            conn.responseCode in 200..299
+        } catch (_: Throwable) {
+            false
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun flushPendingCrashReport() {
+        val crashFile = File(filesDir, "pending_crash.json")
+        if (!crashFile.exists()) return
+        Thread {
+            runCatching {
+                val payload = crashFile.readText()
+                if (payload.isNotBlank() && postBugJsonSync(payload)) {
+                    crashFile.delete()
+                }
+            }
+        }.start()
+    }
+
+    private fun installCrashReporter() {
+        val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                val (verName, verCode) = appVersionInfo()
+                val payload = BugReportRepository.buildPayloadJson(
+                    reportType = "auto_crash",
+                    severity = "critical",
+                    title = "${throwable.javaClass.simpleName}: ${(throwable.message ?: "Crash").take(110)}",
+                    description = "Thread: ${thread.name}",
+                    stacktrace = throwable.stackTraceToString(),
+                    screen = "android_runtime",
+                    deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}".trim(),
+                    osVersion = "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})",
+                    platform = if (isTvMode) "android_tv" else "android",
+                    appVersion = verName,
+                    versionCode = verCode
+                )
+                File(filesDir, "pending_crash.json").writeText(payload)
+            }
+            prevHandler?.uncaughtException(thread, throwable)
         }
     }
 
@@ -94,6 +162,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         PlatformStorage.init(this)
         AndroidUrlContext.appContext = applicationContext
+        installCrashReporter()
+        flushPendingCrashReport()
         isTvMode = runCatching {
             val uiMode = getSystemService(UI_MODE_SERVICE) as? UiModeManager
             uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
@@ -205,6 +275,18 @@ class MainActivity : ComponentActivity() {
                         interstitialAd = null
                         isLoadingAd = false
                         adFailureStreak++
+                        if (adFailureStreak == 5 && !adFailureReportedThisSession) {
+                            adFailureReportedThisSession = true
+                            val (verName, verCode) = appVersionInfo()
+                            BugReportRepository.submitReportFireAndForget(
+                                reportType = "ad_error",
+                                severity = "high",
+                                title = "AdMob fallo repetido (code=${error.code})",
+                                description = "${error.message} | package=$packageName | unit=$interstitialUnitId",
+                                screen = "admob_interstitial",
+                                stacktrace = "device=${Build.MANUFACTURER} ${Build.MODEL} android=${Build.VERSION.RELEASE} ver=$verName($verCode)"
+                            )
+                        }
                         if (adFailureStreak <= 5) {
                             val delayMs = (3000L shl (adFailureStreak - 1).coerceAtMost(4)).coerceAtMost(60_000L)
                             Handler(Looper.getMainLooper()).postDelayed({ loadInterstitialAd() }, delayMs)

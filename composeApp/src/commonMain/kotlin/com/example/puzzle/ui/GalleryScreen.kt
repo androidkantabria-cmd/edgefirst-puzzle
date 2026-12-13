@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BeachAccess
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Castle
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -132,6 +133,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.puzzle.LocalDesktopGalleryBanner
+import com.example.puzzle.data.BugReportRepository
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.DailyChallengeInfo
 import com.example.puzzle.data.MuseumRepository
@@ -443,7 +445,6 @@ fun GalleryScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState())
                                     .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -452,24 +453,32 @@ fun GalleryScreen(
                                     icon = Icons.Default.EmojiEvents,
                                     label = strings.dailyBtn,
                                     tint = Color(0xFFD97706),
+                                    compact = true,
+                                    modifier = Modifier.weight(1f),
                                     onClick = { showDailyDialog = true }
                                 )
                                 HeaderActionPill(
                                     icon = Icons.Default.Groups,
                                     label = strings.onlineBtn,
                                     tint = MaterialTheme.colorScheme.secondary,
+                                    compact = true,
+                                    modifier = Modifier.weight(1f),
                                     onClick = { showOnlineDialog = true }
                                 )
                                 HeaderActionPill(
                                     icon = Icons.Default.Share,
                                     label = strings.codeBtn,
                                     tint = MaterialTheme.colorScheme.primary,
+                                    compact = true,
+                                    modifier = Modifier.weight(1f),
                                     onClick = { showShareCodeDialog = true }
                                 )
                                 HeaderActionPill(
                                     icon = Icons.Default.AddPhotoAlternate,
                                     label = if (isPro) strings.photoBtn else "${strings.photoBtn} · Pro",
                                     tint = MaterialTheme.colorScheme.primary,
+                                    compact = true,
+                                    modifier = Modifier.weight(if (isPro) 1f else 1.3f),
                                     onClick = { openPhotoPickerOrPro() }
                                 )
                             }
@@ -975,26 +984,40 @@ private fun HeaderActionPill(
     icon: ImageVector,
     label: String,
     tint: Color,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
     onClick: () -> Unit
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = tint.copy(alpha = 0.12f),
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.30f))
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.30f)),
+        modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+            modifier = Modifier.padding(
+                horizontal = if (compact) 4.dp else 8.dp,
+                vertical = if (compact) 6.dp else 5.dp
+            ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 4.dp, Alignment.CenterHorizontally)
         ) {
-            Icon(imageVector = icon, contentDescription = label, tint = tint, modifier = Modifier.size(16.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = tint,
+                modifier = Modifier.size(if (compact) 14.dp else 16.dp)
+            )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
+                fontSize = if (compact) 11.sp else 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = tint,
-                maxLines = 1
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -1813,7 +1836,13 @@ private fun SettingsDialog(
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val scope = rememberCoroutineScope()
     var nameDraft by remember(playerName) { mutableStateOf(playerName) }
+    var showBugForm by remember { mutableStateOf(false) }
+    var bugTitle by remember { mutableStateOf("") }
+    var bugDescription by remember { mutableStateOf("") }
+    var bugSending by remember { mutableStateOf(false) }
+    var bugFeedback by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1879,6 +1908,99 @@ private fun SettingsDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showBugForm = !showBugForm },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.BugReport,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Reportar fallo / Bug",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Text(
+                                text = if (showBugForm) "Ocultar" else "Abrir",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (showBugForm) {
+                            OutlinedTextField(
+                                value = bugTitle,
+                                onValueChange = { bugTitle = it },
+                                label = { Text("Resumen del fallo") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedTextField(
+                                value = bugDescription,
+                                onValueChange = { bugDescription = it },
+                                label = { Text("Qué ocurrió o dónde falla") },
+                                minLines = 2,
+                                maxLines = 4,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            bugFeedback?.let { msg ->
+                                Text(
+                                    text = msg,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (msg.startsWith("Enviado")) Color(0xFF16A34A) else MaterialTheme.colorScheme.error
+                                )
+                            }
+                            Button(
+                                enabled = !bugSending && (bugTitle.isNotBlank() || bugDescription.isNotBlank()),
+                                onClick = {
+                                    bugSending = true
+                                    bugFeedback = null
+                                    scope.launch {
+                                        val (ok, err) = BugReportRepository.submitReport(
+                                            reportType = "user_bug",
+                                            severity = "medium",
+                                            title = bugTitle.trim(),
+                                            description = bugDescription.trim(),
+                                            screen = "settings"
+                                        )
+                                        bugSending = false
+                                        if (ok) {
+                                            bugFeedback = "Enviado correctamente al canal de fallos."
+                                            bugTitle = ""
+                                            bugDescription = ""
+                                        } else {
+                                            bugFeedback = err ?: "No se pudo enviar."
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (bugSending) "Enviando..." else "Enviar fallo")
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
