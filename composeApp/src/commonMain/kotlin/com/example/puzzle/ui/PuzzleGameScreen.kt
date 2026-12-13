@@ -56,6 +56,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -144,6 +145,10 @@ import com.example.puzzle.audio.PlatformSound
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.DailyScoreResult
 import com.example.puzzle.data.MuseumRepository
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import com.example.puzzle.data.OnlineChatMessage
 import com.example.puzzle.data.OnlineMatchRepository
 import com.example.puzzle.data.OnlineRoomState
 import com.example.puzzle.engine.JigsawPathGenerator
@@ -428,6 +433,7 @@ fun PuzzleGameScreen(
     var dockOffset by remember { mutableStateOf(Offset.Zero) }
     var menuBarOffset by remember { mutableStateOf(Offset.Zero) }
     var zoomBarOffset by remember { mutableStateOf(Offset.Zero) }
+    var onlineBarOffset by remember(onlineRoom?.roomCode) { mutableStateOf(Offset.Zero) }
     var dockBounds by remember { mutableStateOf<Rect?>(null) }
     var menuBarBounds by remember { mutableStateOf<Rect?>(null) }
     var zoomBarBounds by remember { mutableStateOf<Rect?>(null) }
@@ -610,9 +616,18 @@ fun PuzzleGameScreen(
                 }
             }
 
+            LaunchedEffect(onlineRoom.roomCode, showRoomChat) {
+                if (showRoomChat) {
+                    val fresh = OnlineMatchRepository.fetchRoomState(onlineRoom.roomCode, onlineRoom.role)
+                    if (fresh != null) {
+                        applyCoopRemoteState(fresh)
+                    }
+                }
+            }
+
             LaunchedEffect(onlineRoom.roomCode) {
                 while (liveOnlineRoom?.status != "finished") {
-                    delay(1500)
+                    delay(if (showRoomChat) 800 else 1500)
                     val dragPiece = pieces.firstOrNull { it.id == activeDragPieceId }
                     val localPlacedIds = pieces.filter { it.isPlaced }.map { it.id }.toSet()
                     val newlyPlaced = localPlacedIds - syncedCoopPlaced
@@ -644,9 +659,18 @@ fun PuzzleGameScreen(
                 }
             }
 
+            LaunchedEffect(onlineRoom.roomCode, showRoomChat) {
+                if (showRoomChat) {
+                    val fresh = OnlineMatchRepository.fetchRoomState(onlineRoom.roomCode, onlineRoom.role)
+                    if (fresh != null) {
+                        liveOnlineRoom = fresh
+                    }
+                }
+            }
+
             LaunchedEffect(onlineRoom.roomCode) {
                 while (liveOnlineRoom?.status != "finished") {
-                    delay(2500)
+                    delay(if (showRoomChat) 800 else 2500)
                     val updated = OnlineMatchRepository.fetchRoomState(onlineRoom.roomCode, onlineRoom.role)
                     if (updated != null) {
                         liveOnlineRoom = updated
@@ -2685,24 +2709,77 @@ fun PuzzleGameScreen(
                     else -> null
                 }
                 val unreadChat = (room.chatMessages.size - seenChatCount).coerceAtLeast(0)
+                val onlineHudTopInset = if (useSideTray || !barsVisible) Modifier.statusBarsPadding() else Modifier
+                val onlineHudTopPad = if (useSideTray && barsVisible) 54.dp else if (!barsVisible) 56.dp else 6.dp
+                fun submitChatMessage() {
+                    val textToSend = chatDraft.trim()
+                    if (textToSend.isEmpty() || isSendingChat) return
+                    val optimistic = OnlineChatMessage(
+                        id = "local_${elapsedSeconds}_${room.chatMessages.size}",
+                        senderId = room.myPlayerId,
+                        senderName = playerDisplayName.ifBlank { "Jugador" },
+                        text = textToSend,
+                        ts = 0L
+                    )
+                    liveOnlineRoom = room.copy(chatMessages = room.chatMessages + optimistic)
+                    seenChatCount = room.chatMessages.size + 1
+                    chatDraft = ""
+                    isSendingChat = true
+                    effectScope.launch {
+                        val updated = OnlineMatchRepository.sendChatMessage(
+                            roomCode = room.roomCode,
+                            senderId = room.myPlayerId,
+                            senderName = playerDisplayName,
+                            text = textToSend
+                        )
+                        isSendingChat = false
+                        if (updated != null) {
+                            liveOnlineRoom = updated
+                            seenChatCount = updated.chatMessages.size
+                        } else {
+                            liveOnlineRoom = room
+                            if (chatDraft.isBlank()) chatDraft = textToSend
+                        }
+                    }
+                }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 6.dp, start = 10.dp, end = 10.dp)
+                        .then(onlineHudTopInset)
+                        .padding(top = onlineHudTopPad, start = 10.dp, end = 10.dp)
+                        .offset { IntOffset(onlineBarOffset.x.roundToInt(), onlineBarOffset.y.roundToInt()) }
                 ) {
                     Surface(
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.65f)),
-                        shadowElevation = 4.dp
+                        shadowElevation = 4.dp,
+                        modifier = Modifier.pointerInput(Unit) {
+                            detectDragGestures { change, dragAmount ->
+                                change.consume()
+                                val maxHoriz = ((containerSize.width - 140).coerceAtLeast(80) / 2f)
+                                val minUp = if (useSideTray || !barsVisible) -80f else 0f
+                                val maxDown = (containerSize.height - 160).coerceAtLeast(180).toFloat()
+                                onlineBarOffset = Offset(
+                                    x = (onlineBarOffset.x + dragAmount.x).coerceIn(-maxHoriz, maxHoriz),
+                                    y = (onlineBarOffset.y + dragAmount.y).coerceIn(minUp, maxDown)
+                                )
+                            }
+                        }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            Icon(
+                                imageVector = Icons.Default.DragIndicator,
+                                contentDescription = strings.dragBoxHint,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Text(
                                 text = if (room.mode == "coop") "🤝 Sala ${room.roomCode}" else "Sala ${room.roomCode}",
                                 style = MaterialTheme.typography.labelSmall,
@@ -2835,29 +2912,13 @@ fun PuzzleGameScreen(
                                         onValueChange = { if (it.length <= 220) chatDraft = it },
                                         placeholder = { Text("Escribe un mensaje...") },
                                         singleLine = true,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                                        keyboardActions = KeyboardActions(onSend = { submitChatMessage() }),
                                         modifier = Modifier.weight(1f)
                                     )
                                     Button(
                                         enabled = !isSendingChat && chatDraft.isNotBlank(),
-                                        onClick = {
-                                            val textToSend = chatDraft.trim()
-                                            if (textToSend.isEmpty()) return@Button
-                                            isSendingChat = true
-                                            effectScope.launch {
-                                                val updated = OnlineMatchRepository.sendChatMessage(
-                                                    roomCode = room.roomCode,
-                                                    senderId = room.myPlayerId,
-                                                    senderName = playerDisplayName,
-                                                    text = textToSend
-                                                )
-                                                isSendingChat = false
-                                                if (updated != null) {
-                                                    liveOnlineRoom = updated
-                                                    seenChatCount = updated.chatMessages.size
-                                                    chatDraft = ""
-                                                }
-                                            }
-                                        }
+                                        onClick = { submitChatMessage() }
                                     ) {
                                         Text("Enviar")
                                     }
@@ -2949,6 +3010,7 @@ fun PuzzleGameScreen(
                     shadowElevation = 6.dp,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
+                        .then(if (useSideTray || !barsVisible) Modifier.safeDrawingPadding() else Modifier)
                         .padding(top = if (liveOnlineRoom != null) 48.dp else 12.dp)
                 ) {
                     Text(
@@ -3656,6 +3718,7 @@ private fun PieceTrayPanel(
 
     val filterRowState = rememberLazyListState()
     val trayRowState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
     val scrollScope = rememberCoroutineScope()
 
     val currentOnPanelDrag by rememberUpdatedState(onPanelDrag)
@@ -3673,7 +3736,7 @@ private fun PieceTrayPanel(
         ),
         modifier = panelModifier.then(
             when {
-                isSidePanel && compact -> Modifier.widthIn(min = 190.dp, max = 260.dp).heightIn(max = 138.dp)
+                isSidePanel && compact -> Modifier.widthIn(min = 200.dp, max = 270.dp).heightIn(max = 176.dp)
                 isSidePanel -> Modifier.widthIn(min = 280.dp, max = 420.dp).heightIn(max = 220.dp)
                 else -> Modifier.fillMaxWidth()
             }
@@ -3871,6 +3934,9 @@ private fun PieceTrayPanel(
                                     val downChange = downEvent.changes.firstOrNull {
                                         downEvent.type == PointerEventType.Press && it.pressed
                                     } ?: continue
+                                    if (!currentWindowSelect && downChange.type != PointerType.Mouse) {
+                                        continue
+                                    }
 
                                     val startLocal = downChange.position
                                     val startRoot = gridRootPos + startLocal
@@ -3936,9 +4002,16 @@ private fun PieceTrayPanel(
                             }
                         }
                 ) {
+                    val showVertScrollbar = gridState.canScrollForward || gridState.canScrollBackward
                     LazyVerticalGrid(
+                        state = gridState,
                         columns = GridCells.Adaptive(minSize = if (compact) 42.dp else 58.dp),
-                        contentPadding = PaddingValues(horizontal = if (compact) 6.dp else 8.dp, vertical = if (compact) 4.dp else 6.dp),
+                        contentPadding = PaddingValues(
+                            start = if (compact) 6.dp else 8.dp,
+                            end = if (showVertScrollbar) 12.dp else if (compact) 6.dp else 8.dp,
+                            top = if (compact) 4.dp else 6.dp,
+                            bottom = if (compact) 4.dp else 6.dp
+                        ),
                         horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp),
                         verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp),
                         modifier = Modifier.fillMaxSize()
@@ -3975,6 +4048,38 @@ private fun PieceTrayPanel(
                                 onDragMove = onTrayDragMove,
                                 onDragEnd = onTrayDragEnd,
                                 onDragCancel = onTrayDragCancel
+                            )
+                        }
+                    }
+
+                    if (showVertScrollbar) {
+                        val layoutInfo = gridState.layoutInfo
+                        val totalItems = layoutInfo.totalItemsCount.coerceAtLeast(1)
+                        val visibleItems = layoutInfo.visibleItemsInfo.size.coerceAtLeast(1)
+                        val firstIdx = gridState.firstVisibleItemIndex.coerceIn(0, (totalItems - 1).coerceAtLeast(0))
+                        val thumbFrac = (visibleItems.toFloat() / totalItems.toFloat()).coerceIn(0.18f, 0.92f)
+                        val maxStartFrac = (1f - thumbFrac).coerceAtLeast(0.001f)
+                        val scrollFrac = if (totalItems > visibleItems) {
+                            (firstIdx.toFloat() / (totalItems - visibleItems).toFloat()).coerceIn(0f, 1f) * maxStartFrac
+                        } else 0f
+                        Canvas(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxHeight()
+                                .width(6.dp)
+                                .padding(vertical = 4.dp, horizontal = 1.dp)
+                        ) {
+                            drawRoundRect(
+                                color = Color(0xFF94A3B8).copy(alpha = 0.25f),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f)
+                            )
+                            val thumbH = size.height * thumbFrac
+                            val thumbY = size.height * scrollFrac
+                            drawRoundRect(
+                                color = Color(0xFF0284C7).copy(alpha = 0.72f),
+                                topLeft = Offset(0f, thumbY),
+                                size = Size(size.width, thumbH),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f)
                             )
                         }
                     }
@@ -4164,6 +4269,7 @@ private fun TrayPieceItem(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     if (currentBlockDrag) return@awaitEachGesture
+                    val isTouchInput = down.type != PointerType.Mouse
                     val touchSlop = viewConfiguration.touchSlop
                     var totalDx = 0f
                     var totalDy = 0f
@@ -4190,7 +4296,11 @@ private fun TrayPieceItem(
                             val dist = abs(totalDx) + abs(totalDy)
                             if (dist > touchSlop) {
                                 val towardsBoard = if (isSidePanel) {
-                                    currentAllowAnyDrag || totalDy < 0f || abs(totalDx) > abs(totalDy) * 0.60f
+                                    if (isTouchInput) {
+                                        abs(totalDx) > abs(totalDy) * 1.15f
+                                    } else {
+                                        currentAllowAnyDrag || totalDy < 0f || abs(totalDx) > abs(totalDy) * 0.60f
+                                    }
                                 } else {
                                     totalDy < 0f && abs(totalDy) > abs(totalDx) * 0.85f
                                 }

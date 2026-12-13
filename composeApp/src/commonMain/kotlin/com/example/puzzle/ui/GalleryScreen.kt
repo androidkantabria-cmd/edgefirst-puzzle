@@ -157,6 +157,7 @@ import com.example.puzzle.network.PlatformQrBridge
 import com.example.puzzle.network.rememberPhotoPickerLauncher
 import com.example.puzzle.storage.GameSaveRepository
 import com.example.puzzle.storage.SavedPuzzleGame
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import puzzle.composeapp.generated.resources.Res
@@ -2770,6 +2771,20 @@ private fun OnlineCompetitionDialog(
         return painting to diff
     }
 
+    LaunchedEffect(createdRoom?.roomCode) {
+        val waitingRoom = createdRoom ?: return@LaunchedEffect
+        while (createdRoom?.roomCode == waitingRoom.roomCode) {
+            delay(900)
+            val updated = OnlineMatchRepository.fetchRoomState(waitingRoom.roomCode, waitingRoom.role)
+            if (updated != null && (updated.guest != null || updated.players.size > 1 || updated.status == "playing")) {
+                val (p, d) = resolveRoomPaintingAndDifficulty(updated)
+                createdRoom = null
+                onStartMatch(updated, p, d, playerName)
+                break
+            }
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -2916,6 +2931,11 @@ private fun OnlineCompetitionDialog(
                                 text = "ID de sala (${if (room.mode == "coop") "Coop 2-4" else "1v1"}): ${room.roomCode}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Esperando al otro jugador: al unirse con esta ID, entrarás automático al tablero.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 OutlinedButton(onClick = { clipboard.setText(AnnotatedString(room.roomCode)) }) {
