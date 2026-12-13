@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EdgeFirst Puzzle — Iniciar sesión con QR (PC)</title>
+    <title>EdgeFirst Puzzle — Vincular con código QR</title>
     <link rel="icon" type="image/png" href="favicon.png">
     <style>
         :root {
@@ -263,28 +263,27 @@
             <img src="logo.png" alt="EdgeFirst Puzzle">
             <span>EdgeFirst Puzzle</span>
         </a>
-        <span class="pill">Sesión Web / PC sin anuncios</span>
+        <span class="pill">Sincronización QR entre dispositivos</span>
     </div>
 
     <div class="grid">
         <div>
-            <h1>Inicia sesión en PC con tu código QR</h1>
+            <h1>Vincula tu sesión con tu código QR</h1>
             <p class="lead">
-                Conecta tu móvil Android con el ordenador al instante, estilo WhatsApp Web, para compartir tu progreso, pistas y licencia Pro en pantalla grande sin anuncios.
+                Conecta tu móvil Android al instante para compartir tu progreso, pistas y licencia Pro entre tus dispositivos.
             </p>
             <ol class="steps">
                 <li><span class="num">1</span><span>Abre <strong>EdgeFirst Puzzle</strong> en tu móvil Android.</span></li>
                 <li><span class="num">2</span><span>Pulsa el icono <strong>QR</strong> arriba a la derecha (junto a Ajustes).</span></li>
-                <li><span class="num">3</span><span>Escanea este código QR o escribe el código de 6 letras. Al confirmarse, se abrirá el juego sincronizado en tu PC.</span></li>
+                <li><span class="num">3</span><span>Escanea este código QR o escribe el código de 6 letras para sincronizar el progreso.</span></li>
             </ol>
 
             <div class="manual" style="margin-bottom: 16px;">
                 <input id="manual-code" maxlength="12" placeholder="Código desde Android (ej. K7M2PX)">
-                <button id="manual-join-btn" class="btn-gold" type="button">Entrar con código</button>
+                <button id="manual-join-btn" class="btn-gold" type="button">Vincular con código</button>
             </div>
 
             <div class="footer-links">
-                <a class="btn btn-ghost" href="index.html#descargas">Descargar app PC (.JAR)</a>
                 <a class="btn btn-ghost" href="index.html">Volver a inicio</a>
             </div>
         </div>
@@ -304,8 +303,8 @@
                 </div>
             </div>
             <div id="status-box" class="status">Generando código QR...</div>
-            <a id="open-linked-btn" class="btn btn-gold" href="index.html#descargas" style="width: 100%; display: none;">
-                Descargar / abrir app de Escritorio PC →
+            <a id="open-linked-btn" class="btn btn-gold" href="index.html" style="width: 100%; display: none;">
+                Volver a EdgeFirst Puzzle →
             </a>
         </div>
     </div>
