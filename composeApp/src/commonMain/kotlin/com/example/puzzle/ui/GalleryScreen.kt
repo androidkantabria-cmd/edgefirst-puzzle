@@ -2184,19 +2184,8 @@ private fun OpenShareCodeDialog(
 @Composable
 private fun ProUpgradeDialog(
     onDismiss: () -> Unit,
-    onActivatePro: () -> Unit
+    @Suppress("UNUSED_PARAMETER") onActivatePro: () -> Unit
 ) {
-    var licenseInput by remember { mutableStateOf("") }
-    var codeError by remember { mutableStateOf(false) }
-    @Suppress("DEPRECATION")
-    val clipboardManager = LocalClipboardManager.current
-
-    fun verifyAndActivate(code: String) {
-        if (code.isBlank()) return
-        codeError = false
-        if (GameSaveRepository.verifyProCode(code)) onActivatePro() else codeError = true
-    }
-
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -2210,7 +2199,7 @@ private fun ProUpgradeDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Edición Pro (próximamente disponible con Google Play Billing) o desbloquéala ya con tu código:")
+                Text("Desbloquea todas las funciones Pro exclusivamente en Google Play Store:")
                 Text(
                     "• Puzzles grandes de 144 hasta 1000 piezas\n" +
                         "• Carga tus propias fotos e imágenes en cualquier puzzle\n" +
@@ -2219,48 +2208,23 @@ private fun ProUpgradeDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedTextField(
-                    value = licenseInput,
-                    onValueChange = { newVal ->
-                        licenseInput = newVal
-                        codeError = false
-                    },
-                    label = { Text("Código promocional o regalo") },
-                    placeholder = { Text("Introduce tu código") },
-                    trailingIcon = {
-                        TextButton(onClick = {
-                            val clip = clipboardManager.getText()?.text?.trim().orEmpty()
-                            if (clip.isNotEmpty()) {
-                                licenseInput = clip
-                                verifyAndActivate(clip)
-                            }
-                        }) {
-                            Text("Pegar")
-                        }
-                    },
-                    isError = codeError,
-                    singleLine = true,
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
                     modifier = Modifier.fillMaxWidth()
-                )
-                if (codeError) {
+                ) {
                     Text(
-                        "Código no válido.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error
+                        text = "Compra única segura gestionada por Google Play Billing (próximamente disponible en Play Store).",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(10.dp)
                     )
                 }
             }
         },
         confirmButton = {
-            Button(
-                onClick = { verifyAndActivate(licenseInput) }
-            ) {
-                Text("Activar código")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cerrar")
+            Button(onClick = onDismiss) {
+                Text("Entendido")
             }
         }
     )
