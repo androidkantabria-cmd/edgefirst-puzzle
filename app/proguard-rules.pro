@@ -1,5 +1,4 @@
 # R8 Full-Mode Obfuscation & Shrinking Rules for EdgeFirst Puzzle
--repackageclasses 'p'
 -renamesourcefileattribute SourceFile
 -keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
 -allowaccessmodification
@@ -11,8 +10,22 @@
     public static int d(...);
 }
 
-# Android entry points (MainActivity & Manifest components are also kept by aapt_rules.txt)
+# Android entry points
 -keep public class com.example.puzzle.MainActivity {
+    public <init>(...);
+}
+
+# AndroidX Startup, WorkManager & Room (required by AdMob play-services-ads)
+-keep public class androidx.startup.InitializationProvider {
+    public <init>(...);
+}
+-keep class * extends androidx.startup.Initializer {
+    public <init>(...);
+}
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep class androidx.work.impl.WorkDatabase { *; }
+-keep class androidx.work.impl.WorkDatabase_Impl { *; }
+-keep class * extends androidx.work.ListenableWorker {
     public <init>(...);
 }
 
