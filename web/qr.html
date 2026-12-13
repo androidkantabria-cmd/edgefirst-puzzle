@@ -284,7 +284,7 @@
             </div>
 
             <div class="footer-links">
-                <a class="btn btn-ghost" href="play/index.html">Abrir juego en navegador sin vincular</a>
+                <a class="btn btn-ghost" href="index.html#descargas">Descargar app PC (.JAR)</a>
                 <a class="btn btn-ghost" href="index.html">Volver a inicio</a>
             </div>
         </div>
@@ -304,8 +304,8 @@
                 </div>
             </div>
             <div id="status-box" class="status">Generando código QR...</div>
-            <a id="open-linked-btn" class="btn btn-gold" href="play/index.html" style="width: 100%; display: none;">
-                Abrir EdgeFirst Puzzle ya vinculado →
+            <a id="open-linked-btn" class="btn btn-gold" href="index.html#descargas" style="width: 100%; display: none;">
+                Descargar / abrir app de Escritorio PC →
             </a>
         </div>
     </div>
@@ -554,12 +554,10 @@ function setStatus(msg, cls = "") {
 
 function goLinked(code) {
     if (pollTimer) clearInterval(pollTimer);
-    const target = "play/index.html?pair=" + encodeURIComponent(code);
     const openBtn = document.getElementById("open-linked-btn");
-    openBtn.href = target;
+    openBtn.href = "index.html#descargas";
     openBtn.style.display = "inline-flex";
-    setStatus("¡Conectado con tu Android! Abriendo EdgeFirst Puzzle...", "linked");
-    setTimeout(() => { window.location.href = target; }, 750);
+    setStatus(`¡Conectado con tu Android! Código sincronizado: ${code}.`, "linked");
 }
 
 async function pollStatus() {
@@ -611,13 +609,19 @@ document.getElementById("copy-btn").addEventListener("click", async () => {
         setStatus(`Código ${currentCode} copiado al portapapeles.`);
     } catch (_) {}
 });
-document.getElementById("manual-join-btn").addEventListener("click", () => {
+document.getElementById("manual-join-btn").addEventListener("click", async () => {
     const val = (document.getElementById("manual-code").value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
     if (val.length < 4) {
         setStatus("Introduce un código válido de al menos 4 caracteres.", "err");
         return;
     }
-    window.location.href = "play/index.html?pair=" + encodeURIComponent(val);
+    currentCode = val;
+    document.getElementById("pair-code").textContent = val;
+    drawQr(`edgefirstpuzzle://pair?code=${val}`);
+    setStatus(`Código ${val} cargado. Comprobando vínculo con Android...`);
+    await pollStatus();
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(pollStatus, 2500);
 });
 
 createQrSession();

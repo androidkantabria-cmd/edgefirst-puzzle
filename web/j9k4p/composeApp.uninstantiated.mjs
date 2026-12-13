@@ -235,6 +235,7 @@ export async function instantiate(imports={}, runInitializer=true) {
         'org.w3c.dom.MediaQueryList_$external_class_instanceof' : (x) => x instanceof MediaQueryList,
         'org.w3c.dom.MediaQueryList_$external_class_get' : () => MediaQueryList,
         'org.w3c.dom.protocol_$external_prop_getter' : (_this) => _this.protocol,
+        'org.w3c.dom.pathname_$external_prop_getter' : (_this) => _this.pathname,
         'org.w3c.dom.search_$external_prop_getter' : (_this) => _this.search,
         'org.w3c.dom.tabIndex_$external_prop_setter' : (_this, v) => _this.tabIndex = v,
         'org.w3c.dom.innerText_$external_prop_setter' : (_this, v) => _this.innerText = v,

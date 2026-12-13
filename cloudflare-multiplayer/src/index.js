@@ -417,15 +417,21 @@ export class PuzzleRoomDO extends DurableObject {
       const completed = Array.isArray(body.completedIds)
         ? [...new Set(body.completedIds.map((x) => String(x || "").trim()).filter(Boolean))].slice(0, 1000)
         : [];
+      const initialIsPro = Boolean(body.isPro);
+      const wantsGate = Boolean(body.requestAdGate) && !initialIsPro;
       const pair = {
         pairCode: String(body.pairCode || "").trim().toUpperCase(),
         linkedDevices: [String(body.deviceRole || "pc").trim().toLowerCase() || "pc"],
         playerName: String(body.playerName || "Jugador").trim().slice(0, 24) || "Jugador",
-        isPro: Boolean(body.isPro),
+        isPro: initialIsPro,
         hintsRemaining: Math.max(0, Math.round(Number(body.hintsRemaining) || 3)),
         completedIds: completed,
         sharedRoomCode: String(body.sharedRoomCode || "").trim().toUpperCase(),
         sharedCode: String(body.sharedCode || "").trim().toUpperCase(),
+        adGateToken: wantsGate ? (String(body.adGateToken || "").trim() || `GATE-${generateRoomCode()}`) : "",
+        adGateClearedToken: "",
+        adGatePuzzleTitle: wantsGate ? String(body.adGatePuzzleTitle || "").trim().slice(0, 80) : "",
+        adGateUpdatedAt: wantsGate ? now : 0,
         createdAt: now,
         updatedAt: now,
         expiresAt: now + 30 * 60 * 1000,
@@ -462,11 +468,40 @@ export class PuzzleRoomDO extends DurableObject {
           ? incomingName
           : (pair.playerName || incomingName || "Jugador");
 
+      const nextIsPro = Boolean(pair.isPro) || Boolean(body.isPro);
+      let nextAdGateToken = String(pair.adGateToken || "").trim();
+      let nextAdGateClearedToken = String(pair.adGateClearedToken || "").trim();
+      let nextAdGatePuzzleTitle = String(pair.adGatePuzzleTitle || "").trim();
+      let nextAdGateUpdatedAt = Number(pair.adGateUpdatedAt) || 0;
+
+      if (body.requestAdGate === true && !nextIsPro) {
+        if (!nextAdGateToken) {
+          nextAdGateToken = String(body.adGateToken || "").trim() || `GATE-${generateRoomCode()}-${now.toString(36).slice(-4)}`;
+        }
+        if (body.adGatePuzzleTitle !== undefined) {
+          nextAdGatePuzzleTitle = String(body.adGatePuzzleTitle || "").trim().slice(0, 80);
+        }
+        nextAdGateUpdatedAt = now;
+      }
+
+      const clearTok = String(body.clearAdGateToken || "").trim();
+      if (clearTok && (!nextAdGateToken || clearTok === nextAdGateToken || clearTok === "*")) {
+        nextAdGateClearedToken = nextAdGateToken || clearTok;
+        nextAdGateToken = "";
+        nextAdGateUpdatedAt = now;
+      }
+
+      if (nextIsPro && nextAdGateToken) {
+        nextAdGateClearedToken = nextAdGateToken;
+        nextAdGateToken = "";
+        nextAdGateUpdatedAt = now;
+      }
+
       const nextPair = {
         ...pair,
         linkedDevices: devices,
         playerName: nextName,
-        isPro: Boolean(pair.isPro) || Boolean(body.isPro),
+        isPro: nextIsPro,
         hintsRemaining: Math.max(Number(pair.hintsRemaining) || 0, Number(body.hintsRemaining) || 0),
         completedIds: mergedCompleted,
         sharedRoomCode:
@@ -477,6 +512,10 @@ export class PuzzleRoomDO extends DurableObject {
           body.sharedCode !== undefined
             ? String(body.sharedCode || "").trim().toUpperCase()
             : (pair.sharedCode || ""),
+        adGateToken: nextAdGateToken,
+        adGateClearedToken: nextAdGateClearedToken,
+        adGatePuzzleTitle: nextAdGatePuzzleTitle,
+        adGateUpdatedAt: nextAdGateUpdatedAt,
         updatedAt: now,
         expiresAt: Math.max(Number(pair.expiresAt) || now, now + 30 * 60 * 1000),
       };

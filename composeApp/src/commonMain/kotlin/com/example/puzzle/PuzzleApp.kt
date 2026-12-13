@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import puzzle.composeapp.generated.resources.Res
 import puzzle.composeapp.generated.resources.app_logo_icon
@@ -66,6 +70,7 @@ import com.example.puzzle.model.PuzzlePiece
 import com.example.puzzle.storage.GameSaveRepository
 import com.example.puzzle.storage.PlayerProgress
 import com.example.puzzle.storage.SavedPuzzleGame
+import com.example.puzzle.ui.DesktopPhoneUnlockCard
 import com.example.puzzle.ui.GalleryScreen
 import com.example.puzzle.ui.PuzzleGameScreen
 
@@ -118,11 +123,16 @@ data class ProStoreController(
     val onRestorePro: () -> Unit
 )
 
+data class MobileAdUnlockLauncher(
+    val showAd: (onWatched: () -> Unit, onUnavailable: (String) -> Unit) -> Unit
+)
+
 val LocalFullscreenController = compositionLocalOf<FullscreenController?> { null }
 val LocalProStoreController = compositionLocalOf<ProStoreController?> { null }
 val LocalIsTvMode = compositionLocalOf { false }
 val LocalShowInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
 val LocalShowQrInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
+val LocalMobileAdUnlockLauncher = compositionLocalOf<MobileAdUnlockLauncher?> { null }
 val LocalDesktopGalleryBanner = compositionLocalOf<(@Composable (isPro: Boolean, onOpenQr: () -> Unit, onOpenPro: () -> Unit, onGrantHints: (Int) -> Unit) -> Unit)?> { null }
 
 @Composable
@@ -131,7 +141,8 @@ fun PuzzleApp(
     externalPairSignal: Int = 0,
     externalOpenQrSignal: Int = 0,
     externalOpenProSignal: Int = 0,
-    showSplash: Boolean = false
+    showSplash: Boolean = false,
+    sessionProOverride: Boolean = false
 ) {
     var appLanguage by remember { mutableStateOf(AppLanguage.fromCode(GameSaveRepository.loadLanguageCode())) }
     var soundEnabled by remember { mutableStateOf(GameSaveRepository.loadSoundEnabled()) }
@@ -146,12 +157,30 @@ fun PuzzleApp(
             val initialProgress = remember { GameSaveRepository.loadPlayerProgress() }
             var unlockedIds by remember { mutableStateOf(initialProgress.unlockedIds) }
             var hintsRemaining by remember { mutableIntStateOf(initialProgress.hintsRemaining) }
-            var isPro by remember { mutableStateOf(initialProgress.isPro) }
+            var isPro by remember { mutableStateOf(initialProgress.isPro || sessionProOverride) }
+            val effectiveIsPro = isPro || sessionProOverride
             var savedGame by remember { mutableStateOf(GameSaveRepository.loadActiveGame()) }
             var activeGame by remember { mutableStateOf<ActiveGameSession?>(null) }
             var completedIds by remember { mutableStateOf(GameSaveRepository.loadCompletedIds()) }
             var activePairSession by remember { mutableStateOf<QrPairSession?>(null) }
             var lastPushedPairState by remember { mutableStateOf<String?>(null) }
+            var pendingMobileAdUnlock by remember { mutableStateOf<QrPairSession?>(null) }
+            var handledAdGateTokens by remember { mutableStateOf<Set<String>>(emptySet()) }
+            var autoTriedAdGateTokens by remember { mutableStateOf<Set<String>>(emptySet()) }
+            var mobileAdUnlockError by remember { mutableStateOf<String?>(null) }
+            var mobileAdBusy by remember { mutableStateOf(false) }
+            var persistedAdGate by remember {
+                mutableStateOf(
+                    if (PlatformQrBridge.deviceRole != "mobile") {
+                        GameSaveRepository.loadPendingDesktopAdGate()
+                    } else {
+                        null
+                    }
+                )
+            }
+            var persistedGateSession by remember { mutableStateOf<QrPairSession?>(null) }
+            var persistedGateError by remember { mutableStateOf<String?>(null) }
+            val scope = rememberCoroutineScope()
 
         fun persistProgress(
             newHints: Int = hintsRemaining,
@@ -169,6 +198,7 @@ fun PuzzleApp(
 
         fun applyPairSessionState(session: QrPairSession) {
             activePairSession = session
+            GameSaveRepository.saveActivePairCode(session.pairCode)
             var progressChanged = false
             if (session.isPro && !isPro) {
                 isPro = true
@@ -189,10 +219,128 @@ fun PuzzleApp(
                 }
                 completedIds = latest
             }
-            lastPushedPairState = "${session.pairCode}|$isPro|$hintsRemaining|${completedIds.size}|$savedPlayerName"
+            if (
+                PlatformQrBridge.deviceRole == "mobile" &&
+                !isPro &&
+                session.adGateToken.isNotBlank() &&
+                session.adGateToken !in handledAdGateTokens
+            ) {
+                pendingMobileAdUnlock = session
+            }
+            if (
+                PlatformQrBridge.deviceRole != "mobile" &&
+                (effectiveIsPro || (session.adGateToken.isBlank() && session.adGateClearedToken.isNotBlank()))
+            ) {
+                persistedAdGate = null
+                GameSaveRepository.clearPendingDesktopAdGate()
+            }
+            lastPushedPairState = "${session.pairCode}|$effectiveIsPro|$hintsRemaining|${completedIds.size}|$savedPlayerName"
         }
 
         val showQrInterstitialAd = LocalShowQrInterstitialAd.current ?: LocalShowInterstitialAd.current
+        val mobileAdUnlockLauncher = LocalMobileAdUnlockLauncher.current
+
+        fun triggerMobileAdUnlock(gateSession: QrPairSession) {
+            val token = gateSession.adGateToken
+            if (token.isBlank() || mobileAdBusy) return
+            mobileAdBusy = true
+            mobileAdUnlockError = null
+            val launcher = mobileAdUnlockLauncher
+            if (launcher == null) {
+                mobileAdBusy = false
+                mobileAdUnlockError = "Cargando módulo de anuncios..."
+                return
+            }
+            launcher.showAd(
+                {
+                    scope.launch {
+                        val (confirmed, err) = DeviceSyncRepository.confirmMobileAdWatched(
+                            pairCode = gateSession.pairCode,
+                            adGateToken = token,
+                            playerName = savedPlayerName,
+                            isPro = isPro,
+                            hintsRemaining = hintsRemaining,
+                            completedIds = completedIds
+                        )
+                        mobileAdBusy = false
+                        if (confirmed != null) {
+                            handledAdGateTokens = handledAdGateTokens + token
+                            pendingMobileAdUnlock = null
+                            mobileAdUnlockError = null
+                            applyPairSessionState(confirmed)
+                        } else {
+                            mobileAdUnlockError = err ?: "No se pudo confirmar al escritorio. Reintenta."
+                        }
+                    }
+                },
+                { unavailableMsg ->
+                    mobileAdBusy = false
+                    mobileAdUnlockError = unavailableMsg
+                }
+            )
+        }
+
+        LaunchedEffect(Unit) {
+            if (activePairSession == null) {
+                val savedCode = GameSaveRepository.loadActivePairCode()
+                if (savedCode.isNotBlank()) {
+                    val (restored, _) = DeviceSyncRepository.fetchPairSession(savedCode)
+                    if (restored != null) {
+                        applyPairSessionState(restored)
+                    } else {
+                        GameSaveRepository.saveActivePairCode("")
+                    }
+                }
+            }
+        }
+
+        LaunchedEffect(activePairSession?.pairCode, isPro) {
+            val code = activePairSession?.pairCode ?: return@LaunchedEffect
+            if (PlatformQrBridge.deviceRole != "mobile" || isPro) return@LaunchedEffect
+            while (true) {
+                val (latest, _) = DeviceSyncRepository.fetchPairSession(code)
+                if (latest != null) {
+                    applyPairSessionState(latest)
+                }
+                delay(2500L)
+            }
+        }
+
+        LaunchedEffect(pendingMobileAdUnlock?.adGateToken) {
+            val gate = pendingMobileAdUnlock ?: return@LaunchedEffect
+            val token = gate.adGateToken
+            if (token.isNotBlank() && token !in autoTriedAdGateTokens && !isPro) {
+                autoTriedAdGateTokens = autoTriedAdGateTokens + token
+                triggerMobileAdUnlock(gate)
+            }
+        }
+
+        LaunchedEffect(persistedAdGate?.first, isPro) {
+            val gate = persistedAdGate ?: return@LaunchedEffect
+            if (PlatformQrBridge.deviceRole == "mobile") return@LaunchedEffect
+            if (isPro) {
+                persistedAdGate = null
+                GameSaveRepository.clearPendingDesktopAdGate()
+                return@LaunchedEffect
+            }
+            var currentCode = gate.first
+            while (persistedAdGate != null && !isPro) {
+                val (latest, err) = DeviceSyncRepository.fetchPairSession(currentCode)
+                if (latest != null) {
+                    persistedGateSession = latest
+                    persistedGateError = null
+                    applyPairSessionState(latest)
+                    if (latest.isPro || latest.adGateToken.isBlank()) {
+                        persistedAdGate = null
+                        GameSaveRepository.clearPendingDesktopAdGate()
+                        break
+                    }
+                } else {
+                    persistedGateError = err
+                }
+                delay(1200L)
+            }
+        }
 
         LaunchedEffect(externalProSignal) {
             if (externalProSignal > 0) {
@@ -214,23 +362,23 @@ fun PuzzleApp(
                 )
                 if (synced != null) {
                     applyPairSessionState(synced)
-                    if (PlatformQrBridge.deviceRole == "mobile" && !isPro) {
+                    if (PlatformQrBridge.deviceRole == "mobile" && !effectiveIsPro && synced.adGateToken.isBlank()) {
                         showQrInterstitialAd?.invoke()
                     }
                 }
             }
         }
 
-        LaunchedEffect(activePairSession?.pairCode, isPro, hintsRemaining, completedIds.size, savedPlayerName) {
+        LaunchedEffect(activePairSession?.pairCode, effectiveIsPro, hintsRemaining, completedIds.size, savedPlayerName) {
             val code = activePairSession?.pairCode ?: return@LaunchedEffect
-            val sig = "$code|$isPro|$hintsRemaining|${completedIds.size}|$savedPlayerName"
+            val sig = "$code|$effectiveIsPro|$hintsRemaining|${completedIds.size}|$savedPlayerName"
             if (sig == lastPushedPairState) return@LaunchedEffect
             lastPushedPairState = sig
             val (synced, _) = DeviceSyncRepository.syncPairSession(
                 pairCode = code,
                 deviceRole = PlatformQrBridge.deviceRole,
                 playerName = savedPlayerName,
-                isPro = isPro,
+                isPro = effectiveIsPro,
                 hintsRemaining = hintsRemaining,
                 completedIds = completedIds
             )
@@ -251,7 +399,7 @@ fun PuzzleApp(
         Box(modifier = Modifier.fillMaxSize()) {
         if (currentSession == null) {
             GalleryScreen(
-                isPro = isPro,
+                isPro = effectiveIsPro,
                 unlockedIds = unlockedIds,
                 hintsRemaining = hintsRemaining,
                 savedGame = savedGame,
@@ -361,8 +509,11 @@ fun PuzzleApp(
                 initialPieces = currentSession.initialPieces,
                 initialElapsedSeconds = currentSession.initialElapsedSeconds,
                 onlineRoom = currentSession.onlineRoom,
-                isPro = isPro,
+                isPro = effectiveIsPro,
                 hintsRemaining = hintsRemaining,
+                completedIds = completedIds,
+                activePairSession = activePairSession,
+                onPairSessionUpdated = { session -> applyPairSessionState(session) },
                 onGrantHints = { amount ->
                     if (amount > 0) {
                         hintsRemaining += amount
@@ -391,6 +542,85 @@ fun PuzzleApp(
                 onBack = { activeGame = null },
                 onPuzzleCompleted = { paintingId ->
                     completedIds = GameSaveRepository.markPuzzleCompleted(paintingId)
+                }
+            )
+        }
+
+        val mobileGate = pendingMobileAdUnlock
+        if (mobileGate != null && PlatformQrBridge.deviceRole == "mobile" && !isPro) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("📺 Desbloquear Escritorio") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = if (mobileGate.adGatePuzzleTitle.isNotBlank()) {
+                                "Tu ordenador ha completado \"${mobileGate.adGatePuzzleTitle}\". Mira este anuncio en tu teléfono para desbloquear Escritorio y seguir jugando."
+                            } else {
+                                "Tu ordenador está esperando a que veas este anuncio en tu teléfono para continuar."
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        mobileAdUnlockError?.let { err ->
+                            Text(
+                                text = err,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !mobileAdBusy,
+                        onClick = { triggerMobileAdUnlock(mobileGate) }
+                    ) {
+                        Text(if (mobileAdBusy) "Cargando anuncio..." else "Ver anuncio y desbloquear")
+                    }
+                }
+            )
+        }
+
+        val activePersistedGate = persistedAdGate
+        if (activePersistedGate != null && PlatformQrBridge.deviceRole != "mobile" && !effectiveIsPro) {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("🔒 Ver anuncio para desbloquear") },
+                text = {
+                    DesktopPhoneUnlockCard(
+                        session = persistedGateSession,
+                        puzzleTitle = activePersistedGate.second,
+                        isPro = isPro,
+                        unlocked = false,
+                        errorMessage = persistedGateError,
+                        onRequestNewQr = {
+                            scope.launch {
+                                val (fresh, err) = DeviceSyncRepository.requestDesktopAdUnlock(
+                                    existingPairCode = null,
+                                    deviceRole = PlatformQrBridge.deviceRole,
+                                    playerName = savedPlayerName,
+                                    isPro = isPro,
+                                    hintsRemaining = hintsRemaining,
+                                    completedIds = completedIds,
+                                    puzzleTitle = activePersistedGate.second
+                                )
+                                if (fresh != null) {
+                                    persistedGateSession = fresh
+                                    persistedGateError = null
+                                    persistedAdGate = fresh.pairCode to activePersistedGate.second
+                                    GameSaveRepository.savePendingDesktopAdGate(fresh.pairCode, activePersistedGate.second)
+                                    applyPairSessionState(fresh)
+                                } else {
+                                    persistedGateError = err
+                                }
+                            }
+                        }
+                    )
+                },
+                confirmButton = {
+                    Button(enabled = false, onClick = {}) {
+                        Text("Ver anuncio para desbloquear")
+                    }
                 }
             )
         }

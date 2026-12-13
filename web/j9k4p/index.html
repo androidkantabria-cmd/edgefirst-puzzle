@@ -1,9 +1,9 @@
-<!DOCTYPE html>
-<html lang="en">
+﻿<!DOCTYPE html>
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>EdgeFirst Puzzle — Play Online (Ad-free Desktop & Web)</title>
+    <title>EdgeFirst Puzzle</title>
     <link rel="icon" type="image/png" href="../favicon.png">
     <link rel="preload" href="composeApp.wasm" as="fetch" crossorigin="anonymous">
     <link rel="preload" href="skiko.wasm" as="fetch" crossorigin="anonymous">
@@ -62,19 +62,19 @@
         const retryEl = document.getElementById('loading-retry');
         const showBootError = (msg) => {
             if (titleEl) {
-                titleEl.textContent = '⚠️ Could not start EdgeFirst Puzzle Web';
+                titleEl.textContent = '⚠️ Could not start EdgeFirst Puzzle';
                 titleEl.style.color = '#fbbf24';
             }
             if (subEl) subEl.textContent = msg;
             if (retryEl) retryEl.style.display = 'inline-block';
         };
         if (typeof WebAssembly !== 'object' || typeof WebAssembly.instantiateStreaming !== 'function') {
-            showBootError('Your browser does not support WebAssembly GC required for the Web edition. Please update Chrome, Edge, or Firefox.');
+            showBootError('Your browser does not support WebAssembly GC required for this edition. Please update Chrome, Edge, or Firefox.');
         } else {
-            import('./composeApp.mjs?v=33').catch((err) => {
-                console.error('EdgeFirst Puzzle Web boot failed:', err);
+            import('./composeApp.mjs?v=34').catch((err) => {
+                console.error('EdgeFirst Puzzle boot failed:', err);
                 const detail = err && err.message ? err.message : String(err);
-                showBootError('Browser failed to load WebAssembly module (' + detail + '). Try updating your browser or reloading.');
+                showBootError('Failed to load WebAssembly module (' + detail + '). Try updating your browser or reloading.');
             });
         }
     </script>

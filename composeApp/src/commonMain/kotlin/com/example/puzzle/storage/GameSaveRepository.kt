@@ -35,6 +35,40 @@ object GameSaveRepository {
     private const val SOUND_KEY = "app_sound_enabled"
     private const val PLAYER_NAME_KEY = "app_player_name"
     private const val COMPLETED_PUZZLES_KEY = "completed_puzzle_ids"
+    private const val ACTIVE_PAIR_CODE_KEY = "active_pair_code"
+    private const val PENDING_AD_GATE_KEY = "pending_desktop_ad_gate"
+
+    fun loadActivePairCode(): String =
+        PlatformStorage.loadText(ACTIVE_PAIR_CODE_KEY)?.trim().orEmpty()
+
+    fun saveActivePairCode(pairCode: String) {
+        PlatformStorage.saveText(ACTIVE_PAIR_CODE_KEY, pairCode.trim().uppercase())
+    }
+
+    fun loadPendingDesktopAdGate(): Pair<String, String>? {
+        val raw = PlatformStorage.loadText(PENDING_AD_GATE_KEY)?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        val sep = raw.indexOf('|')
+        return if (sep > 0) {
+            val code = raw.substring(0, sep).trim().uppercase()
+            val title = raw.substring(sep + 1).trim()
+            code.takeIf { it.isNotEmpty() }?.let { it to title }
+        } else {
+            raw.uppercase() to ""
+        }
+    }
+
+    fun savePendingDesktopAdGate(pairCode: String, puzzleTitle: String) {
+        val cleanCode = pairCode.trim().uppercase()
+        val cleanTitle = puzzleTitle.replace("|", " ").replace("\n", " ").trim().take(80)
+        if (cleanCode.isNotEmpty()) {
+            PlatformStorage.saveText(PENDING_AD_GATE_KEY, "$cleanCode|$cleanTitle")
+        }
+    }
+
+    fun clearPendingDesktopAdGate() {
+        PlatformStorage.saveText(PENDING_AD_GATE_KEY, "")
+    }
 
     fun loadLanguageCode(): String = PlatformStorage.loadText(LANGUAGE_KEY)?.trim().orEmpty().ifBlank { "en" }
     fun saveLanguageCode(code: String) { PlatformStorage.saveText(LANGUAGE_KEY, code.trim()) }

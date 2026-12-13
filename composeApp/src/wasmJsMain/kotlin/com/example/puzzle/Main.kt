@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import kotlinx.browser.document
+import kotlinx.browser.window
 import org.w3c.dom.events.Event
 
 private fun jsIsBrowserFullscreen(): Boolean =
@@ -47,13 +48,17 @@ fun main() {
             Unit
         }
 
+        val isHiddenProRoute = runCatching {
+            window.location.pathname.contains("/wp84m", ignoreCase = true)
+        }.getOrDefault(false)
+
         CompositionLocalProvider(
             LocalFullscreenController provides FullscreenController(
                 isFullscreen = isFullscreen,
                 onToggle = toggleFullscreen
             )
         ) {
-            PuzzleApp()
+            PuzzleApp(sessionProOverride = isHiddenProRoute)
         }
     }
 }

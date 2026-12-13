@@ -144,7 +144,9 @@ import com.example.puzzle.LocalShowQrInterstitialAd
 import com.example.puzzle.audio.PlatformSound
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.DailyScoreResult
+import com.example.puzzle.data.DeviceSyncRepository
 import com.example.puzzle.data.MuseumRepository
+import com.example.puzzle.data.QrPairSession
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -190,6 +192,9 @@ fun PuzzleGameScreen(
     onlineRoom: OnlineRoomState? = null,
     isPro: Boolean = false,
     hintsRemaining: Int,
+    completedIds: Set<String> = emptySet(),
+    activePairSession: QrPairSession? = null,
+    onPairSessionUpdated: (QrPairSession) -> Unit = {},
     onConsumeHint: () -> Boolean,
     onGrantHints: (Int) -> Unit = {},
     onSaveGame: (SavedPuzzleGame) -> Unit,
@@ -533,12 +538,24 @@ fun PuzzleGameScreen(
     var completionAdShown by remember(painting.id, difficulty.id, puzzleSeed) { mutableStateOf(false) }
     val showInterstitialAd = LocalShowInterstitialAd.current
     val showBlockingAd = LocalShowQrInterstitialAd.current ?: showInterstitialAd
+    val requiresPhoneAdUnlock = PlatformQrBridge.deviceRole != "mobile" && !isPro
+    var phoneUnlockPending by remember(painting.id, difficulty.id, puzzleSeed) { mutableStateOf(false) }
+    var phoneUnlockSession by remember(painting.id, difficulty.id, puzzleSeed) { mutableStateOf<QrPairSession?>(activePairSession) }
+    var phoneUnlockExpectedToken by remember(painting.id, difficulty.id, puzzleSeed) { mutableStateOf("") }
+    var phoneUnlockInitialUpdatedAt by remember(painting.id, difficulty.id, puzzleSeed) { mutableStateOf(0L) }
+    var phoneUnlockError by remember(painting.id, difficulty.id, puzzleSeed) { mutableStateOf<String?>(null) }
+    var phoneUnlockRequestTrigger by remember(painting.id, difficulty.id, puzzleSeed) { mutableIntStateOf(0) }
 
     LaunchedEffect(isCompleted) {
         if (isCompleted) {
             if (!isPro && !completionAdShown) {
                 completionAdShown = true
-                showBlockingAd?.invoke()
+                if (requiresPhoneAdUnlock) {
+                    phoneUnlockPending = true
+                    phoneUnlockRequestTrigger += 1
+                } else {
+                    showBlockingAd?.invoke()
+                }
             }
             onPuzzleCompleted(painting.id)
             if (soundEnabled) PlatformSound.playComplete()
@@ -551,6 +568,63 @@ fun PuzzleGameScreen(
                     pieces = pieces.size
                 )
             }
+        }
+    }
+
+    LaunchedEffect(isCompleted, phoneUnlockRequestTrigger) {
+        if (!isCompleted || !requiresPhoneAdUnlock || phoneUnlockRequestTrigger == 0) return@LaunchedEffect
+        phoneUnlockError = null
+        val (gateSession, err) = DeviceSyncRepository.requestDesktopAdUnlock(
+            existingPairCode = phoneUnlockSession?.pairCode ?: activePairSession?.pairCode,
+            deviceRole = PlatformQrBridge.deviceRole,
+            playerName = playerDisplayName,
+            isPro = isPro,
+            hintsRemaining = hintsRemaining,
+            completedIds = completedIds + painting.id,
+            puzzleTitle = painting.title
+        )
+        if (gateSession != null) {
+            phoneUnlockSession = gateSession
+            if (gateSession.isPro || gateSession.adGateToken.isBlank()) {
+                phoneUnlockPending = false
+                GameSaveRepository.clearPendingDesktopAdGate()
+            } else {
+                phoneUnlockExpectedToken = gateSession.adGateToken
+                phoneUnlockInitialUpdatedAt = gateSession.adGateUpdatedAt
+                GameSaveRepository.savePendingDesktopAdGate(gateSession.pairCode, painting.title)
+            }
+            onPairSessionUpdated(gateSession)
+        } else {
+            phoneUnlockError = err ?: "No se pudo conectar para desbloquear en tu teléfono."
+        }
+    }
+
+    LaunchedEffect(isCompleted, phoneUnlockPending, phoneUnlockSession?.pairCode, isPro) {
+        if (!isCompleted || !requiresPhoneAdUnlock || !phoneUnlockPending) return@LaunchedEffect
+        if (isPro) {
+            phoneUnlockPending = false
+            GameSaveRepository.clearPendingDesktopAdGate()
+            return@LaunchedEffect
+        }
+        val code = phoneUnlockSession?.pairCode ?: return@LaunchedEffect
+        while (phoneUnlockPending && !isPro) {
+            val (latest, err) = DeviceSyncRepository.fetchPairSession(code)
+            if (latest != null) {
+                phoneUnlockSession = latest
+                phoneUnlockError = null
+                onPairSessionUpdated(latest)
+                val clearedByToken = phoneUnlockExpectedToken.isNotBlank() &&
+                    latest.adGateToken.isBlank() &&
+                    (latest.adGateClearedToken == phoneUnlockExpectedToken || latest.adGateUpdatedAt > phoneUnlockInitialUpdatedAt)
+                if (latest.isPro || clearedByToken) {
+                    phoneUnlockPending = false
+                    GameSaveRepository.clearPendingDesktopAdGate()
+                    break
+                }
+            } else if (err != null) {
+                phoneUnlockError = err
+            }
+            delay(1200L)
         }
     }
 
@@ -3512,14 +3586,36 @@ fun PuzzleGameScreen(
             }
         }
 
+        val lockButtonsForPhoneAd = requiresPhoneAdUnlock && phoneUnlockPending && !isPro
         AlertDialog(
             onDismissRequest = {},
-            title = { Text(strings.completedTitle) },
+            title = {
+                Text(
+                    if (lockButtonsForPhoneAd) {
+                        "🔒 ${strings.completedTitle}"
+                    } else {
+                        strings.completedTitle
+                    }
+                )
+            },
             text = {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (requiresPhoneAdUnlock) {
+                        DesktopPhoneUnlockCard(
+                            session = phoneUnlockSession ?: activePairSession,
+                            puzzleTitle = painting.title,
+                            isPro = isPro,
+                            unlocked = !phoneUnlockPending,
+                            errorMessage = phoneUnlockError,
+                            onRequestNewQr = {
+                                phoneUnlockSession = null
+                                phoneUnlockRequestTrigger += 1
+                            }
+                        )
+                    }
                     Text(
                         "Has completado \"${painting.title}\" (${pieces.size} piezas) en ${formatTime(elapsedSeconds)}.",
                         fontWeight = FontWeight.Medium
@@ -3641,25 +3737,33 @@ fun PuzzleGameScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    if (!isPro) showInterstitialAd?.invoke()
-                    onBack()
-                }) {
-                    Text(strings.chooseAnotherBtn)
+                Button(
+                    enabled = !lockButtonsForPhoneAd,
+                    onClick = {
+                        if (lockButtonsForPhoneAd) return@Button
+                        if (!isPro) showInterstitialAd?.invoke()
+                        onBack()
+                    }
+                ) {
+                    Text(if (lockButtonsForPhoneAd) "Ver anuncio para desbloquear" else strings.chooseAnotherBtn)
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    if (!isPro) showInterstitialAd?.invoke()
-                    elapsedSeconds = 0
-                    placementHistory.clear()
-                    edgeFrameCelebrated = false
-                    pieces = PuzzleEngine.generatePieces(
-                        difficulty,
-                        enableRotation = enableRotation,
-                        seed = puzzleSeed ?: kotlin.random.Random.nextInt()
-                    )
-                }) {
+                TextButton(
+                    enabled = !lockButtonsForPhoneAd,
+                    onClick = {
+                        if (lockButtonsForPhoneAd) return@TextButton
+                        if (!isPro) showInterstitialAd?.invoke()
+                        elapsedSeconds = 0
+                        placementHistory.clear()
+                        edgeFrameCelebrated = false
+                        pieces = PuzzleEngine.generatePieces(
+                            difficulty,
+                            enableRotation = enableRotation,
+                            seed = puzzleSeed ?: kotlin.random.Random.nextInt()
+                        )
+                    }
+                ) {
                     Text(strings.playAgainBtn)
                 }
             }

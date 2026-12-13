@@ -14,6 +14,10 @@ data class QrPairSession(
     val completedIds: Set<String>,
     val sharedRoomCode: String = "",
     val sharedCode: String = "",
+    val adGateToken: String = "",
+    val adGateClearedToken: String = "",
+    val adGatePuzzleTitle: String = "",
+    val adGateUpdatedAt: Long = 0L,
     val updatedAt: Long = 0L
 )
 
@@ -71,8 +75,15 @@ object DeviceSyncRepository {
         hintsRemaining: Int,
         completedIds: Set<String>,
         sharedRoomCode: String = "",
-        sharedCode: String = ""
+        sharedCode: String = "",
+        requestAdGate: Boolean = false,
+        adGatePuzzleTitle: String = ""
     ): Pair<QrPairSession?, String?> {
+        val gateFields = if (requestAdGate) {
+            ""","requestAdGate": true,"adGatePuzzleTitle": ${jsonEscape(adGatePuzzleTitle)}"""
+        } else {
+            ""
+        }
         val body = """{
             "deviceRole": ${jsonEscape(deviceRole)},
             "playerName": ${jsonEscape(playerName)},
@@ -81,6 +92,7 @@ object DeviceSyncRepository {
             "completedIds": ${jsonStringArray(completedIds)},
             "sharedRoomCode": ${jsonEscape(sharedRoomCode)},
             "sharedCode": ${jsonEscape(sharedCode)}
+            $gateFields
         }""".trimIndent()
         val raw = httpPostJson("${baseUrl()}/api/pair/create", body)
             ?: return null to "Sin conexión con el servidor para generar el QR."
@@ -95,12 +107,18 @@ object DeviceSyncRepository {
         hintsRemaining: Int,
         completedIds: Set<String>,
         sharedRoomCode: String? = null,
-        sharedCode: String? = null
+        sharedCode: String? = null,
+        requestAdGate: Boolean = false,
+        adGatePuzzleTitle: String? = null,
+        clearAdGateToken: String? = null
     ): Pair<QrPairSession?, String?> {
         val cleanCode = extractPairCodeFromInput(pairCode)
             ?: return null to "Código QR inválido."
         val roomField = if (sharedRoomCode != null) ""","sharedRoomCode": ${jsonEscape(sharedRoomCode)}""" else ""
         val shareField = if (sharedCode != null) ""","sharedCode": ${jsonEscape(sharedCode)}""" else ""
+        val reqGateField = if (requestAdGate) ""","requestAdGate": true""" else ""
+        val gateTitleField = if (adGatePuzzleTitle != null) ""","adGatePuzzleTitle": ${jsonEscape(adGatePuzzleTitle)}""" else ""
+        val clearGateField = if (clearAdGateToken != null) ""","clearAdGateToken": ${jsonEscape(clearAdGateToken)}""" else ""
         val body = """{
             "deviceRole": ${jsonEscape(deviceRole)},
             "playerName": ${jsonEscape(playerName)},
@@ -109,11 +127,65 @@ object DeviceSyncRepository {
             "completedIds": ${jsonStringArray(completedIds)}
             $roomField
             $shareField
+            $reqGateField
+            $gateTitleField
+            $clearGateField
         }""".trimIndent()
         val raw = httpPostJson("${baseUrl()}/api/pair/$cleanCode/sync", body)
             ?: return null to "No se pudo conectar con el código $cleanCode."
         return parsePairResponse(raw)
     }
+
+    suspend fun requestDesktopAdUnlock(
+        existingPairCode: String?,
+        deviceRole: String,
+        playerName: String,
+        isPro: Boolean,
+        hintsRemaining: Int,
+        completedIds: Set<String>,
+        puzzleTitle: String
+    ): Pair<QrPairSession?, String?> {
+        val clean = existingPairCode?.let { extractPairCodeFromInput(it) }
+        if (clean != null) {
+            val (synced, _) = syncPairSession(
+                pairCode = clean,
+                deviceRole = deviceRole,
+                playerName = playerName,
+                isPro = isPro,
+                hintsRemaining = hintsRemaining,
+                completedIds = completedIds,
+                requestAdGate = true,
+                adGatePuzzleTitle = puzzleTitle
+            )
+            if (synced != null) return synced to null
+        }
+        return createPairSession(
+            deviceRole = deviceRole,
+            playerName = playerName,
+            isPro = isPro,
+            hintsRemaining = hintsRemaining,
+            completedIds = completedIds,
+            requestAdGate = true,
+            adGatePuzzleTitle = puzzleTitle
+        )
+    }
+
+    suspend fun confirmMobileAdWatched(
+        pairCode: String,
+        adGateToken: String,
+        playerName: String,
+        isPro: Boolean,
+        hintsRemaining: Int,
+        completedIds: Set<String>
+    ): Pair<QrPairSession?, String?> = syncPairSession(
+        pairCode = pairCode,
+        deviceRole = "mobile",
+        playerName = playerName,
+        isPro = isPro,
+        hintsRemaining = hintsRemaining,
+        completedIds = completedIds,
+        clearAdGateToken = adGateToken.ifBlank { "*" }
+    )
 
     suspend fun fetchPairSession(pairCode: String): Pair<QrPairSession?, String?> {
         val cleanCode = extractPairCodeFromInput(pairCode)
@@ -148,6 +220,10 @@ object DeviceSyncRepository {
             completedIds = completed,
             sharedRoomCode = (map["sharedRoomCode"] as? String).orEmpty(),
             sharedCode = (map["sharedCode"] as? String).orEmpty(),
+            adGateToken = (map["adGateToken"] as? String).orEmpty(),
+            adGateClearedToken = (map["adGateClearedToken"] as? String).orEmpty(),
+            adGatePuzzleTitle = (map["adGatePuzzleTitle"] as? String).orEmpty(),
+            adGateUpdatedAt = (map["adGateUpdatedAt"] as? Number)?.toLong() ?: 0L,
             updatedAt = (map["updatedAt"] as? Number)?.toLong() ?: 0L
         ) to null
     }

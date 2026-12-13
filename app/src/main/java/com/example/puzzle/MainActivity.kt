@@ -46,6 +46,10 @@ class MainActivity : ComponentActivity() {
     private var adFailureStreak = 0
     private var adFailureReportedThisSession = false
     private var pendingShowInterstitialUntilMs = 0L
+    private var pendingAdWatchedCallback: (() -> Unit)? = null
+    private var pendingAdUnavailableCallback: ((String) -> Unit)? = null
+    private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    private var pendingAdTimeoutRunnable: Runnable? = null
     private var externalPairSignal by mutableIntStateOf(0)
     private var externalProSignal by mutableIntStateOf(0)
     private var isFullscreen by mutableStateOf(false)
@@ -244,6 +248,13 @@ class MainActivity : ComponentActivity() {
                 ),
                 LocalShowInterstitialAd provides { showInterstitialIfReady(waitIfLoading = false) },
                 LocalShowQrInterstitialAd provides { showInterstitialIfReady(waitIfLoading = true) },
+                LocalMobileAdUnlockLauncher provides MobileAdUnlockLauncher { onWatched, onUnavailable ->
+                    showInterstitialIfReady(
+                        waitIfLoading = true,
+                        onWatched = onWatched,
+                        onUnavailable = onUnavailable
+                    )
+                },
                 LocalProStoreController provides ProStoreController(
                     priceLabel = playBilling.priceLabel,
                     isBillingReady = playBilling.isBillingReady,
@@ -287,7 +298,17 @@ class MainActivity : ComponentActivity() {
                         isLoadingAd = false
                         if (pendingShowInterstitialUntilMs > System.currentTimeMillis()) {
                             pendingShowInterstitialUntilMs = 0L
-                            showInterstitialIfReady(waitIfLoading = false)
+                            pendingAdTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+                            pendingAdTimeoutRunnable = null
+                            val watched = pendingAdWatchedCallback
+                            val unavailable = pendingAdUnavailableCallback
+                            pendingAdWatchedCallback = null
+                            pendingAdUnavailableCallback = null
+                            showInterstitialIfReady(
+                                waitIfLoading = false,
+                                onWatched = watched,
+                                onUnavailable = unavailable
+                            )
                         }
                     }
 
@@ -297,6 +318,15 @@ class MainActivity : ComponentActivity() {
                         interstitialAd = null
                         isLoadingAd = false
                         adFailureStreak++
+                        if (pendingShowInterstitialUntilMs > 0L && adFailureStreak >= 2) {
+                            pendingShowInterstitialUntilMs = 0L
+                            pendingAdTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+                            pendingAdTimeoutRunnable = null
+                            val unavailable = pendingAdUnavailableCallback
+                            pendingAdWatchedCallback = null
+                            pendingAdUnavailableCallback = null
+                            unavailable?.invoke("No hay anuncios disponibles ahora (${error.code}). Pulsa Reintentar.")
+                        }
                         if (adFailureStreak == 5 && !adFailureReportedThisSession) {
                             adFailureReportedThisSession = true
                             val (verName, verCode) = appVersionInfo()
@@ -322,22 +352,52 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun showInterstitialIfReady(waitIfLoading: Boolean = false) {
-        if (!hasPlayServices || isTvMode || isFinishing || isDestroyed) return
+    private fun clearPendingAdWait() {
+        pendingShowInterstitialUntilMs = 0L
+        pendingAdTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingAdTimeoutRunnable = null
+        pendingAdWatchedCallback = null
+        pendingAdUnavailableCallback = null
+    }
+
+    private fun showInterstitialIfReady(
+        waitIfLoading: Boolean = false,
+        onWatched: (() -> Unit)? = null,
+        onUnavailable: ((String) -> Unit)? = null
+    ) {
+        if (!hasPlayServices || isTvMode || isFinishing || isDestroyed) {
+            onUnavailable?.invoke("Anuncios no disponibles en este dispositivo.")
+            return
+        }
         val ad = interstitialAd
         if (ad == null) {
             Log.w("MuseoAds", "Interstitial not ready yet, reloading...")
             adFailureStreak = 0
             if (waitIfLoading) {
+                clearPendingAdWait()
                 pendingShowInterstitialUntilMs = System.currentTimeMillis() + 12_000L
+                pendingAdWatchedCallback = onWatched
+                pendingAdUnavailableCallback = onUnavailable
+                if (onWatched != null || onUnavailable != null) {
+                    val timeout = Runnable {
+                        if (pendingShowInterstitialUntilMs > 0L) {
+                            val cb = pendingAdUnavailableCallback
+                            clearPendingAdWait()
+                            cb?.invoke("El anuncio tardó en cargar. Pulsa Reintentar.")
+                        }
+                    }
+                    pendingAdTimeoutRunnable = timeout
+                    mainHandler.postDelayed(timeout, 12_500L)
+                }
                 recordAdStatus("showInterstitialIfReady -> ad==null (queued 12s)")
             } else {
                 recordAdStatus("showInterstitialIfReady -> ad==null")
+                onUnavailable?.invoke("Anuncio aún cargando. Reintenta en unos segundos.")
             }
             loadInterstitialAd()
             return
         }
-        pendingShowInterstitialUntilMs = 0L
+        clearPendingAdWait()
         Log.i("MuseoAds", "Showing interstitial ad")
         recordAdStatus("showInterstitialIfReady -> ad.show()")
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
@@ -350,12 +410,14 @@ class MainActivity : ComponentActivity() {
             override fun onAdDismissedFullScreenContent() {
                 recordAdStatus("onAdDismissedFullScreenContent")
                 interstitialAd = null
+                onWatched?.invoke()
                 loadInterstitialAd()
             }
 
             override fun onAdFailedToShowFullScreenContent(adError: com.google.android.gms.ads.AdError) {
                 recordAdStatus("onAdFailedToShow code=${adError.code} msg=${adError.message}")
                 interstitialAd = null
+                onUnavailable?.invoke("No se pudo mostrar el anuncio (${adError.code}).")
                 loadInterstitialAd()
             }
         }

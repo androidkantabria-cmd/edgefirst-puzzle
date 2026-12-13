@@ -106,6 +106,112 @@ fun QrCodeImage(
 }
 
 @Composable
+fun DesktopPhoneUnlockCard(
+    session: QrPairSession?,
+    puzzleTitle: String,
+    isPro: Boolean,
+    unlocked: Boolean,
+    errorMessage: String?,
+    onRequestNewQr: () -> Unit
+) {
+    if (unlocked && !isPro) {
+        Surface(
+            color = Color(0xFF064E3B).copy(alpha = 0.5f),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, Color(0xFF34D399))
+        ) {
+            Text(
+                text = "✅ Anuncio completado en tu teléfono. Ya puedes continuar en Escritorio.",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFD1FAE5),
+                modifier = Modifier.fillMaxWidth().padding(10.dp)
+            )
+        }
+        return
+    }
+    if (unlocked) return
+
+    val mobileLinked = session?.linkedDevices?.any { it == "mobile" } == true
+    Surface(
+        color = Color(0xFF1E293B),
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.5.dp, Color(0xFFF59E0B))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "🔒 Ver anuncio para desbloquear",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFFFCD34D),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = if (puzzleTitle.isNotBlank()) {
+                    "Ver anuncio para desbloquear: abre EdgeFirst Puzzle en tu teléfono Android tras completar \"$puzzleTitle\"."
+                } else {
+                    "Ver anuncio para desbloquear: abre EdgeFirst Puzzle en tu teléfono Android y mira el anuncio para continuar en Escritorio."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            if (session != null) {
+                if (!mobileLinked) {
+                    QrCodeImage(
+                        content = session.qrUri,
+                        modifier = Modifier.size(144.dp)
+                    )
+                }
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                ) {
+                    Text(
+                        text = if (mobileLinked) {
+                            "Móvil vinculado: ${session.pairCode}"
+                        } else {
+                            "Código QR: ${session.pairCode}"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+                Text(
+                    text = if (mobileLinked) {
+                        "⏳ Esperando confirmación del anuncio en tu móvil vinculado..."
+                    } else {
+                        "Abre EdgeFirst Puzzle en Android → icono QR → escanea o introduce ${session.pairCode}."
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    textAlign = TextAlign.Center
+                )
+            } else {
+                Text(
+                    text = errorMessage ?: "Conectando con tu teléfono...",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFFCA5A5),
+                    textAlign = TextAlign.Center
+                )
+            }
+            if (errorMessage != null || session == null) {
+                OutlinedButton(onClick = onRequestNewQr) {
+                    Text("Generar / reintentar código")
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun QrLinkDialog(
     activeSession: QrPairSession?,
     playerName: String,
@@ -140,6 +246,10 @@ fun QrLinkDialog(
     fun maybeShowAndroidQrAd(session: QrPairSession) {
         if (PlatformQrBridge.deviceRole != "mobile") return
         if (isPro || session.isPro) return
+        if (session.adGateToken.isNotBlank()) {
+            qrAdTriggeredForCode = session.pairCode
+            return
+        }
         val hasDesktop = session.linkedDevices.any { it != "mobile" }
         if (hasDesktop && qrAdTriggeredForCode != session.pairCode) {
             qrAdTriggeredForCode = session.pairCode
