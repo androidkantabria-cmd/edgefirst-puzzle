@@ -30,7 +30,7 @@
 
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3288877800415312~2010243631" />
+            android:value="${admobAppId}" />
 
         <activity
             android:name=".MainActivity"

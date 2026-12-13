@@ -26,6 +26,7 @@ import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.RequestConfiguration
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.common.ConnectionResult
@@ -45,14 +46,15 @@ class MainActivity : ComponentActivity() {
     private var isTvMode = false
     private var hasPlayServices = false
 
-    private val interstitialUnitId: String by lazy {
-        val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        if (isDebuggable) {
-            "ca-app-pub-3940256099942544/1033173712"
-        } else {
-            "ca-app-pub-3288877800415312/4240113314"
+    private val interstitialUnitId: String
+        get() {
+            val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            return if (isDebuggable) {
+                "ca-app-pub-3940256099942544/1033173712"
+            } else {
+                "ca-app-pub-3288877800415312/4240113314"
+            }
         }
-    }
 
     private fun recordAdStatus(msg: String) {
         runCatching {
@@ -123,6 +125,22 @@ class MainActivity : ComponentActivity() {
         handleIncomingPairIntent(intent)
         runCatching { File(filesDir, "ad_status.txt").writeText("") }
         if (hasPlayServices && !isTvMode) {
+            val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            if (isDebuggable) {
+                runCatching {
+                    MobileAds.setRequestConfiguration(
+                        RequestConfiguration.Builder()
+                            .setTestDeviceIds(
+                                listOf(
+                                    AdRequest.DEVICE_ID_EMULATOR,
+                                    "B9EA476441D71729FE9D9E98309DC7BA",
+                                    "959780CA97598E4CB2278338A4B803E5"
+                                )
+                            )
+                            .build()
+                    )
+                }
+            }
             recordAdStatus("onCreate init MobileAds (unit=$interstitialUnitId)")
             runCatching {
                 MobileAds.initialize(this) { status ->
@@ -182,8 +200,8 @@ class MainActivity : ComponentActivity() {
                     }
 
                     override fun onAdFailedToLoad(error: LoadAdError) {
-                        Log.w("MuseoAds", "Interstitial failed to load: ${error.code} ${error.message}")
-                        recordAdStatus("onAdFailedToLoad code=${error.code} msg=${error.message}")
+                        Log.w("MuseoAds", "Interstitial failed to load: ${error.code} ${error.message} ${error.responseInfo}")
+                        recordAdStatus("onAdFailedToLoad code=${error.code} msg=${error.message} resp=${error.responseInfo?.responseId}")
                         interstitialAd = null
                         isLoadingAd = false
                         adFailureStreak++

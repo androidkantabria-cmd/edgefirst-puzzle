@@ -72,7 +72,6 @@ import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Landscape
-import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Map
@@ -135,7 +134,6 @@ import androidx.compose.ui.unit.sp
 import com.example.puzzle.LocalDesktopGalleryBanner
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.DailyChallengeInfo
-import com.example.puzzle.data.GumroadConfig
 import com.example.puzzle.data.MuseumRepository
 import com.example.puzzle.data.OnlineMatchRepository
 import com.example.puzzle.data.OnlineRoomState
@@ -154,7 +152,6 @@ import com.example.puzzle.model.MuseumCollection
 import com.example.puzzle.model.Painting
 import com.example.puzzle.model.WorldCollections
 import com.example.puzzle.network.PlatformQrBridge
-import com.example.puzzle.network.openExternalUrl
 import com.example.puzzle.network.rememberPhotoPickerLauncher
 import com.example.puzzle.storage.GameSaveRepository
 import com.example.puzzle.storage.SavedPuzzleGame
@@ -202,7 +199,6 @@ fun GalleryScreen(
 
     var selectedPainting by remember { mutableStateOf<Painting?>(null) }
     var showProDialog by remember { mutableStateOf(false) }
-    var showCoffeeDialog by remember { mutableStateOf(false) }
     var showOnlineDialog by remember { mutableStateOf(false) }
     var showDailyDialog by remember { mutableStateOf(false) }
     var showShareCodeDialog by remember { mutableStateOf(false) }
@@ -404,14 +400,6 @@ fun GalleryScreen(
                                         modifier = Modifier.size(20.dp)
                                     )
                                 }
-                                IconButton(onClick = { showCoffeeDialog = true }, modifier = Modifier.size(34.dp)) {
-                                    Icon(
-                                        imageVector = Icons.Default.LocalCafe,
-                                        contentDescription = "Café",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
                             } else {
                                 IconButton(onClick = { showSettingsDialog = true }, modifier = Modifier.size(32.dp)) {
                                     Icon(
@@ -483,12 +471,6 @@ fun GalleryScreen(
                                     label = if (isPro) strings.photoBtn else "${strings.photoBtn} · Pro",
                                     tint = MaterialTheme.colorScheme.primary,
                                     onClick = { openPhotoPickerOrPro() }
-                                )
-                                HeaderActionPill(
-                                    icon = Icons.Default.LocalCafe,
-                                    label = "Café",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    onClick = { showCoffeeDialog = true }
                                 )
                             }
                         }
@@ -960,10 +942,6 @@ fun GalleryScreen(
                 onActivatePro()
             }
         )
-    }
-
-    if (showCoffeeDialog) {
-        CoffeeSupportDialog(onDismiss = { showCoffeeDialog = false })
     }
 
     if (showOnlineDialog) {
@@ -2081,75 +2059,19 @@ private fun OpenShareCodeDialog(
 }
 
 @Composable
-private fun CoffeeSupportDialog(onDismiss: () -> Unit) {
-    var configNotice by remember { mutableStateOf(false) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.LocalCafe, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("Invítame a un café", fontWeight = FontWeight.Bold)
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    "Si disfrutas armando puzzles en EdgeFirst Puzzle, puedes apoyar el proyecto " +
-                        "invitándome a un café de forma segura a través de Gumroad."
-                )
-                Button(
-                    onClick = {
-                        if (GumroadConfig.isCoffeeConfigured) {
-                            openExternalUrl(GumroadConfig.COFFEE_URL)
-                            onDismiss()
-                        } else {
-                            configNotice = true
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Invitar a un café en Gumroad ☕")
-                }
-                if (configNotice) {
-                    Text(
-                        "Configura tu enlace de Gumroad en GumroadConfig.COFFEE_URL.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cerrar")
-            }
-        }
-    )
-}
-
-@Composable
 private fun ProUpgradeDialog(
     onDismiss: () -> Unit,
     onActivatePro: () -> Unit
 ) {
     var licenseInput by remember { mutableStateOf("") }
     var codeError by remember { mutableStateOf(false) }
-    var isVerifying by remember { mutableStateOf(false) }
-    var gatewayNotice by remember { mutableStateOf<String?>(null) }
-    val scope = rememberCoroutineScope()
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
 
     fun verifyAndActivate(code: String) {
-        if (isVerifying || code.isBlank()) return
-        isVerifying = true
+        if (code.isBlank()) return
         codeError = false
-        scope.launch {
-            val ok = GameSaveRepository.verifyProCodeOrGumroad(code)
-            isVerifying = false
-            if (ok) onActivatePro() else codeError = true
-        }
+        if (GameSaveRepository.verifyProCode(code)) onActivatePro() else codeError = true
     }
 
     AlertDialog(
@@ -2165,47 +2087,23 @@ private fun ProUpgradeDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Desbloquea la experiencia completa sin anuncios ni suscripciones:")
+                Text("Edición Pro (próximamente disponible con Google Play Billing) o desbloquéala ya con tu código:")
                 Text(
                     "• Puzzles grandes de 144 hasta 1000 piezas\n" +
                         "• Carga tus propias fotos e imágenes en cualquier puzzle\n" +
-                        "• Todas las colecciones HD del mundo\n" +
-                        "• Todos los estilos de corte y fondos de tablero\n" +
-                        "• Pistas ilimitadas",
+                        "• Todos los fondos de tablero\n" +
+                        "• Pistas ilimitadas y cero anuncios",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Button(
-                    onClick = {
-                        if (GumroadConfig.isProConfigured) {
-                            openExternalUrl(GumroadConfig.PRO_URL)
-                        } else {
-                            gatewayNotice = "Configura tu enlace de producto en GumroadConfig.PRO_URL."
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Comprar en Gumroad (7,90 €)")
-                }
-                gatewayNotice?.let { msg ->
-                    Text(
-                        msg,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
                 OutlinedTextField(
                     value = licenseInput,
                     onValueChange = { newVal ->
                         licenseInput = newVal
                         codeError = false
-                        val trimmed = newVal.trim()
-                        if (trimmed.length >= 30 && trimmed.count { it == '-' } == 3) {
-                            verifyAndActivate(trimmed)
-                        }
                     },
-                    label = { Text("Código de licencia, Gumroad o regalo") },
-                    placeholder = { Text("Pega tu clave de Gumroad o código") },
+                    label = { Text("Código promocional o regalo") },
+                    placeholder = { Text("Introduce tu código") },
                     trailingIcon = {
                         TextButton(onClick = {
                             val clip = clipboardManager.getText()?.text?.trim().orEmpty()
@@ -2223,7 +2121,7 @@ private fun ProUpgradeDialog(
                 )
                 if (codeError) {
                     Text(
-                        "Código no válido. Introduce tu clave de licencia de Gumroad.",
+                        "Código no válido.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -2232,10 +2130,9 @@ private fun ProUpgradeDialog(
         },
         confirmButton = {
             Button(
-                enabled = !isVerifying,
                 onClick = { verifyAndActivate(licenseInput) }
             ) {
-                Text(if (isVerifying) "Verificando..." else "Activar código")
+                Text("Activar código")
             }
         },
         dismissButton = {
@@ -2824,7 +2721,7 @@ private fun OnlineCompetitionDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    DefaultDifficulties.filter { isPro || !it.isProOnly }.take(6).forEach { diff ->
+                    DefaultDifficulties.filter { isPro || !it.isProOnly }.forEach { diff ->
                         FilterChip(
                             selected = selectedDifficulty.id == diff.id,
                             onClick = { selectedDifficulty = diff },

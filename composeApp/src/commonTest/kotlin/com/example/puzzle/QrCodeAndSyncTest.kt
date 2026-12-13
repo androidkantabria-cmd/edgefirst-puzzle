@@ -53,6 +53,10 @@ class QrCodeAndSyncTest {
         assertEquals("FGELGS", DeviceSyncRepository.extractPairCodeFromInput("edgefirstpuzzle://pair?code=FGELGS"))
         assertEquals(
             "AB12CD",
+            DeviceSyncRepository.extractPairCodeFromInput("https://edgefirst.es/play/?pair=ab12cd")
+        )
+        assertEquals(
+            "AB12CD",
             DeviceSyncRepository.extractPairCodeFromInput("https://androidkantabria-cmd.github.io/edgefirst-puzzle/play/?pair=ab12cd")
         )
         assertNull(DeviceSyncRepository.extractPairCodeFromInput("no"))

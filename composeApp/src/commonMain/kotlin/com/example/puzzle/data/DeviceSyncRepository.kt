@@ -140,7 +140,7 @@ object DeviceSyncRepository {
             pairCode = code,
             qrUri = (root["qrUri"] as? String) ?: "edgefirstpuzzle://pair?code=$code",
             webUrl = (root["webUrl"] as? String)
-                ?: "https://androidkantabria-cmd.github.io/edgefirst-puzzle/play/?pair=$code",
+                ?: "https://edgefirst.es/play/?pair=$code",
             linkedDevices = devices,
             playerName = (map["playerName"] as? String)?.takeIf { it.isNotBlank() } ?: "Jugador",
             isPro = map["isPro"] as? Boolean ?: false,
@@ -156,23 +156,11 @@ object DeviceSyncRepository {
 object DesktopAdConfigRepository {
     val fallbackAds: List<DesktopRemoteAd> = listOf(
         DesktopRemoteAd(
-            id = "pro_gumroad",
-            placement = "both",
-            badge = "PRO · SIN ANUNCIOS",
-            title = "EdgeFirst Pro · Pago único 7,90 €",
-            subtitle = "Hasta 1000 piezas, pistas ilimitadas, cero anuncios y Pro compartido por QR con tu Android.",
-            cta = "Hazte Pro (7,90 €)",
-            targetUrl = GumroadConfig.PRO_URL,
-            accent = "gold",
-            countdownSec = 4,
-            rewardHints = 0
-        ),
-        DesktopRemoteAd(
             id = "qr_companion",
             placement = "banner",
             badge = "QR · MÓVIL ↔ PC",
-            title = "Conecta tu APK Android por código QR",
-            subtitle = "Sincroniza tus puzzles completados, Pro y salas Co-op al instante estilo WhatsApp Web.",
+            title = "Conecta tu móvil Android por código QR",
+            subtitle = "Sincroniza tus puzzles completados y salas Co-op al instante estilo WhatsApp Web.",
             cta = "Abrir QR",
             targetUrl = "app://open-qr",
             accent = "cyan",
@@ -180,26 +168,26 @@ object DesktopAdConfigRepository {
             rewardHints = 0
         ),
         DesktopRemoteAd(
-            id = "web_adsense",
+            id = "web_official",
             placement = "both",
             badge = "WEB OFICIAL",
             title = "Juega también gratis en navegador",
-            subtitle = "Abre EdgeFirst Puzzle Web para apoyar el proyecto con anuncios web oficiales.",
+            subtitle = "Abre EdgeFirst Puzzle Web para continuar tus partidas en escritorio o navegador sin instalar nada.",
             cta = "Jugar en Web",
-            targetUrl = "https://androidkantabria-cmd.github.io/edgefirst-puzzle/play/",
+            targetUrl = "https://edgefirst.es/play/",
             accent = "emerald",
             countdownSec = 4,
             rewardHints = 2
         ),
         DesktopRemoteAd(
-            id = "coffee_gumroad",
+            id = "daily_challenge",
             placement = "both",
-            badge = "APOYO DIRECTO",
-            title = "Apoya nuevas ilustraciones y colecciones HD",
-            subtitle = "Si disfrutas los puzzles offline e infantiles 3+, invítanos a un café seguro en Gumroad.",
-            cta = "Invitar a un café ☕",
-            targetUrl = GumroadConfig.COFFEE_URL,
-            accent = "amber",
+            badge = "RETO DIARIO · 100 PIEZAS",
+            title = "Completa el reto diario con racha mundial",
+            subtitle = "Un puzzle clásico cada día con 100 piezas y clasificación compartida.",
+            cta = "Abrir en Web",
+            targetUrl = "https://edgefirst.es/play/",
+            accent = "gold",
             countdownSec = 4,
             rewardHints = 2
         )

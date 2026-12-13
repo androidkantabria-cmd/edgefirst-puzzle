@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.puzzle.data.GumroadConfig
 import com.example.puzzle.network.openExternalUrl
 
 private data class DesktopPromoCopy(
@@ -30,46 +29,46 @@ private data class DesktopPromoCopy(
 
 private val DesktopPromoCopies = mapOf(
     "es" to DesktopPromoCopy(
-        title = "EdgeFirst Puzzle · Edición Free",
-        body = "Disfrutas de la versión de escritorio sin anuncios invasivos de terceros. Desbloquea Pro (7,90 € pago único) para jugar hasta 1000 piezas, pistas ilimitadas y los 5 tableros, o apoya el proyecto jugando en Web.",
-        goProBtn = "Hazte Pro (7,90 €)",
+        title = "EdgeFirst Puzzle · Escritorio",
+        body = "Disfrutas de la versión de escritorio sin anuncios invasivos. También puedes jugar en Web o conectar tu móvil por QR para sincronizar tus puzzles y salas Co-op.",
+        goProBtn = "Abrir QR Web",
         playWebBtn = "Jugar en Web",
-        continueBtn = "Seguir gratis"
+        continueBtn = "Continuar"
     ),
     "en" to DesktopPromoCopy(
-        title = "EdgeFirst Puzzle · Free Edition",
-        body = "You are playing on Desktop without intrusive third-party adware. Unlock Pro (€7.90 one-time) for 100–1000 pieces, unlimited hints & all 5 boards, or play the ad-supported Web edition online.",
-        goProBtn = "Go Pro (€7.90)",
+        title = "EdgeFirst Puzzle · Desktop",
+        body = "Enjoy the Desktop edition free of intrusive ads. You can also play online on the Web or link your mobile via QR to sync completed puzzles and Co-op rooms.",
+        goProBtn = "Open Web QR",
         playWebBtn = "Play Web",
-        continueBtn = "Continue Free"
+        continueBtn = "Continue"
     ),
     "fr" to DesktopPromoCopy(
-        title = "EdgeFirst Puzzle · Version Gratuite",
-        body = "Profitez de la version bureau sans publicités intrusives. Passez à Pro (7,90 € paiement unique) pour débloquer jusqu'à 1000 pièces et tous les plateaux, ou jouez en ligne sur le Web.",
-        goProBtn = "Passer Pro (7,90 €)",
+        title = "EdgeFirst Puzzle · Bureau",
+        body = "Profitez de la version bureau sans publicités intrusives. Jouez également en ligne sur le Web ou connectez votre mobile par QR.",
+        goProBtn = "Ouvrir QR Web",
         playWebBtn = "Jouer sur Web",
         continueBtn = "Continuer"
     ),
     "de" to DesktopPromoCopy(
-        title = "EdgeFirst Puzzle · Free Edition",
-        body = "Spiele die Desktop-Version ohne störende Drittanbieter-Werbung. Schalte Pro (7,90 € einmalig) für bis zu 1000 Teile und alle Boards frei oder spiele die Web-Version im Browser.",
-        goProBtn = "Pro holen (7,90 €)",
+        title = "EdgeFirst Puzzle · Desktop",
+        body = "Spiele die Desktop-Version ohne störende Werbung oder spiele online im Browser und verbinde dein Handy per QR-Code.",
+        goProBtn = "Web-QR öffnen",
         playWebBtn = "Im Browser spielen",
         continueBtn = "Weiter"
     ),
     "pt" to DesktopPromoCopy(
-        title = "EdgeFirst Puzzle · Versão Grátis",
-        body = "Jogue no computador sem anúncios invasivos. Desbloqueie a edição Pro (7,90 € pagamento único) para até 1000 peças e todos os tabuleiros, ou jogue a versão Web no navegador.",
-        goProBtn = "Virar Pro (7,90 €)",
+        title = "EdgeFirst Puzzle · Computador",
+        body = "Jogue no computador sem anúncios invasivos ou jogue na Web e conecte seu celular via QR Code.",
+        goProBtn = "Abrir QR Web",
         playWebBtn = "Jogar na Web",
-        continueBtn = "Continuar grátis"
+        continueBtn = "Continuar"
     ),
     "it" to DesktopPromoCopy(
-        title = "EdgeFirst Puzzle · Versione Free",
-        body = "Gioca su desktop senza pubblicità invasive. Sblocca la versione Pro (7,90 € una tantum) per puzzle fino a 1000 pezzi e tutti i tavoli, oppure gioca online sul Web.",
-        goProBtn = "Passa a Pro (7,90 €)",
+        title = "EdgeFirst Puzzle · Desktop",
+        body = "Gioca su desktop senza pubblicità invasive oppure gioca online sul Web e collega il cellulare tramite QR.",
+        goProBtn = "Apri QR Web",
         playWebBtn = "Gioca sul Web",
-        continueBtn = "Continua gratis"
+        continueBtn = "Continua"
     )
 )
 
@@ -81,7 +80,8 @@ private val DesktopPromoColors = lightColorScheme(
     onSurfaceVariant = Color(0xFF475569)
 )
 
-private const val WEB_PLAY_URL = "https://androidkantabria-cmd.github.io/edgefirst-puzzle/play/"
+private const val WEB_PLAY_URL = "https://edgefirst.es/play/"
+private const val WEB_QR_URL = "https://edgefirst.es/qr.html"
 
 /** Triggers the house-ad prompt on the 1st transition and every 2nd one after that. */
 internal fun shouldShowDesktopPromo(triggerCount: Int): Boolean =
@@ -123,19 +123,17 @@ fun DesktopPromoDialog(
                         ) {
                             Text(copy.playWebBtn)
                         }
-                        if (GumroadConfig.isProConfigured) {
-                            Button(
-                                onClick = {
-                                    openExternalUrl(GumroadConfig.PRO_URL)
-                                    onDismiss()
-                                },
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primary
-                                ),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(copy.goProBtn)
-                            }
+                        Button(
+                            onClick = {
+                                openExternalUrl(WEB_QR_URL)
+                                onDismiss()
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(copy.goProBtn)
                         }
                     }
                 }

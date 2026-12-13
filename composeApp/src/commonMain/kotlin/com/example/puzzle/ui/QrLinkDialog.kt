@@ -5,6 +5,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -246,27 +247,28 @@ fun QrLinkDialog(
                 )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    val tabPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                     if (modeTab == 0) {
-                        Button(onClick = { modeTab = 0 }, modifier = Modifier.weight(1f)) {
+                        Button(onClick = { modeTab = 0 }, contentPadding = tabPadding, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Mostrar QR", maxLines = 1)
+                            Text("Mi QR", fontSize = 12.sp, softWrap = false, maxLines = 1)
                         }
-                        OutlinedButton(onClick = { modeTab = 1 }, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { modeTab = 1 }, contentPadding = tabPadding, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Escanear / Código", maxLines = 1)
+                            Text("Escanear", fontSize = 12.sp, softWrap = false, maxLines = 1)
                         }
                     } else {
-                        OutlinedButton(onClick = { modeTab = 0 }, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { modeTab = 0 }, contentPadding = tabPadding, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Mostrar QR", maxLines = 1)
+                            Text("Mi QR", fontSize = 12.sp, softWrap = false, maxLines = 1)
                         }
-                        Button(onClick = { modeTab = 1 }, modifier = Modifier.weight(1f)) {
+                        Button(onClick = { modeTab = 1 }, contentPadding = tabPadding, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Escanear / Código", maxLines = 1)
+                            Text("Escanear", fontSize = 12.sp, softWrap = false, maxLines = 1)
                         }
                     }
                 }

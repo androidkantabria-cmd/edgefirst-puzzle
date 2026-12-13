@@ -41,7 +41,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.puzzle.data.DesktopAdConfigRepository
 import com.example.puzzle.data.DesktopRemoteAd
-import com.example.puzzle.data.GumroadConfig
 import com.example.puzzle.network.openExternalUrl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -295,18 +294,16 @@ fun DesktopVisualAdModal(
                     ) {
                         Text(ad.cta, fontWeight = FontWeight.Bold)
                     }
-                    if (ad.id != "pro_gumroad") {
-                        OutlinedButton(
-                            onClick = {
-                                if (GumroadConfig.isProConfigured) onOpenPro() else openExternalUrl(GumroadConfig.PRO_URL)
-                                onDismiss()
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Hazte Pro")
-                        }
+                    OutlinedButton(
+                        onClick = {
+                            onOpenPro()
+                            onDismiss()
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Hazte Pro")
                     }
                 }
             }

@@ -1,6 +1,5 @@
 package com.example.puzzle.storage
 
-import com.example.puzzle.data.GumroadConfig
 import com.example.puzzle.data.PaintingCatalog
 import com.example.puzzle.data.SimpleJson
 import com.example.puzzle.model.BoardTheme
@@ -9,7 +8,6 @@ import com.example.puzzle.model.DefaultDifficulties
 import com.example.puzzle.model.DifficultyLevel
 import com.example.puzzle.model.Painting
 import com.example.puzzle.model.PuzzlePiece
-import com.example.puzzle.network.httpPostForm
 
 data class PlayerProgress(
     val hintsRemaining: Int = 3,
@@ -96,44 +94,6 @@ object GameSaveRepository {
             .replace('−', '-')
             .replace(' ', '-')
         return normalized in validProCodes
-    }
-
-    /**
-     * Checks local/gift codes first, and if [GumroadConfig.PRODUCT_ID] is set,
-     * verifies unique Gumroad license keys via https://api.gumroad.com/v2/licenses/verify.
-     */
-    suspend fun verifyProCodeOrGumroad(code: String): Boolean {
-        if (verifyProCode(code)) return true
-        val productId = GumroadConfig.PRODUCT_ID.trim()
-        val licenseKey = code.trim()
-        if (productId.isEmpty() || licenseKey.isEmpty()) return false
-
-        val response = httpPostForm(
-            url = "https://api.gumroad.com/v2/licenses/verify",
-            formBody = "product_id=${encodeFormParam(productId)}&license_key=${encodeFormParam(licenseKey)}"
-        ) ?: return false
-
-        val parsed = SimpleJson.parseObject(response) ?: return false
-        return parsed["success"] == true
-    }
-
-    private fun encodeFormParam(value: String): String {
-        val sb = StringBuilder()
-        for (byte in value.encodeToByteArray()) {
-            val ch = byte.toInt() and 0xFF
-            when {
-                ch in 'a'.code..'z'.code ||
-                    ch in 'A'.code..'Z'.code ||
-                    ch in '0'.code..'9'.code ||
-                    ch == '-'.code || ch == '_'.code || ch == '.'.code -> sb.append(ch.toChar())
-                ch == ' '.code -> sb.append('+')
-                else -> {
-                    val hex = ch.toString(16).uppercase().padStart(2, '0')
-                    sb.append('%').append(hex)
-                }
-            }
-        }
-        return sb.toString()
     }
 
     fun saveActiveGame(game: SavedPuzzleGame) {
