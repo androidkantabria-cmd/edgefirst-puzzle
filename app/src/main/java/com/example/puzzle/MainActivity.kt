@@ -201,11 +201,11 @@ class MainActivity : ComponentActivity() {
         handleIncomingPairIntent(intent)
         playBilling = PlayBillingHelper(
             activity = this,
-            hasPlayServices = hasPlayServices,
+            hasPlayServices = hasPlayServices && !BuildConfig.FORCE_PRO_EDITION,
             onProUnlocked = { externalProSignal += 1 }
-        ).also { it.initialize() }
+        ).also { if (!BuildConfig.FORCE_PRO_EDITION) it.initialize() }
         runCatching { File(filesDir, "ad_status.txt").writeText("") }
-        if (hasPlayServices && !isTvMode) {
+        if (!BuildConfig.FORCE_PRO_EDITION && hasPlayServices && !isTvMode) {
             val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
             if (isDebuggable) {
                 runCatching {
@@ -266,7 +266,8 @@ class MainActivity : ComponentActivity() {
                 PuzzleApp(
                     externalProSignal = externalProSignal,
                     externalPairSignal = externalPairSignal,
-                    showSplash = showInitialSplash
+                    showSplash = showInitialSplash,
+                    sessionProOverride = BuildConfig.FORCE_PRO_EDITION
                 )
             }
         }
@@ -280,7 +281,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadInterstitialAd() {
-        if (!hasPlayServices || isTvMode || isLoadingAd || interstitialAd != null) return
+        if (BuildConfig.FORCE_PRO_EDITION || !hasPlayServices || isTvMode || isLoadingAd || interstitialAd != null) return
         isLoadingAd = true
         recordAdStatus("Loading interstitial $interstitialUnitId")
         val adRequest = AdRequest.Builder().build()
@@ -365,6 +366,10 @@ class MainActivity : ComponentActivity() {
         onWatched: (() -> Unit)? = null,
         onUnavailable: ((String) -> Unit)? = null
     ) {
+        if (BuildConfig.FORCE_PRO_EDITION) {
+            onWatched?.invoke()
+            return
+        }
         if (!hasPlayServices || isTvMode || isFinishing || isDestroyed) {
             onUnavailable?.invoke("Anuncios no disponibles en este dispositivo.")
             return

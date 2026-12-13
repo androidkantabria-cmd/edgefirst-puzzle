@@ -19,3 +19,8 @@ local.properties
 .cxx
 
 node_modules/
+*.jks
+*.keystore
+keystore.properties
+*.apk
+*.aab
