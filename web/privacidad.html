@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Política de Privacidad — EdgeFirst Puzzle</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <meta name="description" content="Política de Privacidad y contacto oficial de EdgeFirst Puzzle (edgefirstpuzzle@proton.me).">
+    <style>
+        :root {
+            --bg: #0b1220;
+            --bg-accent: #132038;
+            --surface: #121c30;
+            --gold: #e8c078;
+            --gold-bright: #f7d996;
+            --text: #f5f2eb;
+            --muted: #aab6cc;
+            --border: rgba(232, 192, 120, 0.24);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            background: linear-gradient(180deg, var(--bg-accent) 0%, var(--bg) 55%);
+            color: var(--text);
+            line-height: 1.65;
+            min-height: 100vh;
+        }
+        .container { max-width: 880px; margin: 0 auto; padding: 28px 22px 56px; }
+        header {
+            padding: 16px 22px;
+            border-bottom: 1px solid var(--border);
+            background: rgba(11, 18, 32, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: var(--gold-bright);
+            text-decoration: none;
+        }
+        .brand img { width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--border); }
+        a.back { color: var(--muted); text-decoration: none; font-size: 0.94rem; font-weight: 600; }
+        a.back:hover { color: var(--gold-bright); }
+        h1 { font-size: 2rem; color: var(--gold-bright); margin-bottom: 8px; }
+        .updated { color: var(--muted); font-size: 0.92rem; margin-bottom: 24px; }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px 22px;
+            margin-bottom: 16px;
+        }
+        .card h2 { font-size: 1.15rem; color: var(--gold); margin-bottom: 8px; }
+        .card p, .card li { color: var(--muted); font-size: 0.96rem; }
+        .card ul { padding-left: 20px; margin-top: 6px; }
+        .card li { margin-bottom: 6px; }
+        a { color: var(--gold-bright); }
+        footer {
+            text-align: center;
+            color: var(--muted);
+            font-size: 0.9rem;
+            padding: 24px 16px 36px;
+            border-top: 1px solid var(--border);
+        }
+    </style>
+</head>
+<body>
+<header>
+    <a href="index.html" class="brand">
+        <img src="logo.png" alt="Logo EdgeFirst Puzzle">
+        <span>EdgeFirst Puzzle</span>
+    </a>
+    <a href="index.html" class="back">← Volver al inicio</a>
+</header>
+
+<main class="container">
+    <h1>Política de Privacidad</h1>
+    <p class="updated">Última actualización: 14 de diciembre de 2026 · Desarrollador: EdgeFirst Puzzle · Contacto: <a href="mailto:edgefirstpuzzle@proton.me">edgefirstpuzzle@proton.me</a></p>
+
+    <div class="card">
+        <h2>1. Responsable y correo de contacto</h2>
+        <p>El responsable de la aplicación <strong>EdgeFirst Puzzle</strong> (<code>com.edgefirst.puzzle</code>) y del sitio web oficial <a href="https://edgefirst.es">https://edgefirst.es</a> es EdgeFirst Puzzle. Para cualquier consulta de soporte, privacidad o derechos sobre datos puedes escribir directamente a: <a href="mailto:edgefirstpuzzle@proton.me"><strong>edgefirstpuzzle@proton.me</strong></a>.</p>
+    </div>
+
+    <div class="card">
+        <h2>2. Datos locales del jugador (sin cuenta obligatoria)</h2>
+        <p>EdgeFirst Puzzle no exige registro de usuario, correo ni contraseña. Tu progreso de partidas, preferencias de idioma, racha diaria y puzzles guardados se almacenan localmente en tu propio dispositivo.</p>
+    </div>
+
+    <div class="card">
+        <h2>3. Publicidad en la edición gratuita (Google AdMob)</h2>
+        <p>La edición gratuita utiliza <strong>Google AdMob</strong> (Google Play Services Ads) en Android para mostrar anuncios intersticiales. Google AdMob puede tratar identificadores de publicidad del dispositivo, dirección IP aproximada e interacciones con anuncios para la entrega publicitaria, medición y prevención de fraude conforme a la política de privacidad de Google.</p>
+        <p style="margin-top: 8px;">La <strong>Edición Pro</strong> elimina toda la publicidad.</p>
+    </div>
+
+    <div class="card">
+        <h2>4. Compras integradas (Google Play Billing)</h2>
+        <p>La actualización a <strong>EdgeFirst Puzzle Pro</strong> (compra única, ID <code>edgefirst_pro</code>) y su restauración se procesan íntegramente a través de <strong>Google Play Store / Google Play Billing</strong>. No accedemos ni almacenamos datos bancarios ni tarjetas de pago en nuestros servidores.</p>
+    </div>
+
+    <div class="card">
+        <h2>5. Multijugador online, vinculación QR y diagnóstico técnico</h2>
+        <ul>
+            <li><strong>Multijugador y QR:</strong> Al crear o unirte a una sala online o vincular dispositivos por código QR mediante nuestro servicio en Cloudflare Workers, se transmiten de forma cifrada (HTTPS) el código temporal de sala/vínculo, el alias libre elegido y los mensajes de chat de la sesión.</li>
+            <li><strong>Cámara opcional:</strong> Solo se utiliza bajo acción expresa tuya para escanear el código QR de vinculación PC ↔ Android; no se graban ni almacenan imágenes o vídeo.</li>
+            <li><strong>Reportes técnicos:</strong> Si envías un informe de fallo desde Ajustes o se produce un cierre inesperado, se remite por HTTPS un diagnóstico técnico mínimo (modelo del dispositivo, versión de Android, pantalla y traza del error) a Supabase para corregir fallos.</li>
+        </ul>
+    </div>
+
+    <div class="card">
+        <h2>6. Eliminación de datos y derechos (GDPR / Play Store)</h2>
+        <p>Al no existir cuentas persistentes en servidor, puedes eliminar todo tu progreso e historial local borrando los datos de la aplicación en los ajustes de Android o desinstalando la app. Para solicitar revisión o eliminación de cualquier reporte técnico o consulta, contáctanos en <a href="mailto:edgefirstpuzzle@proton.me">edgefirstpuzzle@proton.me</a>.</p>
+    </div>
+
+    <div class="card">
+        <h2>Privacy Policy Summary (English)</h2>
+        <p><strong>EdgeFirst Puzzle</strong> requires no user account or sign-up. Local game progress stays on your device. The Free Android edition uses Google AdMob for interstitial ads, while the Pro one-time upgrade (<code>edgefirst_pro</code>) is processed securely via Google Play Billing and removes all ads. Online co-op rooms, QR pairing, and optional bug diagnostics are encrypted in transit via HTTPS. Contact & privacy inquiries: <a href="mailto:edgefirstpuzzle@proton.me">edgefirstpuzzle@proton.me</a>.</p>
+    </div>
+</main>
+
+<footer>
+    <p><strong>EdgeFirst Puzzle</strong> · <a href="https://edgefirst.es">edgefirst.es</a> · Contacto: <a href="mailto:edgefirstpuzzle@proton.me">edgefirstpuzzle@proton.me</a></p>
+</footer>
+</body>
+</html>

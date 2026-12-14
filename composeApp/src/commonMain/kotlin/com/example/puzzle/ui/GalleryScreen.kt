@@ -69,6 +69,7 @@ import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.DirectionsBoat
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.DirectionsTransit
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Groups
@@ -143,6 +144,7 @@ import com.example.puzzle.data.OnlineRoomState
 import com.example.puzzle.data.PaintingCatalog
 import com.example.puzzle.data.QrPairSession
 import com.example.puzzle.data.SharedPuzzleData
+import com.example.puzzle.network.openExternalUrl
 import com.example.puzzle.i18n.AppLanguage
 import com.example.puzzle.i18n.LocalAppLanguage
 import com.example.puzzle.i18n.LocalAppStrings
@@ -2001,6 +2003,52 @@ private fun SettingsDialog(
                                 Text(if (bugSending) "Enviando..." else "Enviar fallo")
                             }
                         }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Email,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Contacto y Privacidad",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Text(
+                            text = "edgefirstpuzzle@proton.me",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.clickable {
+                                openExternalUrl("mailto:edgefirstpuzzle@proton.me")
+                            }
+                        )
+                        Text(
+                            text = "Ver política de privacidad (edgefirst.es/privacidad.html)",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clickable {
+                                openExternalUrl("https://edgefirst.es/privacidad.html")
+                            }
+                        )
                     }
                 }
             }

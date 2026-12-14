@@ -227,6 +227,7 @@ export async function instantiate(imports={}, runInitializer=true) {
         'org.w3c.dom.location_$external_prop_getter' : (_this) => _this.location,
         'org.w3c.dom.navigator_$external_prop_getter' : (_this) => _this.navigator,
         'org.w3c.dom.devicePixelRatio_$external_prop_getter' : (_this) => _this.devicePixelRatio,
+        'org.w3c.dom.open_$external_fun' : (_this, p0, p1, p2, isDefault0, isDefault1, isDefault2) => _this.open(isDefault0 ? undefined : p0, isDefault1 ? undefined : p1, isDefault2 ? undefined : p2, ),
         'org.w3c.dom.requestAnimationFrame_$external_fun' : (_this, p0) => _this.requestAnimationFrame(p0),
         'org.w3c.dom.__convertKotlinClosureToJsClosure_((Double)->Unit)' : (f) => getCachedJsObject(f, (p0) => wasmExports['__callFunction_((Double)->Unit)'](f, p0)),
         'org.w3c.dom.matchMedia_$external_fun' : (_this, p0) => _this.matchMedia(p0),

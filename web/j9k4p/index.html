@@ -71,7 +71,7 @@
         if (typeof WebAssembly !== 'object' || typeof WebAssembly.instantiateStreaming !== 'function') {
             showBootError('Your browser does not support WebAssembly GC required for this edition. Please update Chrome, Edge, or Firefox.');
         } else {
-            import('./composeApp.mjs?v=34').catch((err) => {
+            import('./composeApp.mjs?v=35').catch((err) => {
                 console.error('EdgeFirst Puzzle boot failed:', err);
                 const detail = err && err.message ? err.message : String(err);
                 showBootError('Failed to load WebAssembly module (' + detail + '). Try updating your browser or reloading.');
