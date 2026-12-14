@@ -60,7 +60,12 @@ object BugReportRepository {
         title: String,
         description: String,
         stacktrace: String = "",
-        screen: String = "settings"
+        screen: String = "settings",
+        deviceModel: String = "",
+        osVersion: String = "",
+        platform: String = PlatformQrBridge.deviceRole,
+        appVersion: String = "1.0",
+        versionCode: Int = 1
     ): Pair<Boolean, String?> {
         val body = buildPayloadJson(
             reportType = reportType,
@@ -68,7 +73,12 @@ object BugReportRepository {
             title = title,
             description = description,
             stacktrace = stacktrace,
-            screen = screen
+            screen = screen,
+            deviceModel = deviceModel,
+            osVersion = osVersion,
+            platform = platform,
+            appVersion = appVersion,
+            versionCode = versionCode
         )
         val raw = runCatching { httpPostJson(ENDPOINT, body) }.getOrNull()
         if (raw.isNullOrBlank()) {
@@ -89,7 +99,12 @@ object BugReportRepository {
         title: String,
         description: String,
         stacktrace: String = "",
-        screen: String = ""
+        screen: String = "",
+        deviceModel: String = "",
+        osVersion: String = "",
+        platform: String = PlatformQrBridge.deviceRole,
+        appVersion: String = "1.0",
+        versionCode: Int = 1
     ) {
         CoroutineScope(Dispatchers.Default).launch {
             runCatching {
@@ -99,7 +114,12 @@ object BugReportRepository {
                     title = title,
                     description = description,
                     stacktrace = stacktrace,
-                    screen = screen
+                    screen = screen,
+                    deviceModel = deviceModel,
+                    osVersion = osVersion,
+                    platform = platform,
+                    appVersion = appVersion,
+                    versionCode = versionCode
                 )
             }
         }

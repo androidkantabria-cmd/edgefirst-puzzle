@@ -281,7 +281,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadInterstitialAd() {
-        if (BuildConfig.FORCE_PRO_EDITION || !hasPlayServices || isTvMode || isLoadingAd || interstitialAd != null) return
+        if (isFinishing || isDestroyed || BuildConfig.FORCE_PRO_EDITION || !hasPlayServices || isTvMode || isLoadingAd || interstitialAd != null) return
         isLoadingAd = true
         recordAdStatus("Loading interstitial $interstitialUnitId")
         val adRequest = AdRequest.Builder().build()
@@ -328,21 +328,37 @@ class MainActivity : ComponentActivity() {
                             pendingAdUnavailableCallback = null
                             unavailable?.invoke("No hay anuncios disponibles ahora (${error.code}). Pulsa Reintentar.")
                         }
-                        if (adFailureStreak == 5 && !adFailureReportedThisSession) {
+                        val isNoFill = error.code == AdRequest.ERROR_CODE_NO_FILL
+                        val isNetworkErr = error.code == AdRequest.ERROR_CODE_NETWORK_ERROR
+                        val shouldReportConfigError = !isNoFill && !isNetworkErr && adFailureStreak >= 3
+                        val shouldReportNoFill = isNoFill && adFailureStreak >= 8
+                        if ((shouldReportConfigError || shouldReportNoFill) && !adFailureReportedThisSession) {
                             adFailureReportedThisSession = true
                             val (verName, verCode) = appVersionInfo()
+                            val deviceModel = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+                            val osVersion = "Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})"
                             BugReportRepository.submitReportFireAndForget(
                                 reportType = "ad_error",
-                                severity = "high",
-                                title = "AdMob fallo repetido (code=${error.code})",
+                                severity = if (shouldReportConfigError) "high" else "low",
+                                title = if (isNoFill) {
+                                    "AdMob sin inventario (No fill · code=3)"
+                                } else {
+                                    "AdMob error de configuración/SDK (code=${error.code})"
+                                },
                                 description = "${error.message} | package=$packageName | unit=$interstitialUnitId",
                                 screen = "admob_interstitial",
-                                stacktrace = "device=${Build.MANUFACTURER} ${Build.MODEL} android=${Build.VERSION.RELEASE} ver=$verName($verCode)"
+                                deviceModel = deviceModel,
+                                osVersion = osVersion,
+                                platform = if (isTvMode) "android_tv" else "android",
+                                appVersion = verName,
+                                versionCode = verCode
                             )
                         }
-                        if (adFailureStreak <= 5) {
-                            val delayMs = (3000L shl (adFailureStreak - 1).coerceAtMost(4)).coerceAtMost(60_000L)
-                            Handler(Looper.getMainLooper()).postDelayed({ loadInterstitialAd() }, delayMs)
+                        val maxRetries = if (isNoFill || isNetworkErr) 12 else 5
+                        if (adFailureStreak <= maxRetries) {
+                            val baseDelay = if (isNoFill || isNetworkErr) 5_000L else 3_000L
+                            val delayMs = (baseDelay shl (adFailureStreak - 1).coerceAtMost(5)).coerceAtMost(120_000L)
+                            mainHandler.postDelayed({ loadInterstitialAd() }, delayMs)
                         }
                     }
                 }
