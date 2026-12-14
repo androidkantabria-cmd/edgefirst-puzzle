@@ -37,6 +37,22 @@ object GameSaveRepository {
     private const val COMPLETED_PUZZLES_KEY = "completed_puzzle_ids"
     private const val ACTIVE_PAIR_CODE_KEY = "active_pair_code"
     private const val PENDING_AD_GATE_KEY = "pending_desktop_ad_gate"
+    private const val USER_BIRTH_YEAR_KEY = "user_birth_year"
+
+    fun loadBirthYear(): Int? {
+        val raw = PlatformStorage.loadText(USER_BIRTH_YEAR_KEY)?.trim()?.toIntOrNull() ?: return null
+        return raw.takeIf { it in 1920..2026 }
+    }
+
+    fun saveBirthYear(year: Int) {
+        if (year in 1920..2026) {
+            PlatformStorage.saveText(USER_BIRTH_YEAR_KEY, year.toString())
+        }
+    }
+
+    fun clearBirthYear() {
+        PlatformStorage.remove(USER_BIRTH_YEAR_KEY)
+    }
 
     fun loadActivePairCode(): String =
         PlatformStorage.loadText(ACTIVE_PAIR_CODE_KEY)?.trim().orEmpty()

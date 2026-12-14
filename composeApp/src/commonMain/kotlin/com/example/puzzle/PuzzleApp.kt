@@ -70,8 +70,10 @@ import com.example.puzzle.model.PuzzlePiece
 import com.example.puzzle.storage.GameSaveRepository
 import com.example.puzzle.storage.PlayerProgress
 import com.example.puzzle.storage.SavedPuzzleGame
+import com.example.puzzle.ui.AgeCompliancePolicy
 import com.example.puzzle.ui.DesktopPhoneUnlockCard
 import com.example.puzzle.ui.GalleryScreen
+import com.example.puzzle.ui.NeutralAgeGateDialog
 import com.example.puzzle.ui.PuzzleGameScreen
 
 private data class ActiveGameSession(
@@ -127,6 +129,14 @@ data class MobileAdUnlockLauncher(
     val showAd: (onWatched: () -> Unit, onUnavailable: (String) -> Unit) -> Unit
 )
 
+data class AdPrivacyController(
+    val birthYear: Int? = null,
+    val isMinorSafeMode: Boolean = true,
+    val isPrivacyOptionsRequired: Boolean = false,
+    val onUpdateBirthYear: (Int) -> Unit = {},
+    val onOpenPrivacyOptions: () -> Unit = {}
+)
+
 val LocalFullscreenController = compositionLocalOf<FullscreenController?> { null }
 val LocalProStoreController = compositionLocalOf<ProStoreController?> { null }
 val LocalIsTvMode = compositionLocalOf { false }
@@ -134,6 +144,8 @@ val LocalShowInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
 val LocalShowQrInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
 val LocalMobileAdUnlockLauncher = compositionLocalOf<MobileAdUnlockLauncher?> { null }
 val LocalDesktopGalleryBanner = compositionLocalOf<(@Composable (isPro: Boolean, onOpenQr: () -> Unit, onOpenPro: () -> Unit, onGrantHints: (Int) -> Unit) -> Unit)?> { null }
+val LocalAdPrivacyController = compositionLocalOf<AdPrivacyController?> { null }
+val LocalIsMinorSafeMode = compositionLocalOf { true }
 
 @Composable
 fun PuzzleApp(
@@ -142,16 +154,34 @@ fun PuzzleApp(
     externalOpenQrSignal: Int = 0,
     externalOpenProSignal: Int = 0,
     showSplash: Boolean = false,
-    sessionProOverride: Boolean = false
+    sessionProOverride: Boolean = false,
+    isPrivacyOptionsRequired: Boolean = false,
+    onAgeProfileUpdated: (birthYear: Int, isMinorOrUnknown: Boolean) -> Unit = { _, _ -> },
+    onOpenPrivacyOptions: () -> Unit = {}
 ) {
     var appLanguage by remember { mutableStateOf(AppLanguage.fromCode(GameSaveRepository.loadLanguageCode())) }
     var soundEnabled by remember { mutableStateOf(GameSaveRepository.loadSoundEnabled()) }
     var savedPlayerName by remember { mutableStateOf(GameSaveRepository.loadPlayerName()) }
+    var savedBirthYear by remember { mutableStateOf(GameSaveRepository.loadBirthYear()) }
+    val isMinorSafeMode = remember(savedBirthYear) { AgeCompliancePolicy.isMinorOrUnknown(savedBirthYear) }
     val strings = remember(appLanguage) { stringsFor(appLanguage) }
+    val updateBirthYear: (Int) -> Unit = { year ->
+        GameSaveRepository.saveBirthYear(year)
+        savedBirthYear = year
+        onAgeProfileUpdated(year, AgeCompliancePolicy.isMinorOrUnknown(year))
+    }
 
     CompositionLocalProvider(
         LocalAppLanguage provides appLanguage,
-        LocalAppStrings provides strings
+        LocalAppStrings provides strings,
+        LocalIsMinorSafeMode provides isMinorSafeMode,
+        LocalAdPrivacyController provides AdPrivacyController(
+            birthYear = savedBirthYear,
+            isMinorSafeMode = isMinorSafeMode,
+            isPrivacyOptionsRequired = isPrivacyOptionsRequired && !isMinorSafeMode,
+            onUpdateBirthYear = updateBirthYear,
+            onOpenPrivacyOptions = onOpenPrivacyOptions
+        )
     ) {
         MaterialTheme(colorScheme = EdgeFirstColorScheme) {
             val initialProgress = remember { GameSaveRepository.loadPlayerProgress() }
@@ -622,6 +652,12 @@ fun PuzzleApp(
                         Text("Ver anuncio para desbloquear")
                     }
                 }
+            )
+        }
+        if (savedBirthYear == null && !splashVisible) {
+            NeutralAgeGateDialog(
+                allowDismiss = false,
+                onConfirmBirthYear = updateBirthYear
             )
         }
         AnimatedVisibility(

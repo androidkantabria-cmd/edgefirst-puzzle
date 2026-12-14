@@ -33,10 +33,12 @@
 -keep class com.android.billingclient.api.** { *; }
 -dontwarn com.android.billingclient.api.**
 
-# Google Mobile Ads (AdMob)
+# Google Mobile Ads (AdMob) & User Messaging Platform (UMP)
 -keep class com.google.android.gms.ads.** { *; }
 -keep public class * extends com.google.android.gms.ads.AdListener
 -dontwarn com.google.android.gms.ads.**
+-keep class com.google.android.ump.** { *; }
+-dontwarn com.google.android.ump.**
 
 # MLKit Code Scanner
 -keep class com.google.mlkit.vision.codescanner.** { *; }

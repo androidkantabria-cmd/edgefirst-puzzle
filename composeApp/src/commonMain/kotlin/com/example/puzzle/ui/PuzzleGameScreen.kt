@@ -138,6 +138,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.puzzle.LocalFullscreenController
+import com.example.puzzle.LocalIsMinorSafeMode
 import com.example.puzzle.LocalIsTvMode
 import com.example.puzzle.LocalShowInterstitialAd
 import com.example.puzzle.LocalShowQrInterstitialAd
@@ -2878,7 +2879,7 @@ fun PuzzleGameScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
                             )
-                            if (room.chatEnabled) {
+                            if (room.chatEnabled && !LocalIsMinorSafeMode.current) {
                                 Surface(
                                     onClick = { showRoomChat = !showRoomChat },
                                     shape = RoundedCornerShape(12.dp),
@@ -2901,7 +2902,7 @@ fun PuzzleGameScreen(
                         }
                     }
 
-                    if (room.chatEnabled && showRoomChat) {
+                    if (room.chatEnabled && !LocalIsMinorSafeMode.current && showRoomChat) {
                         val chatScroll = rememberScrollState()
                         LaunchedEffect(room.chatMessages.size) {
                             chatScroll.animateScrollTo(chatScroll.maxValue)

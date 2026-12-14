@@ -85,6 +85,7 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.AlertDialog
@@ -133,7 +134,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.puzzle.LocalAdPrivacyController
 import com.example.puzzle.LocalDesktopGalleryBanner
+import com.example.puzzle.LocalIsMinorSafeMode
 import com.example.puzzle.LocalProStoreController
 import com.example.puzzle.data.BugReportRepository
 import com.example.puzzle.data.CustomPhotoStore
@@ -203,20 +206,45 @@ fun GalleryScreen(
     var isLoadingMuseum by remember { mutableStateOf(false) }
     var museumError by remember { mutableStateOf<String?>(null) }
 
+    val isMinorSafeMode = LocalIsMinorSafeMode.current
+    val adPrivacyController = LocalAdPrivacyController.current
+    var pendingParentalGate by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    var showChangeAgeDialog by remember { mutableStateOf(false) }
+
     var selectedPainting by remember { mutableStateOf<Painting?>(null) }
     var showProDialog by remember { mutableStateOf(false) }
     var showOnlineDialog by remember { mutableStateOf(false) }
     var showDailyDialog by remember { mutableStateOf(false) }
     var showShareCodeDialog by remember { mutableStateOf(false) }
-    var showQrLinkDialog by remember { mutableStateOf(PlatformQrBridge.consumeAutoOpenQrRequest()) }
+    var showQrLinkDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
 
+    fun runWithParentalGate(actionTitle: String, action: () -> Unit) {
+        if (isMinorSafeMode) {
+            pendingParentalGate = actionTitle to action
+        } else {
+            action()
+        }
+    }
+
+    fun requestProDialog(actionTitle: String = "EdgeFirst Puzzle Pro") {
+        runWithParentalGate(actionTitle) { showProDialog = true }
+    }
+
+    fun requestQrLinkDialog() {
+        runWithParentalGate("Vincular PC / Móvil (QR)") { showQrLinkDialog = true }
+    }
+
+    LaunchedEffect(Unit) {
+        if (PlatformQrBridge.consumeAutoOpenQrRequest()) requestQrLinkDialog()
+    }
+
     LaunchedEffect(externalOpenQrSignal) {
-        if (externalOpenQrSignal > 0) showQrLinkDialog = true
+        if (externalOpenQrSignal > 0) requestQrLinkDialog()
     }
 
     LaunchedEffect(externalOpenProSignal) {
-        if (externalOpenProSignal > 0 && !isPro) showProDialog = true
+        if (externalOpenProSignal > 0 && !isPro) requestProDialog()
     }
 
     var dailyInfo by remember { mutableStateOf<DailyChallengeInfo?>(null) }
@@ -256,12 +284,12 @@ fun GalleryScreen(
     }
 
     fun openPhotoPickerOrPro() {
-        if (isPro) photoPicker.launch() else showProDialog = true
+        if (isPro) photoPicker.launch() else requestProDialog(strings.photoBtn)
     }
 
     fun loadMuseum(museum: MuseumCollection) {
         if (museum.isProOnly && !isPro) {
-            showProDialog = true
+            requestProDialog(strings.collectionName(museum.id, museum.name))
             return
         }
         activeTab = 1
@@ -370,7 +398,7 @@ fun GalleryScreen(
                             }
 
                             IconButton(
-                                onClick = { showQrLinkDialog = true },
+                                onClick = { requestQrLinkDialog() },
                                 modifier = Modifier.size(if (isCompactHeader) 32.dp else 36.dp)
                             ) {
                                 Icon(
@@ -419,7 +447,7 @@ fun GalleryScreen(
 
                             Spacer(Modifier.width(4.dp))
                             Surface(
-                                onClick = { if (!isPro) showProDialog = true },
+                                onClick = { if (!isPro) requestProDialog() },
                                 shape = RoundedCornerShape(20.dp),
                                 color = if (isPro) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer,
                                 tonalElevation = 2.dp
@@ -494,8 +522,8 @@ fun GalleryScreen(
             if (!isPro) {
                 LocalDesktopGalleryBanner.current?.invoke(
                     isPro,
-                    { showQrLinkDialog = true },
-                    { showProDialog = true },
+                    { requestQrLinkDialog() },
+                    { requestProDialog() },
                     onGrantHints
                 )
             }
@@ -864,7 +892,7 @@ fun GalleryScreen(
                                         if (isUnlocked) {
                                             selectedPainting = painting
                                         } else {
-                                            showProDialog = true
+                                            requestProDialog(painting.title)
                                         }
                                     }
                                 )
@@ -898,7 +926,7 @@ fun GalleryScreen(
             isPro = isPro,
             onRequestPro = {
                 selectedPainting = null
-                showProDialog = true
+                requestProDialog(painting.title)
             },
             onDismiss = { selectedPainting = null },
             onStart = { difficulty, theme, showGhost, enableRotation, cutStyle ->
@@ -913,10 +941,49 @@ fun GalleryScreen(
             currentLanguage = currentLanguage,
             soundEnabled = soundEnabled,
             playerName = playerDisplayName,
+            birthYear = adPrivacyController?.birthYear,
+            isMinorSafeMode = isMinorSafeMode,
+            isPrivacyOptionsRequired = adPrivacyController?.isPrivacyOptionsRequired == true,
             onChangeLanguage = onChangeLanguage,
             onToggleSound = onToggleSound,
             onChangePlayerName = onChangePlayerName,
+            onRequestChangeBirthYear = {
+                runWithParentalGate("Perfil de edad") {
+                    showSettingsDialog = false
+                    showChangeAgeDialog = true
+                }
+            },
+            onOpenPrivacyOptions = {
+                showSettingsDialog = false
+                adPrivacyController?.onOpenPrivacyOptions?.invoke()
+            },
+            onOpenProtectedUrl = { label, url ->
+                runWithParentalGate(label) { openExternalUrl(url) }
+            },
             onDismiss = { showSettingsDialog = false }
+        )
+    }
+
+    if (showChangeAgeDialog) {
+        NeutralAgeGateDialog(
+            initialBirthYear = adPrivacyController?.birthYear,
+            allowDismiss = true,
+            onDismiss = { showChangeAgeDialog = false },
+            onConfirmBirthYear = { year ->
+                showChangeAgeDialog = false
+                adPrivacyController?.onUpdateBirthYear?.invoke(year)
+            }
+        )
+    }
+
+    pendingParentalGate?.let { (actionTitle, action) ->
+        ParentalGateDialog(
+            actionTitle = actionTitle,
+            onDismiss = { pendingParentalGate = null },
+            onVerified = {
+                pendingParentalGate = null
+                action()
+            }
         )
     }
 
@@ -1834,9 +1901,15 @@ private fun SettingsDialog(
     currentLanguage: AppLanguage,
     soundEnabled: Boolean,
     playerName: String,
+    birthYear: Int?,
+    isMinorSafeMode: Boolean,
+    isPrivacyOptionsRequired: Boolean,
     onChangeLanguage: (AppLanguage) -> Unit,
     onToggleSound: (Boolean) -> Unit,
     onChangePlayerName: (String) -> Unit,
+    onRequestChangeBirthYear: () -> Unit,
+    onOpenPrivacyOptions: () -> Unit,
+    onOpenProtectedUrl: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -2038,7 +2111,7 @@ private fun SettingsDialog(
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.clickable {
-                                openExternalUrl("mailto:edgefirstpuzzle@proton.me")
+                                onOpenProtectedUrl("Contacto (email)", "mailto:edgefirstpuzzle@proton.me")
                             }
                         )
                         Text(
@@ -2046,9 +2119,64 @@ private fun SettingsDialog(
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.clickable {
-                                openExternalUrl("https://edgefirst.es/privacidad.html")
+                                onOpenProtectedUrl("Política de privacidad", "https://edgefirst.es/privacidad.html")
                             }
                         )
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Shield,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Edad (+3) y RGPD",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Text(
+                            text = buildString {
+                                append("Año guardado: ${birthYear?.toString() ?: "No definido"} · ")
+                                if (isMinorSafeMode) {
+                                    append("Modo protegido (<16 años): anuncios G no personalizados, sin chat online y con control parental.")
+                                } else {
+                                    append("Adulto (16+): anuncios aptos para todos los públicos (G) con consentimiento RGPD.")
+                                }
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = onRequestChangeBirthYear,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Cambiar año de nacimiento")
+                        }
+                        if (isPrivacyOptionsRequired) {
+                            OutlinedButton(
+                                onClick = onOpenPrivacyOptions,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Privacidad de anuncios (RGPD)")
+                            }
+                        }
                     }
                 }
             }
@@ -2768,12 +2896,14 @@ private fun OnlineCompetitionDialog(
     onStartMatch: (OnlineRoomState, Painting, DifficultyLevel, String) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val isMinorSafeMode = LocalIsMinorSafeMode.current
     val scope = rememberCoroutineScope()
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     var playerName by remember(defaultPlayerName) { mutableStateOf(defaultPlayerName) }
     var onlineMode by remember { mutableStateOf("coop") } // "versus" o "coop"
-    var chatEnabled by remember { mutableStateOf(true) }
+    var chatEnabled by remember(isMinorSafeMode) { mutableStateOf(!isMinorSafeMode) }
+    val effectiveChatEnabled = chatEnabled && !isMinorSafeMode
     var roomCodeInput by remember { mutableStateOf("") }
     var selectedPainting by remember { mutableStateOf(PaintingCatalog.paintings.first()) }
     var selectedDifficulty by remember { mutableStateOf(DefaultDifficulties[2]) }
@@ -2875,12 +3005,20 @@ private fun OnlineCompetitionDialog(
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = if (chatEnabled) "Activado para hablar durante la partida" else "Desactivado (solo tablero)",
+                            text = when {
+                                isMinorSafeMode -> "Desactivado en modo protegido (<16 años)"
+                                effectiveChatEnabled -> "Activado para hablar durante la partida"
+                                else -> "Desactivado (solo tablero)"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    Switch(checked = chatEnabled, onCheckedChange = { chatEnabled = it })
+                    Switch(
+                        checked = effectiveChatEnabled,
+                        enabled = !isMinorSafeMode,
+                        onCheckedChange = { if (!isMinorSafeMode) chatEnabled = it }
+                    )
                 }
 
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -2912,7 +3050,7 @@ private fun OnlineCompetitionDialog(
                             isBusy = true
                             statusMessage = "Buscando rival disponible..."
                             scope.launch {
-                                val res = OnlineMatchRepository.findMatch(playerName, selectedPainting, selectedDifficulty, chatEnabled = chatEnabled)
+                                val res = OnlineMatchRepository.findMatch(playerName, selectedPainting, selectedDifficulty, chatEnabled = effectiveChatEnabled)
                                 isBusy = false
                                 if (res.room != null) {
                                     val (p, d) = resolveRoomPaintingAndDifficulty(res.room)
@@ -2940,7 +3078,7 @@ private fun OnlineCompetitionDialog(
                                 difficulty = selectedDifficulty,
                                 isPublic = false,
                                 mode = onlineMode,
-                                chatEnabled = chatEnabled
+                                chatEnabled = effectiveChatEnabled
                             )
                             isBusy = false
                             if (res.room != null) {

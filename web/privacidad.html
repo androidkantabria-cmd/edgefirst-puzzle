@@ -113,9 +113,23 @@
     </div>
 
     <div class="card">
-        <h2>3. Publicidad en la edición gratuita (Google AdMob)</h2>
-        <p>La edición gratuita utiliza <strong>Google AdMob</strong> (Google Play Services Ads) en Android para mostrar anuncios intersticiales. Google AdMob puede tratar identificadores de publicidad del dispositivo, dirección IP aproximada e interacciones con anuncios para la entrega publicitaria, medición y prevención de fraude conforme a la política de privacidad de Google.</p>
+        <h2>3. Publicidad en la edición gratuita, RGPD (UE) y Google UMP</h2>
+        <p>La edición gratuita utiliza <strong>Google AdMob</strong> en Android para mostrar anuncios intersticiales clasificados exclusivamente como aptos para todos los públicos (<strong>clasificación G</strong>). Además, la aplicación elimina por completo los permisos de ID de publicidad y seguimiento AdServices de Android (<code>com.google.android.gms.permission.AD_ID</code>, <code>ACCESS_ADSERVICES_AD_ID</code>, <code>ACCESS_ADSERVICES_ATTRIBUTION</code> y <code>ACCESS_ADSERVICES_TOPICS</code> removidos en el manifiesto).</p>
+        <ul>
+            <li><strong>Usuarios de 16 años o más (EEE / Reino Unido / Suiza):</strong> antes de inicializar anuncios se muestra el formulario oficial de consentimiento RGPD mediante <strong>Google User Messaging Platform (UMP 4.0.0)</strong>, y puedes modificar tu elección en cualquier momento desde <em>Ajustes → Privacidad de anuncios (RGPD)</em>.</li>
+            <li><strong>Menores de 16 años o edad no confirmada:</strong> no se muestra publicidad personalizada; se aplican las señales estrictas de tratamiento infantil y menor de edad de consentimiento (<code>TFCD</code> y <code>TFUA</code> activados, anuncios contextuales G no personalizados).</li>
+        </ul>
         <p style="margin-top: 8px;">La <strong>Edición Pro</strong> elimina toda la publicidad.</p>
+    </div>
+
+    <div class="card">
+        <h2>3b. Audiencia Mixta (3+) y Protección Infantil (Google Play Families Policy)</h2>
+        <p><strong>EdgeFirst Puzzle</strong> está diseñado para todos los públicos (edad objetivo <strong>3+ / PEGI 3</strong>) bajo el estándar de <em>Audiencia Mixta</em>:</p>
+        <ul>
+            <li><strong>Verificación neutral de edad al inicio:</strong> al abrir la app por primera vez se solicita el año de nacimiento de forma neutral (sin valores preseleccionados) y dicho dato permanece exclusivamente en el almacenamiento local del dispositivo.</li>
+            <li><strong>Chat online desactivado para menores (&lt; 16 años):</strong> en salas multijugador online, el chat de texto libre queda bloqueado automáticamente tanto en la creación como dentro de la partida.</li>
+            <li><strong>Control parental obligatorio:</strong> para perfiles menores de 16 años, las compras integradas (Edición Pro), la vinculación por cámara/QR y los enlaces externos (correo y política web) están protegidos tras un desafío cognitivo de control parental.</li>
+        </ul>
     </div>
 
     <div class="card">
@@ -139,7 +153,7 @@
 
     <div class="card">
         <h2>Privacy Policy Summary (English)</h2>
-        <p><strong>EdgeFirst Puzzle</strong> requires no user account or sign-up. Local game progress stays on your device. The Free Android edition uses Google AdMob for interstitial ads, while the Pro one-time upgrade (<code>edgefirst_pro</code>) is processed securely via Google Play Billing and removes all ads. Online co-op rooms, QR pairing, and optional bug diagnostics are encrypted in transit via HTTPS. Contact & privacy inquiries: <a href="mailto:edgefirstpuzzle@proton.me">edgefirstpuzzle@proton.me</a>.</p>
+        <p><strong>EdgeFirst Puzzle</strong> is rated <strong>3+ / Mixed Audience</strong> and requires no user account or sign-up. Local game progress and birth-year preference stay strictly on your device. Android's Advertising ID permission (<code>AD_ID</code>) is removed. Users aged 16+ in the EEA/UK receive a GDPR consent prompt via Google UMP SDK (manageable anytime in Settings), while users under 16 receive strictly non-personalized G-rated contextual ads, have online text chat disabled, and require a parental gate for Pro purchases, QR pairing, and external links. The Pro one-time upgrade (<code>edgefirst_pro</code>) removes all ads. Contact: <a href="mailto:edgefirstpuzzle@proton.me">edgefirstpuzzle@proton.me</a>.</p>
     </div>
 </main>
 

@@ -23,7 +23,9 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.example.puzzle.data.BugReportRepository
 import com.example.puzzle.network.AndroidQrHost
 import com.example.puzzle.network.AndroidUrlContext
+import com.example.puzzle.storage.GameSaveRepository
 import com.example.puzzle.storage.PlatformStorage
+import com.example.puzzle.ui.AgeCompliancePolicy
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
@@ -33,6 +35,9 @@ import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.ump.ConsentInformation
+import com.google.android.ump.ConsentRequestParameters
+import com.google.android.ump.UserMessagingPlatform
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -53,9 +58,21 @@ class MainActivity : ComponentActivity() {
     private var externalPairSignal by mutableIntStateOf(0)
     private var externalProSignal by mutableIntStateOf(0)
     private var isFullscreen by mutableStateOf(false)
+    private var isPrivacyOptionsRequired by mutableStateOf(false)
+    private var isMobileAdsInitialized = false
+    private var currentAdsIsMinor: Boolean? = null
+    private var consentSetupGeneration = 0
     private var isTvMode = false
     private var hasPlayServices = false
     private lateinit var playBilling: PlayBillingHelper
+
+    companion object {
+        private val TEST_DEVICE_IDS = listOf(
+            AdRequest.DEVICE_ID_EMULATOR,
+            "B9EA476441D71729FE9D9E98309DC7BA",
+            "959780CA97598E4CB2278338A4B803E5"
+        )
+    }
 
     private val interstitialUnitId: String
         get() {
@@ -205,34 +222,14 @@ class MainActivity : ComponentActivity() {
             onProUnlocked = { externalProSignal += 1 }
         ).also { if (!BuildConfig.FORCE_PRO_EDITION) it.initialize() }
         runCatching { File(filesDir, "ad_status.txt").writeText("") }
-        if (!BuildConfig.FORCE_PRO_EDITION && hasPlayServices && !isTvMode) {
-            val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-            if (isDebuggable) {
-                runCatching {
-                    MobileAds.setRequestConfiguration(
-                        RequestConfiguration.Builder()
-                            .setTestDeviceIds(
-                                listOf(
-                                    AdRequest.DEVICE_ID_EMULATOR,
-                                    "B9EA476441D71729FE9D9E98309DC7BA",
-                                    "959780CA97598E4CB2278338A4B803E5"
-                                )
-                            )
-                            .build()
-                    )
-                }
-            }
-            recordAdStatus("onCreate init MobileAds (unit=$interstitialUnitId)")
-            runCatching {
-                MobileAds.initialize(this) { status ->
-                    recordAdStatus("MobileAds initialized: ${status.adapterStatusMap.keys}")
-                    loadInterstitialAd()
-                }
-            }.onFailure {
-                recordAdStatus("MobileAds skipped: ${it.message}")
-            }
+        val initialBirthYear = GameSaveRepository.loadBirthYear()
+        if (initialBirthYear != null) {
+            configureAdsAndConsentForAge(
+                birthYear = initialBirthYear,
+                isMinor = AgeCompliancePolicy.isMinorOrUnknown(initialBirthYear)
+            )
         } else {
-            recordAdStatus("MobileAds skipped (hasPlayServices=$hasPlayServices isTvMode=$isTvMode)")
+            recordAdStatus("Waiting for Neutral Age Screen before AdMob/UMP init")
         }
         enableEdgeToEdge()
         if (isTvMode) {
@@ -267,13 +264,142 @@ class MainActivity : ComponentActivity() {
                     externalProSignal = externalProSignal,
                     externalPairSignal = externalPairSignal,
                     showSplash = showInitialSplash,
-                    sessionProOverride = BuildConfig.FORCE_PRO_EDITION
+                    sessionProOverride = BuildConfig.FORCE_PRO_EDITION,
+                    isPrivacyOptionsRequired = isPrivacyOptionsRequired,
+                    onAgeProfileUpdated = { birthYear, isMinor ->
+                        configureAdsAndConsentForAge(birthYear = birthYear, isMinor = isMinor)
+                    },
+                    onOpenPrivacyOptions = { showPrivacyOptionsForm() }
                 )
             }
         }
     }
 
+    private fun applyAdMobRequestConfiguration(isMinor: Boolean) {
+        val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        runCatching {
+            val builder = RequestConfiguration.Builder()
+                .setTagForChildDirectedTreatment(
+                    if (isMinor) {
+                        RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE
+                    } else {
+                        RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_FALSE
+                    }
+                )
+                .setTagForUnderAgeOfConsent(
+                    if (isMinor) {
+                        RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_TRUE
+                    } else {
+                        RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_FALSE
+                    }
+                )
+                .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_G)
+            if (isDebuggable) {
+                builder.setTestDeviceIds(TEST_DEVICE_IDS)
+            }
+            MobileAds.setRequestConfiguration(builder.build())
+        }
+    }
+
+    private fun initializeMobileAdsIfNeeded() {
+        if (isFinishing || isDestroyed || BuildConfig.FORCE_PRO_EDITION || !hasPlayServices || isTvMode) return
+        if (isMobileAdsInitialized) {
+            loadInterstitialAd()
+            return
+        }
+        isMobileAdsInitialized = true
+        recordAdStatus("Initializing MobileAds (unit=$interstitialUnitId, minor=$currentAdsIsMinor)")
+        runCatching {
+            MobileAds.initialize(this) { status ->
+                if (isFinishing || isDestroyed) return@initialize
+                recordAdStatus("MobileAds initialized: ${status.adapterStatusMap.keys}")
+                loadInterstitialAd()
+            }
+        }.onFailure {
+            isMobileAdsInitialized = false
+            recordAdStatus("MobileAds skipped: ${it.message}")
+        }
+    }
+
+    private fun configureAdsAndConsentForAge(birthYear: Int, isMinor: Boolean) {
+        if (BuildConfig.FORCE_PRO_EDITION || !hasPlayServices || isTvMode || isFinishing || isDestroyed) {
+            recordAdStatus("MobileAds/UMP skipped (hasPlayServices=$hasPlayServices isTvMode=$isTvMode)")
+            return
+        }
+        if (currentAdsIsMinor != null && currentAdsIsMinor != isMinor) {
+            interstitialAd = null
+            clearPendingAdWait()
+            adFailureStreak = 0
+        }
+        currentAdsIsMinor = isMinor
+        applyAdMobRequestConfiguration(isMinor)
+        val generation = ++consentSetupGeneration
+
+        if (isMinor) {
+            isPrivacyOptionsRequired = false
+            recordAdStatus("Minor-safe mode (<16, year=$birthYear): TFCD=TRUE, TFUA=TRUE, MAX_RATING=G")
+            initializeMobileAdsIfNeeded()
+            return
+        }
+
+        val consentInfo = UserMessagingPlatform.getConsentInformation(this)
+        val params = ConsentRequestParameters.Builder()
+            .setTagForUnderAgeOfConsent(false)
+            .build()
+        recordAdStatus("Adult (16+, year=$birthYear): requesting UMP consent info update")
+        consentInfo.requestConsentInfoUpdate(
+            this,
+            params,
+            {
+                if (isFinishing || isDestroyed || generation != consentSetupGeneration) return@requestConsentInfoUpdate
+                isPrivacyOptionsRequired =
+                    consentInfo.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(this) { formError ->
+                    if (isFinishing || isDestroyed || generation != consentSetupGeneration) return@loadAndShowConsentFormIfRequired
+                    if (formError != null) {
+                        recordAdStatus("UMP form note (${formError.errorCode}): ${formError.message}")
+                    }
+                    isPrivacyOptionsRequired =
+                        consentInfo.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+                    if (consentInfo.canRequestAds()) {
+                        initializeMobileAdsIfNeeded()
+                    } else {
+                        recordAdStatus("UMP canRequestAds=false after consent form")
+                    }
+                }
+            },
+            { requestError ->
+                if (isFinishing || isDestroyed || generation != consentSetupGeneration) return@requestConsentInfoUpdate
+                recordAdStatus("UMP update error (${requestError.errorCode}): ${requestError.message}")
+                if (consentInfo.canRequestAds()) {
+                    initializeMobileAdsIfNeeded()
+                }
+            }
+        )
+        if (consentInfo.canRequestAds()) {
+            initializeMobileAdsIfNeeded()
+        }
+    }
+
+    private fun showPrivacyOptionsForm() {
+        if (isFinishing || isDestroyed || currentAdsIsMinor != false) return
+        UserMessagingPlatform.showPrivacyOptionsForm(this) { formError ->
+            if (isFinishing || isDestroyed) return@showPrivacyOptionsForm
+            if (formError != null) {
+                recordAdStatus("UMP privacy options note (${formError.errorCode}): ${formError.message}")
+            }
+            val consentInfo = UserMessagingPlatform.getConsentInformation(this)
+            isPrivacyOptionsRequired =
+                consentInfo.privacyOptionsRequirementStatus == ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+            if (consentInfo.canRequestAds()) {
+                initializeMobileAdsIfNeeded()
+            }
+        }
+    }
+
     override fun onDestroy() {
+        clearPendingAdWait()
+        mainHandler.removeCallbacksAndMessages(null)
         if (::playBilling.isInitialized) {
             playBilling.destroy()
         }
@@ -281,7 +407,17 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadInterstitialAd() {
-        if (isFinishing || isDestroyed || BuildConfig.FORCE_PRO_EDITION || !hasPlayServices || isTvMode || isLoadingAd || interstitialAd != null) return
+        if (
+            isFinishing ||
+            isDestroyed ||
+            BuildConfig.FORCE_PRO_EDITION ||
+            !hasPlayServices ||
+            isTvMode ||
+            !isMobileAdsInitialized ||
+            currentAdsIsMinor == null ||
+            isLoadingAd ||
+            interstitialAd != null
+        ) return
         isLoadingAd = true
         recordAdStatus("Loading interstitial $interstitialUnitId")
         val adRequest = AdRequest.Builder().build()
