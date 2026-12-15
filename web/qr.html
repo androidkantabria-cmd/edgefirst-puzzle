@@ -282,29 +282,35 @@
             <img src="logo.png" alt="EdgeFirst Puzzle">
             <span>EdgeFirst Puzzle</span>
         </a>
-        <span class="pill">Sincronización QR entre dispositivos</span>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="pill" data-i18n="pill">QR Sync · Windows &amp; Mac</span>
+            <span style="display:inline-flex;gap:4px;padding:3px;border-radius:999px;background:rgba(26,40,68,.9);border:1px solid var(--border);">
+                <button type="button" id="qr-en" onclick="setQrLang('en',true)" style="border:0;border-radius:999px;padding:4px 9px;font-size:.75rem;font-weight:700;cursor:pointer;background:var(--gold);color:#241805;">EN</button>
+                <button type="button" id="qr-es" onclick="setQrLang('es',true)" style="border:0;border-radius:999px;padding:4px 9px;font-size:.75rem;font-weight:700;cursor:pointer;background:transparent;color:var(--muted);">ES</button>
+            </span>
+        </div>
     </div>
 
     <div class="grid">
         <div>
-            <h1>Vincula tu sesión con tu código QR</h1>
-            <p class="lead">
-                Conecta tu móvil Android al instante para compartir tu progreso, pistas y licencia Pro entre tus dispositivos.
+            <h1 data-i18n="h1">Link Windows &amp; Mac with your QR code</h1>
+            <p class="lead" data-i18n="lead">
+                Connect your Android phone instantly to sync progress, hints, and Pro license on your Windows PC or Mac.
             </p>
             <ol class="steps">
-                <li><span class="num">1</span><span>Abre <strong>EdgeFirst Puzzle</strong> en tu móvil Android.</span></li>
-                <li><span class="num">2</span><span>Pulsa el icono <strong>QR</strong> arriba a la derecha (junto a Ajustes).</span></li>
-                <li><span class="num">3</span><span>Escanea este código QR o escribe el código de 6 letras para sincronizar el progreso.</span></li>
+                <li><span class="num">1</span><span data-i18n="s1">Open <strong>EdgeFirst Puzzle</strong> on your Android phone.</span></li>
+                <li><span class="num">2</span><span data-i18n="s2">Tap the <strong>QR</strong> icon at the top right (next to Settings).</span></li>
+                <li><span class="num">3</span><span data-i18n="s3">Scan this QR code or enter the 6-letter code to sync on Windows or Mac.</span></li>
             </ol>
 
             <div class="manual" style="margin-bottom: 16px;">
-                <input id="manual-code" maxlength="12" placeholder="Código desde Android (ej. K7M2PX)">
-                <button id="manual-join-btn" class="btn-gold" type="button">Vincular con código</button>
+                <input id="manual-code" maxlength="12" placeholder="Android code (e.g. K7M2PX)">
+                <button id="manual-join-btn" class="btn-gold" type="button" data-i18n="join_btn">Link with code</button>
             </div>
 
             <div class="footer-links">
-                <a class="btn btn-ghost" href="index.html">Volver a inicio</a>
-                <a class="btn btn-ghost" href="privacidad.html">Privacidad</a>
+                <a class="btn btn-ghost" href="index.html" data-i18n="back_home">Back to Home</a>
+                <a class="btn btn-ghost" href="privacidad.html" data-i18n="priv_link">Privacy</a>
                 <a class="btn btn-ghost" href="mailto:edgefirstpuzzle@proton.me">edgefirstpuzzle@proton.me</a>
             </div>
         </div>
@@ -315,15 +321,15 @@
             </div>
             <div class="code-box">
                 <div>
-                    <div class="code-label">Código de vínculo</div>
+                    <div class="code-label" data-i18n="code_lbl">Link code</div>
                     <div id="pair-code" class="code-val">------</div>
                 </div>
                 <div class="btn-row" style="width: auto;">
-                    <button id="copy-btn" class="btn-ghost" type="button">Copiar</button>
-                    <button id="refresh-btn" class="btn-ghost" type="button">Nuevo QR</button>
+                    <button id="copy-btn" class="btn-ghost" type="button" data-i18n="copy_btn">Copy</button>
+                    <button id="refresh-btn" class="btn-ghost" type="button" data-i18n="new_btn">New QR</button>
                 </div>
             </div>
-            <div id="status-box" class="status">Generando código QR...</div>
+            <div id="status-box" class="status">Generating QR code...</div>
             <a id="open-linked-btn" class="btn btn-gold" href="index.html" style="width: 100%; display: none;">
                 Volver a EdgeFirst Puzzle →
             </a>
@@ -650,6 +656,55 @@ document.getElementById("manual-join-btn").addEventListener("click", async () =>
 });
 
 createQrSession();
+
+const QR_ES = {
+    pill: "Sincronización QR · Windows y Mac",
+    h1: "Vincula Windows y Mac con tu código QR",
+    lead: "Conecta tu móvil Android al instante para compartir tu progreso, pistas y licencia Pro en tu ordenador Windows o Mac.",
+    s1: "Abre <strong>EdgeFirst Puzzle</strong> en tu móvil Android.",
+    s2: "Pulsa el icono <strong>QR</strong> arriba a la derecha (junto a Ajustes).",
+    s3: "Escanea este código QR o escribe el código de 6 letras para sincronizar en Windows o Mac.",
+    join_btn: "Vincular con código",
+    back_home: "Volver a inicio",
+    priv_link: "Privacidad",
+    code_lbl: "Código de vínculo",
+    copy_btn: "Copiar",
+    new_btn: "Nuevo QR",
+    ph: "Código desde Android (ej. K7M2PX)"
+};
+const QR_EN = {};
+document.querySelectorAll("[data-i18n]").forEach((el) => { QR_EN[el.getAttribute("data-i18n")] = el.innerHTML; });
+QR_EN.ph = document.getElementById("manual-code").placeholder;
+
+const QR_ES_COUNTRIES = new Set(["ES","MX","AR","CO","CL","PE","VE","EC","GT","CU","BO","DO","HN","PY","SV","NI","CR","PA","UY","GQ","PR"]);
+function setQrLang(lang, persist) {
+    const useEs = lang === "es";
+    if (persist) { try { localStorage.setItem("ef_lang", useEs ? "es" : "en"); } catch (_) {} }
+    document.documentElement.lang = useEs ? "es" : "en";
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const k = el.getAttribute("data-i18n");
+        const v = useEs ? QR_ES[k] : QR_EN[k];
+        if (v !== undefined) el.innerHTML = v;
+    });
+    document.getElementById("manual-code").placeholder = useEs ? QR_ES.ph : QR_EN.ph;
+    const bEn = document.getElementById("qr-en"), bEs = document.getElementById("qr-es");
+    if (bEn && bEs) {
+        bEn.style.background = useEs ? "transparent" : "var(--gold)";
+        bEn.style.color = useEs ? "var(--muted)" : "#241805";
+        bEs.style.background = useEs ? "var(--gold)" : "transparent";
+        bEs.style.color = useEs ? "#241805" : "var(--muted)";
+    }
+}
+(function initQrLang() {
+    try {
+        const saved = localStorage.getItem("ef_lang");
+        if (saved === "es" || saved === "en") { setQrLang(saved, false); return; }
+    } catch (_) {}
+    if ((navigator.language || "").toLowerCase().startsWith("es")) setQrLang("es", false);
+    fetch(`${API_BASE}/api/geo`).then((r) => r.ok ? r.json() : null).then((d) => {
+        if (d && d.country) setQrLang(QR_ES_COUNTRIES.has(d.country) ? "es" : "en", false);
+    }).catch(() => {});
+})();
 </script>
 </body>
 </html>

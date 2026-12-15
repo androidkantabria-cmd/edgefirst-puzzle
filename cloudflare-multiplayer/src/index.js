@@ -827,6 +827,11 @@ export default {
       return stub.fetch("https://ads/ads-stats", { method: "GET" });
     }
 
+    if (request.method === "GET" && path === "/api/geo") {
+      const country = (request.cf && request.cf.country) ? String(request.cf.country).toUpperCase() : null;
+      return jsonResponse({ ok: true, country });
+    }
+
     return jsonResponse({ ok: false, error: "Ruta no encontrada" }, 404);
   },
 };

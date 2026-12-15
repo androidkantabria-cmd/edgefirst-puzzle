@@ -5,17 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>EdgeFirst Puzzle — 2,300+ HD Jigsaw Puzzles in 27 Collections (Android)</title>
     <link rel="canonical" href="https://edgefirst.es/">
+    <link rel="alternate" hreflang="en" href="https://edgefirst.es/">
+    <link rel="alternate" hreflang="es" href="https://edgefirst.es/es/">
+    <link rel="alternate" hreflang="x-default" href="https://edgefirst.es/">
     <link rel="icon" type="image/png" href="https://edgefirst.es/favicon.png">
     <link rel="apple-touch-icon" sizes="180x180" href="https://edgefirst.es/apple-touch-icon.png">
     <meta name="theme-color" content="#0b1220">
-    <meta name="description" content="EdgeFirst Puzzle: 2,300+ HD jigsaw puzzles across 27 collections from 4 to 1,000 pieces, Online Co-op, World Daily Challenge, and Kids Zone 3+.">
+    <meta name="description" content="EdgeFirst Puzzle: 2,300+ HD jigsaw puzzles across 27 collections from 4 to 1,000 pieces, Online Co-op, World Daily Challenge, Kids Zone 3+, and QR sync for Windows &amp; Mac.">
     <meta property="og:type" content="website">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="es_ES">
     <meta property="og:site_name" content="EdgeFirst Puzzle">
     <meta property="og:url" content="https://edgefirst.es/">
     <meta property="og:title" content="EdgeFirst Puzzle — 2,300+ HD Jigsaw Puzzles in 27 Collections">
-    <meta property="og:description" content="HD jigsaw puzzles from 4 to 1,000 pieces, Online Co-op & 1v1, World Daily Challenge, Kids Zone 3+, and instant QR sync.">
+    <meta property="og:description" content="HD jigsaw puzzles from 4 to 1,000 pieces, Online Co-op &amp; 1v1, World Daily Challenge, Kids Zone 3+, and instant QR sync for Windows &amp; Mac.">
     <meta property="og:image" content="https://edgefirst.es/og-preview.jpg">
     <meta property="og:image:secure_url" content="https://edgefirst.es/og-preview.jpg">
     <meta property="og:image:type" content="image/jpeg">
@@ -24,8 +27,33 @@
     <meta property="og:image:alt" content="EdgeFirst Puzzle — HD Jigsaw Studio">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="EdgeFirst Puzzle — 2,300+ HD Jigsaw Puzzles in 27 Collections">
-    <meta name="twitter:description" content="4 to 1,000 piece HD jigsaw puzzles, Online Co-op, World Daily Challenge, and Kids Zone 3+.">
+    <meta name="twitter:description" content="4 to 1,000 piece HD jigsaw puzzles, Online Co-op, World Daily Challenge, Kids Zone 3+, and QR sync for Windows &amp; Mac.">
     <meta name="twitter:image" content="https://edgefirst.es/og-preview.jpg">
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "VideoGame",
+      "name": "EdgeFirst Puzzle: Jigsaw HD",
+      "url": "https://edgefirst.es/",
+      "image": "https://edgefirst.es/og-preview.jpg",
+      "description": "2,300+ high-definition jigsaw puzzles across 27 curated collections from 4 to 1,000 pieces, Online Co-op & 1v1, World Daily Challenge, Kids Zone 3+, and instant QR sync for Windows and Mac.",
+      "genre": ["Puzzle", "Jigsaw", "Family"],
+      "operatingSystem": "Android, Windows, macOS",
+      "applicationCategory": "GameApplication",
+      "inLanguage": ["en", "es"],
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      },
+      "author": {
+        "@type": "Organization",
+        "name": "EdgeFirst",
+        "email": "edgefirstpuzzle@proton.me",
+        "url": "https://edgefirst.es/"
+      }
+    }
+    </script>
     <style>
         :root {
             --bg: #0b1220;
@@ -98,7 +126,7 @@
 
         .nav-links {
             display: flex;
-            gap: 20px;
+            gap: 18px;
             align-items: center;
             flex-wrap: wrap;
         }
@@ -113,12 +141,32 @@
 
         .nav-links a:hover { color: var(--gold-bright); }
 
-        .nav-coffee {
-            padding: 7px 14px;
+        .lang-switch {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px;
             border-radius: 999px;
-            background: rgba(232, 192, 120, 0.14);
+            background: var(--surface-2);
             border: 1px solid var(--border);
-            color: var(--gold-bright) !important;
+        }
+
+        .lang-btn {
+            border: 0;
+            background: transparent;
+            color: var(--muted);
+            font-size: 0.78rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background 0.15s, color 0.15s;
+        }
+
+        .lang-btn.active {
+            background: var(--gold);
+            color: var(--gold-dark);
         }
 
         .hero {
@@ -221,12 +269,6 @@
             background: linear-gradient(135deg, var(--gold-bright), var(--gold));
             color: var(--gold-dark);
             box-shadow: 0 8px 24px rgba(232, 192, 120, 0.25);
-        }
-
-        .btn-emerald {
-            background: linear-gradient(135deg, #7be0b4, var(--emerald));
-            color: #09261a;
-            box-shadow: 0 8px 24px rgba(99, 199, 155, 0.2);
         }
 
         .btn-secondary {
@@ -339,16 +381,20 @@
 <header>
     <div class="container nav">
         <a href="#" class="brand">
-            <img src="logo.png" alt="Logo EdgeFirst Puzzle">
+            <img src="logo.png" alt="EdgeFirst Puzzle Logo">
             <span>EdgeFirst Puzzle</span>
         </a>
         <nav class="nav-links">
-            <a href="#descargas">Descargar</a>
-            <a href="qr.html">Conectar QR</a>
-            <a href="#caracteristicas">Características</a>
-            <a href="#ediciones">Free vs Pro</a>
-            <a href="#privacidad">Privacidad</a>
-            <a href="mailto:edgefirstpuzzle@proton.me">Contacto</a>
+            <a href="#descargas" data-i18n="nav_download">Download</a>
+            <a href="qr.html" data-i18n="nav_qr">QR Link (Win/Mac)</a>
+            <a href="#caracteristicas" data-i18n="nav_features">Features</a>
+            <a href="#ediciones" data-i18n="nav_pricing">Free vs Pro</a>
+            <a href="#privacidad" data-i18n="nav_privacy">Privacy</a>
+            <a href="mailto:edgefirstpuzzle@proton.me" data-i18n="nav_contact">Contact</a>
+            <span class="lang-switch" aria-label="Language">
+                <button type="button" class="lang-btn active" id="btn-en" onclick="setLang('en', true)">EN</button>
+                <button type="button" class="lang-btn" id="btn-es" onclick="setLang('es', true)">ES</button>
+            </span>
         </nav>
     </div>
 </header>
@@ -356,118 +402,119 @@
 <main>
     <section class="hero container">
         <div>
-            <div class="badge">Gratis · De 4 a 1000 piezas · Android, Tablet y TV</div>
-            <h1>EdgeFirst Puzzle: <span>+2.300 mundos pieza a pieza</span></h1>
-            <p>
-                Explora +2.300 puzzles repartidos en 27 colecciones HD (216 puzzles de carga instantánea incluyendo 90 infantiles 3+), obras clásicas del Prado y Louvre, reto diario de 100 piezas y multijugador online con chat en tiempo real.
-                Piezas clásicas con rotación de 90°, cajas ordenadoras, lupa, guardado automático y sincronización por código QR.
+            <div class="badge" data-i18n="hero_badge">Free · 4 to 1,000 pieces · Android, Tablet, TV, Windows &amp; Mac</div>
+            <h1 data-i18n="hero_title">EdgeFirst Puzzle: <span>2,300+ worlds piece by piece</span></h1>
+            <p data-i18n="hero_desc">
+                Explore 2,300+ HD jigsaw puzzles across 27 curated collections (including 216 instant-play boards &amp; 90 Kids Zone 3+ puzzles), museum masterpieces, daily 100-piece challenges, and real-time online multiplayer.
+                Classic interlocking cuts with 90° rotation, sorting trays, magnifier loupe, auto-save, and instant QR sync with Windows &amp; Mac.
             </p>
             <div class="cta-row">
-                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases/latest/download/MuseoPuzzle.apk" class="btn btn-primary">📱 Descargar APK (Android)</a>
-                <a href="qr.html" class="btn btn-secondary">📲 Conectar por QR</a>
+                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases/latest/download/MuseoPuzzle.apk" class="btn btn-primary" data-i18n="cta_apk">📱 Download APK (Android)</a>
+                <a href="qr.html" class="btn btn-secondary" data-i18n="cta_qr">📲 Link Windows &amp; Mac via QR</a>
             </div>
         </div>
         <div class="hero-art">
             <div class="hero-logo-frame">
-                <img src="logo.png" alt="Icono EdgeFirst Puzzle - Ficha de puzzle">
+                <img src="logo.png" alt="EdgeFirst Puzzle Icon">
             </div>
-            <div class="hero-caption">Icono oficial · +2.300 puzzles en 27 colecciones</div>
+            <div class="hero-caption" data-i18n="hero_caption">Official icon · 2,300+ puzzles in 27 collections</div>
         </div>
     </section>
 
     <section id="descargas" class="container">
-        <h2 class="section-title">Descarga oficial para Android</h2>
-        <p class="section-sub">Instala la app en tu móvil, tablet o Android TV y disfruta de todo el catálogo</p>
+        <h2 class="section-title" data-i18n="dl_title">Official Downloads &amp; Cross-Device Sync</h2>
+        <p class="section-sub" data-i18n="dl_sub">Play on Android phone, tablet, or TV and link seamlessly with Windows or Mac</p>
         <div class="grid">
             <div class="card">
-                <div class="meta">Android 8.0+ · Móvil, Tablet y Android TV</div>
-                <h3>📱 Android (.APK)</h3>
-                <p>Incluye 216 puzzles instantáneos (126 Instant Play + 90 Zona Infantil 3+), acceso a las 27 colecciones HD (+2.300 puzzles), multijugador online, guardado automático y escáner QR.</p>
-                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases/latest/download/MuseoPuzzle.apk" class="btn btn-primary">Descargar .APK</a>
+                <div class="meta" data-i18n="dl_card1_meta">Android 7.0+ · Phone, Tablet &amp; Android TV</div>
+                <h3 data-i18n="dl_card1_title">📱 Android (.APK)</h3>
+                <p data-i18n="dl_card1_desc">Includes 216 instant puzzles (126 Instant Play + 90 Kids Zone 3+), access to all 27 HD collections (2,300+ puzzles), online multiplayer, auto-save, and built-in QR scanner.</p>
+                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases/latest/download/MuseoPuzzle.apk" class="btn btn-primary" data-i18n="dl_card1_btn">Download .APK</a>
             </div>
             <div class="card">
-                <div class="meta">Sincronización por código QR</div>
-                <h3>📲 Vincular por QR</h3>
-                <p>Sincroniza tu progreso, pistas, salas compartidas y tu edición Pro entre dispositivos escaneando el código QR desde la app Android.</p>
-                <a href="qr.html" class="btn btn-secondary">Abrir enlace QR</a>
+                <div class="meta" data-i18n="dl_card2_meta">QR Code Sync · Windows &amp; Mac</div>
+                <h3 data-i18n="dl_card2_title">📲 Link Windows &amp; Mac via QR</h3>
+                <p data-i18n="dl_card2_desc">Open on your Windows PC or Mac browser and scan the QR code from your Android phone to sync progress, hints, shared rooms, and your Pro license instantly.</p>
+                <a href="qr.html" class="btn btn-secondary" data-i18n="dl_card2_btn">Open QR Link (Windows &amp; Mac)</a>
             </div>
             <div class="card">
-                <div class="meta">Descargas Oficiales</div>
-                <h3>📦 Releases en GitHub</h3>
-                <p>Consulta todas las versiones publicadas y notas de lanzamiento oficiales del proyecto.</p>
-                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases" target="_blank" rel="noopener" class="btn btn-secondary">Ver Releases en GitHub</a>
+                <div class="meta" data-i18n="dl_card3_meta">Official Releases</div>
+                <h3 data-i18n="dl_card3_title">📦 GitHub Releases</h3>
+                <p data-i18n="dl_card3_desc">Browse every published version and official release notes of the project.</p>
+                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases" target="_blank" rel="noopener" class="btn btn-secondary" data-i18n="dl_card3_btn">View GitHub Releases</a>
             </div>
         </div>
     </section>
 
     <section id="caracteristicas" class="container">
-        <h2 class="section-title">+2.300 Puzzles en 27 Colecciones HD</h2>
-        <p class="section-sub">Todo lo que necesitas para relajarte pieza a pieza en cualquier pantalla</p>
+        <h2 class="section-title" data-i18n="feat_title">2,300+ Puzzles in 27 HD Collections</h2>
+        <p class="section-sub" data-i18n="feat_sub">Everything you need to relax piece by piece on any screen</p>
         <div class="grid">
             <div class="card">
-                <h3>🧩 De 4 a 1000 piezas</h3>
-                <p>Niveles desde 4 piezas para niños 3+ y partidas rápidas en móvil hasta 1000 piezas (25×40) con zoom, lupa y desplazamiento en tablet o TV.</p>
+                <h3 data-i18n="feat1_title">🧩 4 to 1,000 Pieces</h3>
+                <p data-i18n="feat1_desc">From 4-piece Kids 3+ boards and quick mobile games up to massive 1,000-piece (25×40) boards with smooth zoom, magnifier loupe, and panning.</p>
             </div>
             <div class="card">
-                <h3>🌍 27 Colecciones HD (+2.300 puzzles)</h3>
-                <p>Disfruta de 126 puzzles Instant Play, 90 de Zona Infantil 3+ y 27 colecciones temáticas HD de paisajes, monumentos, NASA, arte clásico y naturaleza.</p>
+                <h3 data-i18n="feat2_title">🌍 27 HD Collections (2,300+ Puzzles)</h3>
+                <p data-i18n="feat2_desc">Enjoy 126 Instant Play boards, 90 Kids Zone 3+ puzzles, and 27 curated HD collections: landmarks, classic art, NASA space, wildlife, and landscapes.</p>
             </div>
             <div class="card">
-                <h3>🤝 Online Co-op, 1 vs 1 y Chat</h3>
-                <p>Crea o únete a salas cooperativas (2–4 jugadores) o duelos 1 vs 1 con progreso sincronizado, barra movible y chat en sala en tiempo real.</p>
+                <h3 data-i18n="feat3_title">🤝 Online Co-op, 1v1 &amp; Chat</h3>
+                <p data-i18n="feat3_desc">Create or join cooperative rooms (2–4 players) or 1v1 duels with real-time synchronized boards, quick chat &amp; moderation, and invite-only private rooms.</p>
             </div>
             <div class="card">
-                <h3>📦 Cajas, Rotación y Fotos</h3>
-                <p>Separa bordes y grupos en cajas desplazables, gira piezas 90°, consulta la historia de cada obra o convierte tus propias fotos en puzzles.</p>
+                <h3 data-i18n="feat4_title">📦 Trays, Rotation &amp; Custom Photos</h3>
+                <p data-i18n="feat4_desc">Filter edge pieces into scrollable trays, rotate pieces 90°, read the story behind each artwork, or turn your own photos into custom puzzles.</p>
             </div>
         </div>
     </section>
 
     <section id="ediciones" class="container">
-        <h2 class="section-title">Diferencias entre Free y Pro</h2>
-        <p class="section-sub">Empieza gratis con todas las colecciones y desbloquea el modo completo desde Google Play en tu móvil</p>
+        <h2 class="section-title" data-i18n="price_title">Free vs Pro Edition</h2>
+        <p class="section-sub" data-i18n="price_sub">Start free with all 27 collections and unlock Pro anytime via Google Play</p>
         <div class="pricing">
             <div class="price-card">
-                <h3>Versión Free</h3>
-                <div class="price-tag">Gratis</div>
-                <ul class="features">
-                    <li>✓ Acceso a las <strong>27 colecciones HD (+2.300 puzzles)</strong> y Zona Infantil 3+</li>
-                    <li>✓ Dificultades gratuitas de <strong>4 hasta 100 piezas</strong> (4, 6, 9, 16, 25, 36, 64 y 100)</li>
-                    <li>✓ Reto Diario mundial (100 piezas) + Multijugador Online con chat</li>
-                    <li>✓ 3 fondos de tablero (Pizarra Nocturna, Luz Moderna y Arena Luminosa)</li>
-                    <li>✓ 3 pistas gratis iniciales e historia de cada obra al completarla</li>
-                    <li>✓ Enlace QR móvil ↔ PC (con anuncios en Android y validación en móvil al completar puzzle en PC)</li>
-                    <li>✕ No incluye puzzles de 144 a 1000 piezas ni carga de fotos propias</li>
+                <h3 data-i18n="free_title">Free Edition</h3>
+                <div class="price-tag" data-i18n="free_tag">Free</div>
+                <ul class="features" data-i18n="free_list">
+                    <li>✓ Access to all <strong>27 HD collections (2,300+ puzzles)</strong> &amp; Kids Zone 3+</li>
+                    <li>✓ Free piece counts from <strong>4 to 100 pieces</strong> (4, 6, 9, 16, 25, 36, 64 &amp; 100)</li>
+                    <li>✓ World Daily Challenge (100 pieces) + Online Multiplayer</li>
+                    <li>✓ 3 board themes (Night Slate, Modern Light &amp; Warm Sand)</li>
+                    <li>✓ 3 free starter hints + optional rewarded video hints</li>
+                    <li>✓ Mobile ↔ Windows / Mac QR sync (with occasional Android ads)</li>
+                    <li>✕ Does not include 144–1,000 piece boards or custom photo puzzles</li>
                 </ul>
-                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases/latest/download/MuseoPuzzle.apk" class="btn btn-secondary">Descargar Gratis</a>
+                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases/latest/download/MuseoPuzzle.apk" class="btn btn-secondary" data-i18n="free_btn">Download Free</a>
             </div>
             <div class="price-card pro">
-                <h3>EdgeFirst Puzzle Pro</h3>
-                <div class="price-tag">Google Play <small style="font-size:0.9rem;color:var(--muted);font-weight:400;">pago único</small></div>
-                <ul class="features">
-                    <li>✓ Todo lo incluido en Free + <strong>+2.300 puzzles en 27 colecciones</strong></li>
-                    <li>✓ Dificultades grandes de <strong>144, 256, 400, 625 y 1000 piezas</strong></li>
-                    <li>✓ <strong>Fotos propias:</strong> convierte tus imágenes de galería o archivos en puzzles de hasta 1000 piezas</li>
-                    <li>✓ Todos los fondos de tablero (incluye Cielo Claro y Esmeralda Oscuro)</li>
-                    <li>✓ <strong>Pistas ilimitadas</strong> siempre disponibles</li>
-                    <li>✓ <strong>Cero anuncios</strong> en Android y juego continuo en PC sin esperas al vincular por QR</li>
-                    <li>✓ Compra y restauración oficial en Google Play Store desde la app Android</li>
+                <h3 data-i18n="pro_title">EdgeFirst Puzzle Pro</h3>
+                <div class="price-tag" data-i18n="pro_tag">Google Play <small style="font-size:0.9rem;color:var(--muted);font-weight:400;">one-time purchase</small></div>
+                <ul class="features" data-i18n="pro_list">
+                    <li>✓ Everything in Free + <strong>2,300+ puzzles across 27 collections</strong></li>
+                    <li>✓ Giant boards: <strong>144, 256, 400, 625 &amp; 1,000 pieces</strong></li>
+                    <li>✓ <strong>Custom Photos:</strong> turn your own gallery photos into puzzles up to 1,000 pieces</li>
+                    <li>✓ All board themes (including Clear Sky &amp; Deep Emerald)</li>
+                    <li>✓ <strong>Unlimited hints</strong> always available</li>
+                    <li>✓ <strong>Zero ads</strong> on Android &amp; uninterrupted Windows / Mac QR play</li>
+                    <li>✓ Official Google Play Store purchase &amp; restore on Android</li>
                 </ul>
-                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases/latest/download/MuseoPuzzle.apk" class="btn btn-primary">Activar Pro desde Android</a>
+                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases/latest/download/MuseoPuzzle.apk" class="btn btn-primary" data-i18n="pro_btn">Unlock Pro on Android</a>
             </div>
         </div>
     </section>
+
     <section id="privacidad" class="container" style="padding-top: 16px;">
-        <h2 class="section-title">Cómo jugar y Política de Privacidad</h2>
-        <p class="section-sub">Información clara para jugadores en móvil Android y escritorio PC</p>
+        <h2 class="section-title" data-i18n="priv_title">How to Play &amp; Privacy Policy</h2>
+        <p class="section-sub" data-i18n="priv_sub">Clear information for Android mobile and Windows / Mac desktop players</p>
         <div class="grid">
             <div class="card">
-                <h3>🎮 Controles rápidos</h3>
-                <p>Arrastra piezas libres o grupos encajados sobre el tablero, abre las cajas ordenadoras con scroll táctil para separar bordes y lotes, activa la lupa para detalles finos y toca para girar piezas 90°.</p>
+                <h3 data-i18n="ctrl_title">🎮 Quick Controls</h3>
+                <p data-i18n="ctrl_desc">Drag loose pieces or snapped clusters across the board, open scrollable trays to sort edge pieces, toggle the magnifier loupe for fine details, and tap to rotate pieces 90°.</p>
             </div>
             <div class="card">
-                <h3>🔒 Privacidad 3+, RGPD y Anuncios</h3>
-                <p>Edad objetivo <strong>3+ (Audiencia Mixta)</strong> sin cuentas ni <code>AD_ID</code>: selector neutral de edad al inicio, control parental para menores de 16 años, sin chat online para menores y gestión de consentimiento RGPD (UMP) para adultos. Pro elimina toda la publicidad. <a href="privacidad.html" style="color: var(--gold-bright);">Leer Política de Privacidad completa</a> · Contacto: <a href="mailto:edgefirstpuzzle@proton.me" style="color: var(--gold-bright);">edgefirstpuzzle@proton.me</a>.</p>
+                <h3 data-i18n="safe_title">🔒 3+ Safety, GDPR &amp; Ads</h3>
+                <p data-i18n="safe_desc">Rated <strong>3+ (Mixed Audience)</strong> with no accounts and no <code>AD_ID</code>: neutral age gate on first launch, parental gate for under-16s, no free-text public chat, and Google UMP GDPR consent for adults. Pro removes all ads. <a href="privacidad.html" style="color: var(--gold-bright);">Read full Privacy Policy</a> · Contact: <a href="mailto:edgefirstpuzzle@proton.me" style="color: var(--gold-bright);">edgefirstpuzzle@proton.me</a>.</p>
             </div>
         </div>
     </section>
@@ -475,10 +522,127 @@
 
 <footer>
     <div class="container">
-        <p><strong>EdgeFirst Puzzle</strong> · +2.300 puzzles en 27 colecciones HD pieza a pieza.</p>
-        <p style="margin-top: 8px;">Contacto y soporte: <a href="mailto:edgefirstpuzzle@proton.me" style="color: var(--gold-bright); text-decoration: none;">edgefirstpuzzle@proton.me</a> · <a href="privacidad.html" style="color: var(--muted); text-decoration: underline;">Política de Privacidad</a></p>
+        <p data-i18n="foot_1"><strong>EdgeFirst Puzzle</strong> · 2,300+ HD jigsaw puzzles across 27 collections.</p>
+        <p style="margin-top: 8px;" data-i18n="foot_2">Support &amp; contact: <a href="mailto:edgefirstpuzzle@proton.me" style="color: var(--gold-bright); text-decoration: none;">edgefirstpuzzle@proton.me</a> · <a href="privacidad.html" style="color: var(--muted); text-decoration: underline;">Privacy Policy</a> · <a href="es/" style="color: var(--muted); text-decoration: underline;">Versión en Español</a></p>
     </div>
 </footer>
 
+<script>
+const ES_DICT = {
+    title: "EdgeFirst Puzzle — +2.300 Puzzles HD en 27 Colecciones (Android, Windows y Mac)",
+    nav_download: "Descargar",
+    nav_qr: "Conectar QR (Win/Mac)",
+    nav_features: "Características",
+    nav_pricing: "Free vs Pro",
+    nav_privacy: "Privacidad",
+    nav_contact: "Contacto",
+    hero_badge: "Gratis · De 4 a 1.000 piezas · Android, Tablet, TV, Windows y Mac",
+    hero_title: "EdgeFirst Puzzle: <span>+2.300 mundos pieza a pieza</span>",
+    hero_desc: "Explora +2.300 puzzles repartidos en 27 colecciones HD (216 puzzles de carga instantánea incluyendo 90 infantiles 3+), obras clásicas del Prado y Louvre, reto diario de 100 piezas y multijugador online. Piezas clásicas con rotación de 90°, cajas ordenadoras, lupa, guardado automático y sincronización QR con Windows y Mac.",
+    cta_apk: "📱 Descargar APK (Android)",
+    cta_qr: "📲 Vincular Windows y Mac por QR",
+    hero_caption: "Icono oficial · +2.300 puzzles en 27 colecciones",
+    dl_title: "Descarga oficial y vinculación por QR",
+    dl_sub: "Instala la app en tu móvil, tablet o Android TV y conéctala con Windows o Mac",
+    dl_card1_meta: "Android 7.0+ · Móvil, Tablet y Android TV",
+    dl_card1_title: "📱 Android (.APK)",
+    dl_card1_desc: "Incluye 216 puzzles instantáneos (126 Instant Play + 90 Zona Infantil 3+), acceso a las 27 colecciones HD (+2.300 puzzles), multijugador online, guardado automático y escáner QR.",
+    dl_card1_btn: "Descargar .APK",
+    dl_card2_meta: "Sincronización QR · Windows y Mac",
+    dl_card2_title: "📲 Vincular Windows y Mac por QR",
+    dl_card2_desc: "Abre esta web en tu ordenador Windows o Mac y escanea el código QR desde tu móvil Android para sincronizar progreso, pistas, salas compartidas y tu edición Pro al instante.",
+    dl_card2_btn: "Abrir enlace QR (Windows y Mac)",
+    dl_card3_meta: "Descargas Oficiales",
+    dl_card3_title: "📦 Releases en GitHub",
+    dl_card3_desc: "Consulta todas las versiones publicadas y notas de lanzamiento oficiales del proyecto.",
+    dl_card3_btn: "Ver Releases en GitHub",
+    feat_title: "+2.300 Puzzles en 27 Colecciones HD",
+    feat_sub: "Todo lo que necesitas para relajarte pieza a pieza en cualquier pantalla",
+    feat1_title: "🧩 De 4 a 1.000 piezas",
+    feat1_desc: "Niveles desde 4 piezas para niños 3+ y partidas rápidas en móvil hasta 1.000 piezas (25×40) con zoom, lupa y desplazamiento en tablet, Windows o Mac.",
+    feat2_title: "🌍 27 Colecciones HD (+2.300 puzzles)",
+    feat2_desc: "Disfruta de 126 puzzles Instant Play, 90 de Zona Infantil 3+ y 27 colecciones temáticas HD de paisajes, monumentos, NASA, arte clásico y naturaleza.",
+    feat3_title: "🤝 Online Co-op, 1 vs 1 y Chat",
+    feat3_desc: "Crea o únete a salas cooperativas (2–4 jugadores) o duelos 1 vs 1 con progreso sincronizado, frases rápidas y salas privadas por código.",
+    feat4_title: "📦 Cajas, Rotación y Fotos",
+    feat4_desc: "Separa bordes y grupos en cajas desplazables, gira piezas 90°, consulta la historia de cada obra o convierte tus propias fotos en puzzles.",
+    price_title: "Diferencias entre Free y Pro",
+    price_sub: "Empieza gratis con todas las colecciones y desbloquea el modo completo desde Google Play",
+    free_title: "Versión Free",
+    free_tag: "Gratis",
+    free_list: "<li>✓ Acceso a las <strong>27 colecciones HD (+2.300 puzzles)</strong> y Zona Infantil 3+</li><li>✓ Dificultades gratuitas de <strong>4 hasta 100 piezas</strong> (4, 6, 9, 16, 25, 36, 64 y 100)</li><li>✓ Reto Diario mundial (100 piezas) + Multijugador Online</li><li>✓ 3 fondos de tablero (Pizarra Nocturna, Luz Moderna y Arena Luminosa)</li><li>✓ 3 pistas gratis iniciales + vídeos bonificados opcionales</li><li>✓ Enlace QR móvil ↔ Windows / Mac (con anuncios en Android)</li><li>✕ No incluye puzzles de 144 a 1.000 piezas ni carga de fotos propias</li>",
+    free_btn: "Descargar Gratis",
+    pro_title: "EdgeFirst Puzzle Pro",
+    pro_tag: 'Google Play <small style="font-size:0.9rem;color:var(--muted);font-weight:400;">pago único</small>',
+    pro_list: "<li>✓ Todo lo incluido en Free + <strong>+2.300 puzzles en 27 colecciones</strong></li><li>✓ Dificultades grandes de <strong>144, 256, 400, 625 y 1.000 piezas</strong></li><li>✓ <strong>Fotos propias:</strong> convierte tus imágenes de galería o archivos en puzzles de hasta 1.000 piezas</li><li>✓ Todos los fondos de tablero (incluye Cielo Claro y Esmeralda Oscuro)</li><li>✓ <strong>Pistas ilimitadas</strong> siempre disponibles</li><li>✓ <strong>Cero anuncios</strong> en Android y juego continuo en Windows / Mac al vincular por QR</li><li>✓ Compra y restauración oficial en Google Play Store desde la app Android</li>",
+    pro_btn: "Activar Pro desde Android",
+    priv_title: "Cómo jugar y Política de Privacidad",
+    priv_sub: "Información clara para jugadores en móvil Android y escritorio Windows / Mac",
+    ctrl_title: "🎮 Controles rápidos",
+    ctrl_desc: "Arrastra piezas libres o grupos encajados sobre el tablero, abre las cajas ordenadoras con scroll táctil para separar bordes y lotes, activa la lupa para detalles finos y toca para girar piezas 90°.",
+    safe_title: "🔒 Privacidad 3+, RGPD y Anuncios",
+    safe_desc: 'Edad objetivo <strong>3+ (Audiencia Mixta)</strong> sin cuentas ni <code>AD_ID</code>: selector neutral de edad al inicio, control parental para menores de 16 años, sin chat libre público y gestión de consentimiento RGPD (UMP) para adultos. Pro elimina toda la publicidad. <a href="privacidad.html" style="color: var(--gold-bright);">Leer Política de Privacidad completa</a> · Contacto: <a href="mailto:edgefirstpuzzle@proton.me" style="color: var(--gold-bright);">edgefirstpuzzle@proton.me</a>.',
+    foot_1: "<strong>EdgeFirst Puzzle</strong> · +2.300 puzzles en 27 colecciones HD pieza a pieza.",
+    foot_2: 'Contacto y soporte: <a href="mailto:edgefirstpuzzle@proton.me" style="color: var(--gold-bright); text-decoration: none;">edgefirstpuzzle@proton.me</a> · <a href="privacidad.html" style="color: var(--muted); text-decoration: underline;">Política de Privacidad</a> · <a href="es/" style="color: var(--muted); text-decoration: underline;">Versión en Español</a>'
+};
+
+const EN_DICT = {};
+document.querySelectorAll("[data-i18n]").forEach((el) => {
+    EN_DICT[el.getAttribute("data-i18n")] = el.innerHTML;
+});
+EN_DICT.title = document.title;
+
+const ES_COUNTRIES = new Set(["ES","MX","AR","CO","CL","PE","VE","EC","GT","CU","BO","DO","HN","PY","SV","NI","CR","PA","UY","GQ","PR"]);
+
+function setLang(lang, persist) {
+    const useEs = lang === "es";
+    if (persist) {
+        try { localStorage.setItem("ef_lang", useEs ? "es" : "en"); } catch (_) {}
+    }
+    document.documentElement.lang = useEs ? "es" : "en";
+    document.title = useEs ? ES_DICT.title : EN_DICT.title;
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        const val = useEs ? ES_DICT[key] : EN_DICT[key];
+        if (val !== undefined) el.innerHTML = val;
+    });
+    const bEn = document.getElementById("btn-en");
+    const bEs = document.getElementById("btn-es");
+    if (bEn && bEs) {
+        bEn.classList.toggle("active", !useEs);
+        bEs.classList.toggle("active", useEs);
+    }
+}
+
+(function initGeoLang() {
+    const isBot = /bot|googlebot|crawler|spider|bingbot|slurp/i.test(navigator.userAgent || "");
+    if (isBot) return;
+    const params = new URLSearchParams(window.location.search);
+    const qLang = params.get("lang");
+    if (qLang === "es" || qLang === "en") {
+        setLang(qLang, true);
+        return;
+    }
+    try {
+        const saved = localStorage.getItem("ef_lang");
+        if (saved === "es" || saved === "en") {
+            setLang(saved, false);
+            return;
+        }
+    } catch (_) {}
+
+    const navLang = (navigator.language || "").toLowerCase();
+    if (navLang.startsWith("es")) {
+        setLang("es", false);
+    }
+    fetch("https://panoramix-online.androidkantabria.workers.dev/api/geo")
+        .then((r) => r.ok ? r.json() : null)
+        .then((data) => {
+            if (!data || !data.country) return;
+            setLang(ES_COUNTRIES.has(data.country) ? "es" : "en", false);
+        })
+        .catch(() => {});
+})();
+</script>
 </body>
 </html>
