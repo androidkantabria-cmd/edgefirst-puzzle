@@ -21,6 +21,8 @@ internal object AppIntegrityGuard {
         99, 111, 109, 46, 101, 100, 103, 101, 102, 105,
         114, 115, 116, 46, 112, 117, 122, 122, 108, 101
     )
+    // Encoded ".pro" suffix for the giftPro flavor
+    private val proSuffixCodes = intArrayOf(46, 112, 114, 111)
 
     // Official upload / direct release certificate SHA-256 (lowercase hex, no colons)
     private val trustedCertSha256 = setOf(
@@ -36,8 +38,11 @@ internal object AppIntegrityGuard {
         val isDebuggable = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (isDebuggable) return true
 
-        val expectedPkg = buildString(expectedPkgCodes.size) {
+        val expectedPkg = buildString(expectedPkgCodes.size + proSuffixCodes.size) {
             for (c in expectedPkgCodes) append(c.toChar())
+            if (BuildConfig.FORCE_PRO_EDITION) {
+                for (c in proSuffixCodes) append(c.toChar())
+            }
         }
         if (context.packageName != expectedPkg) {
             return false
