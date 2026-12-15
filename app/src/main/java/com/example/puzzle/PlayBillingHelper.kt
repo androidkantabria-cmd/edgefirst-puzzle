@@ -99,7 +99,8 @@ class PlayBillingHelper(
         val params = QueryProductDetailsParams.newBuilder()
             .setProductList(productList)
             .build()
-        client.queryProductDetailsAsync(params) { result, detailsList ->
+        client.queryProductDetailsAsync(params) { result, queryResult ->
+            val detailsList = queryResult.productDetailsList
             activity.runOnUiThread {
                 if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                     val found = detailsList.firstOrNull { it.productId == PRO_PRODUCT_ID }

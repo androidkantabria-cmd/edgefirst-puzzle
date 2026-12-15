@@ -16,10 +16,11 @@ android {
         applicationId = "com.edgefirst.puzzle"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
+        versionCode = 2
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk { debugSymbolLevel = "SYMBOL_TABLE" }
     }
 
     buildFeatures {
@@ -95,7 +96,7 @@ dependencies {
     implementation("com.google.android.ump:user-messaging-platform:4.0.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
-    implementation("com.android.billingclient:billing-ktx:7.1.1")
+    implementation("com.android.billingclient:billing-ktx:8.3.0")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
