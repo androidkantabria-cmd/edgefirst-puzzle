@@ -574,10 +574,15 @@ function setStatus(msg, cls = "") {
 
 function goLinked(code) {
     if (pollTimer) clearInterval(pollTimer);
+    const targetUrl = `j9k4p/?pair=${encodeURIComponent(code)}`;
     const openBtn = document.getElementById("open-linked-btn");
-    openBtn.href = "index.html#descargas";
+    openBtn.href = targetUrl;
+    openBtn.textContent = "Abrir tablero ahora →";
     openBtn.style.display = "inline-flex";
-    setStatus(`¡Conectado con tu Android! Código sincronizado: ${code}.`, "linked");
+    setStatus(`¡Conectado con tu Android! Abriendo tablero sincronizado (${code})...`, "linked");
+    setTimeout(() => {
+        window.location.href = targetUrl;
+    }, 800);
 }
 
 async function pollStatus() {
