@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -10,7 +10,7 @@
     <meta name="description" content="EdgeFirst Puzzle: +2.300 puzzles en 27 colecciones HD desde 4 hasta 1000 piezas y Co-op online.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="EdgeFirst Puzzle">
-    <meta property="og:title" content="EdgeFirst Puzzle — +2.300 Puzzles HD">
+    <meta property="og:title" content="EdgeFirst Puzzle � +2.300 Puzzles HD">
     <meta property="og:description" content="Explora +2.300 puzzles HD en 27 colecciones, reto diario mundial y multijugador Co-op online.">
     <meta property="og:image" content="https://edgefirst.es/og-preview.jpg">
     <meta property="og:image:secure_url" content="https://edgefirst.es/og-preview.jpg">
@@ -66,7 +66,7 @@
 </head>
 <body>
     <div id="loading">
-        <div id="loading-title" style="font-size: 1.3rem; font-weight: 700; color: #38bdf8;">🧩 Loading EdgeFirst Puzzle...</div>
+        <div id="loading-title" style="font-size: 1.3rem; font-weight: 700; color: #38bdf8;">?? Loading EdgeFirst Puzzle...</div>
         <div id="loading-subtitle" style="font-size: 0.9rem; color: #94a3b8;">Initial load (~13 MB), just a moment</div>
         <button id="loading-retry" type="button" onclick="location.reload()">Retry</button>
     </div>
@@ -76,7 +76,7 @@
         const retryEl = document.getElementById('loading-retry');
         const showBootError = (msg) => {
             if (titleEl) {
-                titleEl.textContent = '⚠️ Could not start EdgeFirst Puzzle';
+                titleEl.textContent = '?? Could not start EdgeFirst Puzzle';
                 titleEl.style.color = '#fbbf24';
             }
             if (subEl) subEl.textContent = msg;
@@ -85,7 +85,7 @@
         if (typeof WebAssembly !== 'object' || typeof WebAssembly.instantiateStreaming !== 'function') {
             showBootError('Your browser does not support WebAssembly GC required for this edition. Please update Chrome, Edge, or Firefox.');
         } else {
-            import('./composeApp.mjs?v=38').catch((err) => {
+            import('./composeApp.mjs?v=39').catch((err) => {
                 console.error('EdgeFirst Puzzle boot failed:', err);
                 const detail = err && err.message ? err.message : String(err);
                 showBootError('Failed to load WebAssembly module (' + detail + '). Try updating your browser or reloading.');

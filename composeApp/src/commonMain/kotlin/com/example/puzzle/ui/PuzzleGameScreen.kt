@@ -639,6 +639,7 @@ fun PuzzleGameScreen(
     var liveOnlineRoom by remember(onlineRoom?.roomCode) { mutableStateOf(onlineRoom) }
     var showRoomChat by remember(onlineRoom?.roomCode) { mutableStateOf(false) }
     var chatDraft by remember(onlineRoom?.roomCode) { mutableStateOf("") }
+    var chatBlockTick by remember(onlineRoom?.roomCode) { mutableIntStateOf(0) }
     var isSendingChat by remember(onlineRoom?.roomCode) { mutableStateOf(false) }
     var seenChatCount by remember(onlineRoom?.roomCode) {
         mutableIntStateOf(onlineRoom?.chatMessages?.size ?: 0)
@@ -2818,11 +2819,14 @@ fun PuzzleGameScreen(
                     else -> null
                 }
                 val unreadChat = (room.chatMessages.size - seenChatCount).coerceAtLeast(0)
+                @Suppress("UNUSED_VARIABLE") val chatBlockTickRead = chatBlockTick
+                val visibleChat = OnlineMatchRepository.visibleChatMessages(room)
                 val onlineHudTopInset = if (useSideTray || !barsVisible) Modifier.statusBarsPadding() else Modifier
                 val onlineHudTopPad = if (useSideTray && barsVisible) 54.dp else if (!barsVisible) 56.dp else 6.dp
-                fun submitChatMessage() {
-                    val textToSend = chatDraft.trim()
+                fun submitChatMessage(preset: String? = null) {
+                    val textToSend = (preset ?: chatDraft).trim()
                     if (textToSend.isEmpty() || isSendingChat) return
+                    if (room.isPublic && textToSend !in OnlineMatchRepository.PUBLIC_QUICK_PHRASES) return
                     val optimistic = OnlineChatMessage(
                         id = "local_${elapsedSeconds}_${room.chatMessages.size}",
                         senderId = room.myPlayerId,
@@ -2832,7 +2836,7 @@ fun PuzzleGameScreen(
                     )
                     liveOnlineRoom = room.copy(chatMessages = room.chatMessages + optimistic)
                     seenChatCount = room.chatMessages.size + 1
-                    chatDraft = ""
+                    if (preset == null) chatDraft = ""
                     isSendingChat = true
                     effectScope.launch {
                         val updated = OnlineMatchRepository.sendChatMessage(
@@ -2847,7 +2851,7 @@ fun PuzzleGameScreen(
                             seenChatCount = updated.chatMessages.size
                         } else {
                             liveOnlineRoom = room
-                            if (chatDraft.isBlank()) chatDraft = textToSend
+                            if (preset == null && chatDraft.isBlank()) chatDraft = textToSend
                         }
                     }
                 }
@@ -2938,7 +2942,7 @@ fun PuzzleGameScreen(
 
                     if (room.chatEnabled && !LocalIsMinorSafeMode.current && showRoomChat) {
                         val chatScroll = rememberScrollState()
-                        LaunchedEffect(room.chatMessages.size) {
+                        LaunchedEffect(visibleChat.size) {
                             chatScroll.animateScrollTo(chatScroll.maxValue)
                         }
                         Surface(
@@ -2982,14 +2986,14 @@ fun PuzzleGameScreen(
                                         .verticalScroll(chatScroll),
                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    if (room.chatMessages.isEmpty()) {
+                                    if (visibleChat.isEmpty()) {
                                         Text(
-                                            text = "Sin mensajes aún. ¡Saluda al equipo!",
+                                            text = if (room.isPublic) "Partida pública: solo frases rápidas. ¡Saluda!" else "Sin mensajes aún. ¡Saluda al equipo!",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     } else {
-                                        room.chatMessages.forEach { msg ->
+                                        visibleChat.forEach { msg ->
                                             val isMine = msg.senderId == room.myPlayerId
                                             Surface(
                                                 shape = RoundedCornerShape(10.dp),
@@ -3000,18 +3004,67 @@ fun PuzzleGameScreen(
                                                 },
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
-                                                Text(
-                                                    text = "${msg.senderName}: ${msg.text}",
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
-                                                )
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(
+                                                        text = "${msg.senderName}: ${msg.text}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        modifier = Modifier.weight(1f).padding(horizontal = 8.dp, vertical = 5.dp)
+                                                    )
+                                                    if (!isMine) {
+                                                        Text(
+                                                            text = "🚩",
+                                                            modifier = Modifier
+                                                                .clickable {
+                                                                    OnlineMatchRepository.reportChatMessage(room, msg)
+                                                                    chatBlockTick++
+                                                                }
+                                                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                                        )
+                                                        Text(
+                                                            text = "🚫",
+                                                            modifier = Modifier
+                                                                .clickable {
+                                                                    OnlineMatchRepository.blockChatSender(room.roomCode, msg.senderId)
+                                                                    chatBlockTick++
+                                                                }
+                                                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
                                 }
 
-                                Row(
+                                if (room.isPublic) {
+                                    Text(
+                                        text = "🚩 Denunciar · 🚫 Bloquear",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    FlowRow(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        OnlineMatchRepository.PUBLIC_QUICK_PHRASES.forEach { phrase ->
+                                            Surface(
+                                                onClick = { submitChatMessage(phrase) },
+                                                enabled = !isSendingChat,
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f),
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.5f))
+                                            ) {
+                                                Text(
+                                                    text = phrase,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)

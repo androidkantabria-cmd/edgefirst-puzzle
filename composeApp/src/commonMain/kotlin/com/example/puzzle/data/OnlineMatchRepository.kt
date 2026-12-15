@@ -52,7 +52,9 @@ data class OnlineRoomState(
     val players: List<CoopPlayerState> = emptyList(),
     val myPlayerId: String = "host",
     val chatEnabled: Boolean = true,
-    val chatMessages: List<OnlineChatMessage> = emptyList()
+    val chatMessages: List<OnlineChatMessage> = emptyList(),
+    /** True for public matchmaking rooms (strangers): only preset quick phrases are allowed. */
+    val isPublic: Boolean = false
 ) {
     val opponent: OnlinePlayerState?
         get() = if (role == "host") guest else host
@@ -100,6 +102,47 @@ data class SharedPuzzleData(
 
 object OnlineMatchRepository {
     var serverBaseUrl: String = "https://panoramix-online.androidkantabria.workers.dev"
+
+    /** Preset quick phrases: the ONLY chat allowed in public matchmaking rooms (no free text with strangers). */
+    val PUBLIC_QUICK_PHRASES: List<String> = listOf(
+        "👋 ¡Hola!",
+        "👍 ¡Bien hecho!",
+        "😄 ¡Genial!",
+        "🧩 Voy con los bordes",
+        "🎨 Busco el centro",
+        "⏳ Un momento",
+        "🙏 ¡Gracias!",
+        "🏆 ¡Buena partida!"
+    )
+
+    private val publicRoomCodes = mutableSetOf<String>()
+    private val blockedChatKeys = mutableSetOf<String>()
+
+    fun isChatSenderBlocked(roomCode: String, senderId: String): Boolean =
+        "${roomCode.uppercase()}:$senderId" in blockedChatKeys
+
+    fun blockChatSender(roomCode: String, senderId: String) {
+        blockedChatKeys += "${roomCode.uppercase()}:$senderId"
+    }
+
+    /** Messages safe to display: hides blocked senders and any non-preset text in public rooms. */
+    fun visibleChatMessages(room: OnlineRoomState): List<OnlineChatMessage> =
+        room.chatMessages.filter { msg ->
+            val mine = msg.senderId == room.myPlayerId
+            (mine || !isChatSenderBlocked(room.roomCode, msg.senderId)) &&
+                (!room.isPublic || mine || msg.text in PUBLIC_QUICK_PHRASES)
+        }
+
+    fun reportChatMessage(room: OnlineRoomState, msg: OnlineChatMessage) {
+        blockChatSender(room.roomCode, msg.senderId)
+        BugReportRepository.submitReportFireAndForget(
+            reportType = "user_bug",
+            severity = "high",
+            title = "[CHAT REPORT] Sala ${room.roomCode}",
+            description = "Reported sender: ${msg.senderName} (${msg.senderId})\nPublic room: ${room.isPublic}\nMessage: ${msg.text}",
+            screen = "online_chat"
+        )
+    }
 
     private fun jsonEscape(value: String): String = buildString {
         append('"')
@@ -174,7 +217,10 @@ object OnlineMatchRepository {
         val body = buildRoomRequestJson(playerName, painting, difficulty, isPublic = true, chatEnabled = chatEnabled)
         val raw = httpPostJson("${serverBaseUrl.trimEnd('/')}/api/matchmaking", body)
             ?: return OnlineMatchResult(error = "Sin conexión con el servidor de matchmaking.")
-        return parseMatchResult(raw, fallbackRole = "host")
+        val result = parseMatchResult(raw, fallbackRole = "host")
+        val code = result.room?.roomCode?.uppercase()
+        if (!code.isNullOrBlank()) publicRoomCodes += code
+        return result.copy(room = result.room?.copy(isPublic = true))
     }
 
     suspend fun sendProgress(
@@ -413,7 +459,9 @@ object OnlineMatchRepository {
             players = players,
             myPlayerId = myPlayerId,
             chatEnabled = (map["chatEnabled"] as? Boolean) ?: true,
-            chatMessages = chatMessages
+            chatMessages = chatMessages,
+            isPublic = (map["isPublic"] as? Boolean)
+                ?: ((map["roomCode"] as? String).orEmpty().uppercase() in publicRoomCodes)
         )
     }
 

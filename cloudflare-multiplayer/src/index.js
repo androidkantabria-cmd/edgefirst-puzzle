@@ -302,6 +302,14 @@ export class PuzzleRoomDO extends DurableObject {
       if (!text) {
         return jsonResponse({ ok: false, error: "Mensaje vacío" }, 400);
       }
+      // Public matchmaking rooms (strangers): only preset quick phrases, never free text.
+      const PUBLIC_QUICK_PHRASES = [
+        "👋 ¡Hola!", "👍 ¡Bien hecho!", "😄 ¡Genial!", "🧩 Voy con los bordes",
+        "🎨 Busco el centro", "⏳ Un momento", "🙏 ¡Gracias!", "🏆 ¡Buena partida!",
+      ];
+      if (room.isPublic && !PUBLIC_QUICK_PHRASES.includes(text)) {
+        return jsonResponse({ ok: false, error: "En partidas públicas solo se permiten frases rápidas" }, 403);
+      }
       const now = Date.now();
       const senderId = String(body.senderId || "host").slice(0, 24);
       const senderName = String(body.senderName || "Jugador").trim().slice(0, 24) || "Jugador";

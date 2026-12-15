@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
@@ -11,8 +11,8 @@
     <meta name="description" content="EdgeFirst Puzzle Pro: +2.300 puzzles HD hasta 1.000 piezas, fotos personalizadas y sin anuncios.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="EdgeFirst Puzzle Pro">
-    <meta property="og:title" content="EdgeFirst Puzzle Pro — +2.300 Puzzles HD">
-    <meta property="og:description" content="Edición Pro sin anuncios: puzzles hasta 1.000 piezas, fotos propias, fondos exclusivos y pistas ilimitadas.">
+    <meta property="og:title" content="EdgeFirst Puzzle Pro � +2.300 Puzzles HD">
+    <meta property="og:description" content="Edici�n Pro sin anuncios: puzzles hasta 1.000 piezas, fotos propias, fondos exclusivos y pistas ilimitadas.">
     <meta property="og:image" content="https://edgefirst.es/og-preview.jpg">
     <meta property="og:image:secure_url" content="https://edgefirst.es/og-preview.jpg">
     <meta property="og:image:type" content="image/jpeg">
@@ -67,7 +67,7 @@
 </head>
 <body>
     <div id="loading">
-        <div id="loading-title" style="font-size: 1.3rem; font-weight: 700; color: #e8c078;">👑 Loading EdgeFirst Puzzle Pro...</div>
+        <div id="loading-title" style="font-size: 1.3rem; font-weight: 700; color: #e8c078;">?? Loading EdgeFirst Puzzle Pro...</div>
         <div id="loading-subtitle" style="font-size: 0.9rem; color: #94a3b8;">Initial load (~13 MB), just a moment</div>
         <button id="loading-retry" type="button" onclick="location.reload()">Retry</button>
     </div>
@@ -77,7 +77,7 @@
         const retryEl = document.getElementById('loading-retry');
         const showBootError = (msg) => {
             if (titleEl) {
-                titleEl.textContent = '⚠️ Could not start EdgeFirst Puzzle Pro';
+                titleEl.textContent = '?? Could not start EdgeFirst Puzzle Pro';
                 titleEl.style.color = '#fbbf24';
             }
             if (subEl) subEl.textContent = msg;
@@ -86,7 +86,7 @@
         if (typeof WebAssembly !== 'object' || typeof WebAssembly.instantiateStreaming !== 'function') {
             showBootError('Your browser does not support WebAssembly GC required for this edition. Please update Chrome, Edge, or Firefox.');
         } else {
-            import('./composeApp.mjs?v=38').catch((err) => {
+            import('./composeApp.mjs?v=39').catch((err) => {
                 console.error('EdgeFirst Puzzle Pro boot failed:', err);
                 const detail = err && err.message ? err.message : String(err);
                 showBootError('Failed to load WebAssembly module (' + detail + '). Try updating your browser or reloading.');
