@@ -1,22 +1,36 @@
 package com.example.puzzle
 
+import android.Manifest
 import android.app.UiModeManager
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -27,20 +41,28 @@ import com.example.puzzle.storage.GameSaveRepository
 import com.example.puzzle.storage.PlatformStorage
 import com.example.puzzle.ui.AgeCompliancePolicy
 import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
 import com.google.android.gms.ads.RequestConfiguration
 import com.google.android.gms.ads.interstitial.InterstitialAd
 import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.journeyapps.barcodescanner.ScanContract
+import com.journeyapps.barcodescanner.ScanOptions
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -55,16 +77,43 @@ class MainActivity : ComponentActivity() {
     private var pendingAdUnavailableCallback: ((String) -> Unit)? = null
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
     private var pendingAdTimeoutRunnable: Runnable? = null
+    private var rewardedAd: RewardedAd? = null
+    private var isLoadingRewardedAd = false
+    private var rewardedFailureStreak = 0
+    private var pendingShowRewardedUntilMs = 0L
+    private var pendingRewardedWatchedCallback: (() -> Unit)? = null
+    private var pendingRewardedUnavailableCallback: ((String) -> Unit)? = null
+    private var pendingRewardedTimeoutRunnable: Runnable? = null
     private var externalPairSignal by mutableIntStateOf(0)
     private var externalProSignal by mutableIntStateOf(0)
     private var isFullscreen by mutableStateOf(false)
     private var isPrivacyOptionsRequired by mutableStateOf(false)
     private var isMobileAdsInitialized = false
+    private var isMobileAdsReadyForBanner by mutableStateOf(false)
     private var currentAdsIsMinor: Boolean? = null
     private var consentSetupGeneration = 0
     private var isTvMode = false
     private var hasPlayServices = false
     private lateinit var playBilling: PlayBillingHelper
+    private var pendingQrResultCallback: ((String?) -> Unit)? = null
+
+    private val zxingQrLauncher = registerForActivityResult(ScanContract()) { result ->
+        val cb = pendingQrResultCallback
+        pendingQrResultCallback = null
+        cb?.invoke(result.contents?.takeIf { it.isNotBlank() })
+    }
+
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            launchZxingQrScan()
+        } else {
+            val cb = pendingQrResultCallback
+            pendingQrResultCallback = null
+            cb?.invoke(null)
+        }
+    }
 
     companion object {
         private val TEST_DEVICE_IDS = listOf(
@@ -81,6 +130,26 @@ class MainActivity : ComponentActivity() {
                 "ca-app-pub-3940256099942544/1033173712"
             } else {
                 "ca-app-pub-3288877800415312/4240113314"
+            }
+        }
+
+    private val rewardedUnitId: String
+        get() {
+            val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            return if (isDebuggable) {
+                "ca-app-pub-3940256099942544/5224354917"
+            } else {
+                BuildConfig.ADMOB_REWARDED_UNIT_ID
+            }
+        }
+
+    private val bannerUnitId: String
+        get() {
+            val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            return if (isDebuggable) {
+                "ca-app-pub-3940256099942544/9214589741"
+            } else {
+                BuildConfig.ADMOB_BANNER_UNIT_ID
             }
         }
 
@@ -170,19 +239,62 @@ class MainActivity : ComponentActivity() {
     private fun applySystemBarsFullscreen(fullscreen: Boolean) {
         isFullscreen = fullscreen
         runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val lp = window.attributes
+                lp.layoutInDisplayCutoutMode = if (fullscreen) {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                } else {
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                }
+                window.attributes = lp
+            }
             val controller = WindowCompat.getInsetsController(window, window.decorView)
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             if (fullscreen) {
                 controller.hide(WindowInsetsCompat.Type.systemBars())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.decorView.post {
+                        val w = window.decorView.width
+                        val h = window.decorView.height
+                        if (w > 0 && h > 0) {
+                            val edgePx = (28 * resources.displayMetrics.density).toInt()
+                            val bandH = (200 * resources.displayMetrics.density).toInt().coerceAtMost(h)
+                            val topY = ((h - bandH) / 2).coerceAtLeast(0)
+                            window.decorView.systemGestureExclusionRects = listOf(
+                                Rect(0, topY, edgePx, topY + bandH),
+                                Rect((w - edgePx).coerceAtLeast(0), topY, w, topY + bandH)
+                            )
+                        }
+                    }
+                }
             } else {
                 controller.show(WindowInsetsCompat.Type.systemBars())
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.decorView.systemGestureExclusionRects = emptyList()
+                }
             }
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && isFullscreen) {
+            applySystemBarsFullscreen(true)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!AppIntegrityGuard.isAuthentic(this)) {
+            Toast.makeText(
+                this,
+                "Please install official EdgeFirst Puzzle from Google Play.",
+                Toast.LENGTH_LONG
+            ).show()
+            finishAffinity()
+            return
+        }
         PlatformStorage.init(this)
         AndroidUrlContext.appContext = applicationContext
         installCrashReporter()
@@ -196,21 +308,24 @@ class MainActivity : ComponentActivity() {
             GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(this) == ConnectionResult.SUCCESS
         }.getOrDefault(false)
         AndroidQrHost.isTelevisionDevice = isTvMode
-        AndroidQrHost.launchScanner = if (hasPlayServices && !isTvMode) {
-            { onResult ->
-                runCatching {
-                    val options = GmsBarcodeScannerOptions.Builder()
-                        .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
-                        .enableAutoZoom()
-                        .build()
-                    GmsBarcodeScanning.getClient(this, options)
-                        .startScan()
-                        .addOnSuccessListener { barcode -> onResult(barcode.rawValue) }
-                        .addOnCanceledListener { onResult(null) }
-                        .addOnFailureListener { onResult(null) }
-                }.onFailure {
-                    onResult(null)
+        if (hasPlayServices && !isTvMode) {
+            runCatching {
+                val options = GmsBarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                    .enableAutoZoom()
+                    .build()
+                val scanner = GmsBarcodeScanning.getClient(this, options)
+                val moduleInstall = ModuleInstall.getClient(this)
+                moduleInstall.areModulesAvailable(scanner).addOnSuccessListener { resp ->
+                    if (!resp.areModulesAvailable()) {
+                        moduleInstall.installModules(ModuleInstallRequest.newBuilder().addApi(scanner).build())
+                    }
                 }
+            }
+        }
+        AndroidQrHost.launchScanner = if (!isTvMode) {
+            { onResult ->
+                startQrScanWithFallback(onResult)
             }
         } else {
             null
@@ -241,7 +356,8 @@ class MainActivity : ComponentActivity() {
                 LocalIsTvMode provides isTvMode,
                 LocalFullscreenController provides FullscreenController(
                     isFullscreen = isFullscreen,
-                    onToggle = { applySystemBarsFullscreen(!isFullscreen) }
+                    onToggle = { applySystemBarsFullscreen(!isFullscreen) },
+                    onSetFullscreen = { enabled -> applySystemBarsFullscreen(enabled) }
                 ),
                 LocalShowInterstitialAd provides { showInterstitialIfReady(waitIfLoading = false) },
                 LocalShowQrInterstitialAd provides { showInterstitialIfReady(waitIfLoading = true) },
@@ -251,6 +367,24 @@ class MainActivity : ComponentActivity() {
                         onWatched = onWatched,
                         onUnavailable = onUnavailable
                     )
+                },
+                LocalRewardedAdLauncher provides MobileAdUnlockLauncher { onWatched, onUnavailable ->
+                    showRewardedOrFallback(
+                        onWatched = onWatched,
+                        onUnavailable = onUnavailable
+                    )
+                },
+                LocalAndroidGalleryBanner provides if (!BuildConfig.FORCE_PRO_EDITION && hasPlayServices && !isTvMode && bannerUnitId.isNotBlank()) {
+                    {
+                        if (isMobileAdsReadyForBanner) {
+                            AdaptiveGalleryBannerAd(
+                                unitId = bannerUnitId,
+                                ageMinorKey = currentAdsIsMinor ?: true
+                            )
+                        }
+                    }
+                } else {
+                    null
                 },
                 LocalProStoreController provides ProStoreController(
                     priceLabel = playBilling.priceLabel,
@@ -304,7 +438,9 @@ class MainActivity : ComponentActivity() {
     private fun initializeMobileAdsIfNeeded() {
         if (isFinishing || isDestroyed || BuildConfig.FORCE_PRO_EDITION || !hasPlayServices || isTvMode) return
         if (isMobileAdsInitialized) {
+            isMobileAdsReadyForBanner = true
             loadInterstitialAd()
+            loadRewardedAd()
             return
         }
         isMobileAdsInitialized = true
@@ -312,11 +448,14 @@ class MainActivity : ComponentActivity() {
         runCatching {
             MobileAds.initialize(this) { status ->
                 if (isFinishing || isDestroyed) return@initialize
+                isMobileAdsReadyForBanner = true
                 recordAdStatus("MobileAds initialized: ${status.adapterStatusMap.keys}")
                 loadInterstitialAd()
+                loadRewardedAd()
             }
         }.onFailure {
             isMobileAdsInitialized = false
+            isMobileAdsReadyForBanner = false
             recordAdStatus("MobileAds skipped: ${it.message}")
         }
     }
@@ -328,8 +467,10 @@ class MainActivity : ComponentActivity() {
         }
         if (currentAdsIsMinor != null && currentAdsIsMinor != isMinor) {
             interstitialAd = null
+            rewardedAd = null
             clearPendingAdWait()
             adFailureStreak = 0
+            rewardedFailureStreak = 0
         }
         currentAdsIsMinor = isMinor
         applyAdMobRequestConfiguration(isMinor)
@@ -397,7 +538,79 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun startQrScanWithFallback(onResult: (String?) -> Unit) {
+        if (isFinishing || isDestroyed || isTvMode) {
+            onResult(null)
+            return
+        }
+        if (!hasPlayServices) {
+            ensureCameraAndLaunchZxing(onResult)
+            return
+        }
+        runCatching {
+            val options = GmsBarcodeScannerOptions.Builder()
+                .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+                .enableAutoZoom()
+                .build()
+            val scanner = GmsBarcodeScanning.getClient(this, options)
+            val moduleInstall = ModuleInstall.getClient(this)
+            moduleInstall.areModulesAvailable(scanner)
+                .addOnSuccessListener { resp ->
+                    if (isFinishing || isDestroyed) return@addOnSuccessListener
+                    if (resp.areModulesAvailable()) {
+                        scanner.startScan()
+                            .addOnSuccessListener { barcode -> onResult(barcode.rawValue) }
+                            .addOnCanceledListener { onResult(null) }
+                            .addOnFailureListener {
+                                ensureCameraAndLaunchZxing(onResult)
+                            }
+                    } else {
+                        runCatching {
+                            moduleInstall.installModules(ModuleInstallRequest.newBuilder().addApi(scanner).build())
+                        }
+                        ensureCameraAndLaunchZxing(onResult)
+                    }
+                }
+                .addOnFailureListener {
+                    ensureCameraAndLaunchZxing(onResult)
+                }
+        }.onFailure {
+            ensureCameraAndLaunchZxing(onResult)
+        }
+    }
+
+    private fun ensureCameraAndLaunchZxing(onResult: (String?) -> Unit) {
+        if (isFinishing || isDestroyed) {
+            onResult(null)
+            return
+        }
+        pendingQrResultCallback = onResult
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            launchZxingQrScan()
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    private fun launchZxingQrScan() {
+        runCatching {
+            val options = ScanOptions().apply {
+                setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                setPrompt("Apunta al código QR del PC")
+                setBeepEnabled(false)
+                setOrientationLocked(false)
+            }
+            zxingQrLauncher.launch(options)
+        }.onFailure {
+            val cb = pendingQrResultCallback
+            pendingQrResultCallback = null
+            cb?.invoke(null)
+        }
+    }
+
     override fun onDestroy() {
+        pendingQrResultCallback = null
         clearPendingAdWait()
         mainHandler.removeCallbacksAndMessages(null)
         if (::playBilling.isInitialized) {
@@ -511,6 +724,153 @@ class MainActivity : ComponentActivity() {
         pendingAdTimeoutRunnable = null
         pendingAdWatchedCallback = null
         pendingAdUnavailableCallback = null
+        pendingShowRewardedUntilMs = 0L
+        pendingRewardedTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingRewardedTimeoutRunnable = null
+        pendingRewardedWatchedCallback = null
+        pendingRewardedUnavailableCallback = null
+    }
+
+    private fun loadRewardedAd() {
+        val unitId = rewardedUnitId
+        if (
+            unitId.isBlank() ||
+            isFinishing ||
+            isDestroyed ||
+            BuildConfig.FORCE_PRO_EDITION ||
+            !hasPlayServices ||
+            isTvMode ||
+            !isMobileAdsInitialized ||
+            currentAdsIsMinor == null ||
+            isLoadingRewardedAd ||
+            rewardedAd != null
+        ) return
+        isLoadingRewardedAd = true
+        recordAdStatus("Loading rewarded $unitId")
+        val adRequest = AdRequest.Builder().build()
+        runCatching {
+            RewardedAd.load(
+                this,
+                unitId,
+                adRequest,
+                object : RewardedAdLoadCallback() {
+                    override fun onAdLoaded(ad: RewardedAd) {
+                        Log.i("MuseoAds", "Rewarded loaded ($unitId)")
+                        recordAdStatus("Rewarded onAdLoaded")
+                        rewardedFailureStreak = 0
+                        rewardedAd = ad
+                        isLoadingRewardedAd = false
+                        if (pendingShowRewardedUntilMs > System.currentTimeMillis()) {
+                            pendingShowRewardedUntilMs = 0L
+                            pendingRewardedTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+                            pendingRewardedTimeoutRunnable = null
+                            val watched = pendingRewardedWatchedCallback
+                            val unavailable = pendingRewardedUnavailableCallback
+                            pendingRewardedWatchedCallback = null
+                            pendingRewardedUnavailableCallback = null
+                            if (watched != null) {
+                                showRewardedOrFallback(onWatched = watched, onUnavailable = unavailable)
+                            }
+                        }
+                    }
+
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        Log.w("MuseoAds", "Rewarded failed: ${error.code} ${error.message}")
+                        recordAdStatus("Rewarded failed code=${error.code} msg=${error.message}")
+                        rewardedAd = null
+                        isLoadingRewardedAd = false
+                        rewardedFailureStreak++
+                        if (pendingShowRewardedUntilMs > 0L) {
+                            pendingShowRewardedUntilMs = 0L
+                            pendingRewardedTimeoutRunnable?.let { mainHandler.removeCallbacks(it) }
+                            pendingRewardedTimeoutRunnable = null
+                            val watched = pendingRewardedWatchedCallback
+                            val unavailable = pendingRewardedUnavailableCallback
+                            pendingRewardedWatchedCallback = null
+                            pendingRewardedUnavailableCallback = null
+                            if (watched != null) {
+                                showInterstitialIfReady(waitIfLoading = true, onWatched = watched, onUnavailable = unavailable)
+                            }
+                        }
+                        if (rewardedFailureStreak <= 6) {
+                            val delayMs = (5_000L shl (rewardedFailureStreak - 1).coerceAtMost(4)).coerceAtMost(90_000L)
+                            mainHandler.postDelayed({ loadRewardedAd() }, delayMs)
+                        }
+                    }
+                }
+            )
+        }.onFailure {
+            isLoadingRewardedAd = false
+            recordAdStatus("RewardedAd.load threw: ${it.message}")
+        }
+    }
+
+    private fun showRewardedOrFallback(
+        onWatched: () -> Unit,
+        onUnavailable: ((String) -> Unit)? = null
+    ) {
+        if (BuildConfig.FORCE_PRO_EDITION) {
+            onWatched()
+            return
+        }
+        if (!hasPlayServices || isTvMode || isFinishing || isDestroyed) {
+            onUnavailable?.invoke("Anuncios no disponibles en este dispositivo.")
+            return
+        }
+        val unitId = rewardedUnitId
+        if (unitId.isBlank()) {
+            showInterstitialIfReady(waitIfLoading = true, onWatched = onWatched, onUnavailable = onUnavailable)
+            return
+        }
+        val rAd = rewardedAd
+        if (rAd == null) {
+            rewardedFailureStreak = 0
+            clearPendingAdWait()
+            pendingShowRewardedUntilMs = System.currentTimeMillis() + 8_000L
+            pendingRewardedWatchedCallback = onWatched
+            pendingRewardedUnavailableCallback = onUnavailable
+            val timeout = Runnable {
+                if (pendingShowRewardedUntilMs > 0L) {
+                    val watched = pendingRewardedWatchedCallback
+                    val unavail = pendingRewardedUnavailableCallback
+                    clearPendingAdWait()
+                    if (watched != null) {
+                        showInterstitialIfReady(waitIfLoading = true, onWatched = watched, onUnavailable = unavail)
+                    }
+                }
+            }
+            pendingRewardedTimeoutRunnable = timeout
+            mainHandler.postDelayed(timeout, 8_200L)
+            loadRewardedAd()
+            return
+        }
+        clearPendingAdWait()
+        var earnedReward = false
+        rAd.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdShowedFullScreenContent() {
+                rewardedAd = null
+                loadRewardedAd()
+            }
+
+            override fun onAdDismissedFullScreenContent() {
+                rewardedAd = null
+                if (earnedReward) {
+                    onWatched()
+                } else {
+                    onUnavailable?.invoke("Completa el vídeo hasta el final para recibir la recompensa.")
+                }
+                loadRewardedAd()
+            }
+
+            override fun onAdFailedToShowFullScreenContent(adError: com.google.android.gms.ads.AdError) {
+                rewardedAd = null
+                showInterstitialIfReady(waitIfLoading = true, onWatched = onWatched, onUnavailable = onUnavailable)
+                loadRewardedAd()
+            }
+        }
+        rAd.show(this) {
+            earnedReward = true
+        }
     }
 
     private fun showInterstitialIfReady(
@@ -579,5 +939,28 @@ class MainActivity : ComponentActivity() {
             }
         }
         ad.show(this)
+    }
+
+    @Composable
+    private fun AdaptiveGalleryBannerAd(unitId: String, ageMinorKey: Boolean) {
+        val context = LocalContext.current
+        val widthDp = LocalConfiguration.current.screenWidthDp.coerceAtLeast(320)
+        val adView = remember(unitId, widthDp, ageMinorKey) {
+            AdView(context).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+                adUnitId = unitId
+                setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp))
+                loadAd(AdRequest.Builder().build())
+            }
+        }
+        DisposableEffect(adView) {
+            onDispose {
+                adView.destroy()
+            }
+        }
+        AndroidView(factory = { adView })
     }
 }

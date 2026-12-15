@@ -114,7 +114,8 @@ private val EdgeFirstColorScheme = darkColorScheme(
 
 data class FullscreenController(
     val isFullscreen: Boolean,
-    val onToggle: () -> Unit
+    val onToggle: () -> Unit,
+    val onSetFullscreen: (Boolean) -> Unit = { target -> if (target != isFullscreen) onToggle() }
 )
 
 data class ProStoreController(
@@ -143,6 +144,8 @@ val LocalIsTvMode = compositionLocalOf { false }
 val LocalShowInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
 val LocalShowQrInterstitialAd = compositionLocalOf<(() -> Unit)?> { null }
 val LocalMobileAdUnlockLauncher = compositionLocalOf<MobileAdUnlockLauncher?> { null }
+val LocalRewardedAdLauncher = compositionLocalOf<MobileAdUnlockLauncher?> { null }
+val LocalAndroidGalleryBanner = compositionLocalOf<(@Composable () -> Unit)?> { null }
 val LocalDesktopGalleryBanner = compositionLocalOf<(@Composable (isPro: Boolean, onOpenQr: () -> Unit, onOpenPro: () -> Unit, onGrantHints: (Int) -> Unit) -> Unit)?> { null }
 val LocalAdPrivacyController = compositionLocalOf<AdPrivacyController?> { null }
 val LocalIsMinorSafeMode = compositionLocalOf { true }

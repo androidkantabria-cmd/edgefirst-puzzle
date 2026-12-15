@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -135,9 +136,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.puzzle.LocalAdPrivacyController
+import com.example.puzzle.LocalAndroidGalleryBanner
 import com.example.puzzle.LocalDesktopGalleryBanner
 import com.example.puzzle.LocalIsMinorSafeMode
+import com.example.puzzle.LocalMobileAdUnlockLauncher
 import com.example.puzzle.LocalProStoreController
+import com.example.puzzle.LocalRewardedAdLauncher
 import com.example.puzzle.data.BugReportRepository
 import com.example.puzzle.data.CustomPhotoStore
 import com.example.puzzle.data.DailyChallengeInfo
@@ -520,12 +524,24 @@ fun GalleryScreen(
             },
         bottomBar = {
             if (!isPro) {
-                LocalDesktopGalleryBanner.current?.invoke(
-                    isPro,
-                    { requestQrLinkDialog() },
-                    { requestProDialog() },
-                    onGrantHints
-                )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    LocalDesktopGalleryBanner.current?.invoke(
+                        isPro,
+                        { requestQrLinkDialog() },
+                        { requestProDialog() },
+                        onGrantHints
+                    )
+                    LocalAndroidGalleryBanner.current?.let { renderBanner ->
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                        ) {
+                            renderBanner()
+                        }
+                    }
+                }
             }
         }
     ) { innerPadding ->
@@ -710,18 +726,35 @@ fun GalleryScreen(
                                     fontWeight = FontWeight.ExtraBold,
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
-                                ) {
-                                    Text(
-                                        text = "${filteredCollections.size} HD",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                    )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (completedIds.isNotEmpty()) {
+                                        Surface(
+                                            color = Color(0xFF10B981).copy(alpha = 0.16f),
+                                            shape = RoundedCornerShape(12.dp),
+                                            border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.35f))
+                                        ) {
+                                            Text(
+                                                text = "🏆 ${completedIds.size}",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = Color(0xFF34D399),
+                                                fontWeight = FontWeight.Bold,
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f))
+                                    ) {
+                                        Text(
+                                            text = "${filteredCollections.size} HD",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
                                 }
                             }
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2648,6 +2681,7 @@ private fun PuzzleSetupDialog(
     val scope = rememberCoroutineScope()
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
+    val rewardedLauncher = LocalRewardedAdLauncher.current ?: LocalMobileAdUnlockLauncher.current
 
     val isKidsPuzzle = remember(painting.id, painting.style, painting.museum) {
         painting.id.startsWith("kids_") || painting.style.contains("3+") || painting.museum.contains("3+")
@@ -2655,6 +2689,10 @@ private fun PuzzleSetupDialog(
     var selectedDifficulty by remember(painting.id, isKidsPuzzle) {
         mutableStateOf(if (isKidsPuzzle) DefaultDifficulties[0] else DefaultDifficulties[3])
     }
+    var trialUnlockedDiffId by remember(painting.id) { mutableStateOf<String?>(null) }
+    var trialPendingDiff by remember(painting.id) { mutableStateOf<DifficultyLevel?>(null) }
+    var trialAdBusy by remember(painting.id) { mutableStateOf(false) }
+    var trialAdError by remember(painting.id) { mutableStateOf<String?>(null) }
     var selectedTheme by remember { mutableStateOf(DefaultBoardThemes[0]) }
     var selectedCutStyle by remember { mutableStateOf(CutStyle.CLASSIC) }
     var showGhost by remember(painting.id, isKidsPuzzle) { mutableStateOf(true) }
@@ -2712,11 +2750,21 @@ private fun PuzzleSetupDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     DefaultDifficulties.forEach { diff ->
-                        val locked = diff.isProOnly && !isPro
+                        val locked = diff.isProOnly && !isPro && trialUnlockedDiffId != diff.id
                         FilterChip(
                             selected = diff.id == selectedDifficulty.id,
                             onClick = {
-                                if (locked) onRequestPro() else selectedDifficulty = diff
+                                if (locked) {
+                                    if (rewardedLauncher != null) {
+                                        trialPendingDiff = diff
+                                        trialAdError = null
+                                    } else {
+                                        onRequestPro()
+                                    }
+                                } else {
+                                    trialPendingDiff = null
+                                    selectedDifficulty = diff
+                                }
                             },
                             leadingIcon = if (locked) {
                                 {
@@ -2729,6 +2777,87 @@ private fun PuzzleSetupDialog(
                             } else null,
                             label = { Text(diff.label) }
                         )
+                    }
+                }
+
+                trialPendingDiff?.let { targetDiff ->
+                    val isEs = LocalAppLanguage.current == AppLanguage.ES
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = if (isEs) {
+                                    "Probar ${targetDiff.label} gratis (1 partida)"
+                                } else {
+                                    "Try ${targetDiff.label} free (1 game)"
+                                },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = if (isEs) {
+                                    "Desbloquea este tablero de ${targetDiff.label} para esta partida viendo 1 vídeo breve, o pasa a Pro para siempre."
+                                } else {
+                                    "Unlock this ${targetDiff.label} board for one game by watching 1 short video, or upgrade to Pro forever."
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            trialAdError?.let { err ->
+                                Text(
+                                    text = err,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    enabled = !trialAdBusy,
+                                    onClick = {
+                                        val launcher = rewardedLauncher ?: return@Button
+                                        trialAdBusy = true
+                                        trialAdError = null
+                                        launcher.showAd(
+                                            {
+                                                trialAdBusy = false
+                                                trialUnlockedDiffId = targetDiff.id
+                                                selectedDifficulty = targetDiff
+                                                trialPendingDiff = null
+                                            },
+                                            { err ->
+                                                trialAdBusy = false
+                                                trialAdError = err
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        if (trialAdBusy) {
+                                            if (isEs) "Cargando..." else "Loading..."
+                                        } else {
+                                            if (isEs) "Ver vídeo" else "Watch video"
+                                        }
+                                    )
+                                }
+                                OutlinedButton(
+                                    enabled = !trialAdBusy,
+                                    onClick = {
+                                        trialPendingDiff = null
+                                        onRequestPro()
+                                    }
+                                ) {
+                                    Text(if (isEs) "Ir a Pro" else "Go Pro")
+                                }
+                            }
+                        }
                     }
                 }
 

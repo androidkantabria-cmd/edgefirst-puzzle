@@ -140,6 +140,8 @@ import androidx.compose.ui.unit.sp
 import com.example.puzzle.LocalFullscreenController
 import com.example.puzzle.LocalIsMinorSafeMode
 import com.example.puzzle.LocalIsTvMode
+import com.example.puzzle.LocalMobileAdUnlockLauncher
+import com.example.puzzle.LocalRewardedAdLauncher
 import com.example.puzzle.LocalShowInterstitialAd
 import com.example.puzzle.LocalShowQrInterstitialAd
 import com.example.puzzle.audio.PlatformSound
@@ -156,6 +158,8 @@ import com.example.puzzle.data.OnlineMatchRepository
 import com.example.puzzle.data.OnlineRoomState
 import com.example.puzzle.engine.JigsawPathGenerator
 import com.example.puzzle.engine.PuzzleEngine
+import com.example.puzzle.i18n.AppLanguage
+import com.example.puzzle.i18n.LocalAppLanguage
 import com.example.puzzle.i18n.LocalAppStrings
 import com.example.puzzle.model.BoardTheme
 import com.example.puzzle.model.CutStyle
@@ -457,6 +461,9 @@ fun PuzzleGameScreen(
     }
 
     var showHintProPrompt by remember { mutableStateOf(false) }
+    var hintAdBusy by remember { mutableStateOf(false) }
+    var hintAdError by remember { mutableStateOf<String?>(null) }
+    val rewardedHintLauncher = LocalRewardedAdLauncher.current ?: LocalMobileAdUnlockLauncher.current
 
     var elapsedSeconds by remember(painting.id, difficulty.id, initialPieces) {
         mutableIntStateOf(initialElapsedSeconds)
@@ -760,30 +767,40 @@ fun PuzzleGameScreen(
     var lastOrientationLandscape by remember { mutableStateOf<Boolean?>(null) }
     var lastViewportSize by remember { mutableStateOf(IntSize.Zero) }
 
+    val density = LocalDensity.current
+
     fun fitBoardToViewport(size: IntSize) {
         if (size.width <= 0 || size.height <= 0) return
         val isLandscape = size.width > size.height
+        val padX = with(density) { (if (isLandscape) 24.dp else 16.dp).toPx() }
+            .coerceIn(24f, size.width * 0.10f)
+        val padTop = with(density) { (if (isLandscape) 28.dp else 32.dp).toPx() }
+            .coerceIn(36f, size.height * 0.14f)
+        val padBottom = with(density) { (if (isLandscape) 22.dp else 24.dp).toPx() }
+            .coerceIn(24f, size.height * 0.12f)
+        val usableW = (size.width.toFloat() - padX * 2f).coerceAtLeast(120f)
+        val usableH = (size.height.toFloat() - padTop - padBottom).coerceAtLeast(120f)
         if (isLandscape) {
-            val scaleY = (size.height.toFloat() / boardHeight).coerceIn(0.20f, 4.5f)
+            val scaleY = (usableH / boardHeight).coerceIn(0.20f, 4.5f)
             val naturalW = boardWidth * scaleY
-            if (naturalW <= size.width.toFloat()) {
+            if (naturalW <= usableW) {
                 zoom = scaleY
-                boardStretchX = (size.width.toFloat() / naturalW).coerceIn(1f, 1.50f)
+                boardStretchX = (usableW / naturalW).coerceIn(1f, 1.40f)
             } else {
-                zoom = min(size.width.toFloat() / boardWidth, size.height.toFloat() / boardHeight)
+                zoom = min(usableW / boardWidth, usableH / boardHeight)
                     .coerceIn(0.20f, 4.5f)
                 boardStretchX = 1f
             }
         } else {
             boardStretchX = 1f
-            zoom = min(size.width.toFloat() / boardWidth, size.height.toFloat() / boardHeight)
+            zoom = min(usableW / boardWidth, usableH / boardHeight)
                 .coerceIn(0.20f, 4.5f)
         }
         val activeZoomX = zoom * boardStretchX
         val activeZoomY = zoom
         panOffset = Offset(
-            (size.width - boardWidth * activeZoomX) / 2f,
-            (size.height - boardHeight * activeZoomY) / 2f
+            padX + (usableW - boardWidth * activeZoomX) / 2f,
+            padTop + (usableH - boardHeight * activeZoomY) / 2f
         )
     }
 
@@ -984,8 +1001,9 @@ fun PuzzleGameScreen(
     fun triggerHintOrPrompt() {
         if (onConsumeHint()) {
             applyHint()
-            if (!isPro) showBlockingAd?.invoke()
         } else {
+            hintAdBusy = false
+            hintAdError = null
             showHintProPrompt = true
         }
     }
@@ -1013,6 +1031,21 @@ fun PuzzleGameScreen(
 
     val isTvMode = LocalIsTvMode.current
     val fullscreenController = LocalFullscreenController.current
+    androidx.compose.runtime.DisposableEffect(isTvMode) {
+        if (PlatformQrBridge.deviceRole == "mobile" && !isTvMode) {
+            fullscreenController?.onSetFullscreen?.invoke(true)
+        }
+        onDispose {
+            if (PlatformQrBridge.deviceRole == "mobile" && !isTvMode) {
+                fullscreenController?.onSetFullscreen?.invoke(false)
+            }
+        }
+    }
+    LaunchedEffect(fullscreenController?.isFullscreen) {
+        if (canvasSize.width > 0 && canvasSize.height > 0 && !userCustomizedView) {
+            fitBoardToViewport(canvasSize)
+        }
+    }
     var tvGrabbedPiece by remember(painting.id, difficulty.id) { mutableStateOf(false) }
 
     BoxWithConstraints(
@@ -1384,6 +1417,7 @@ fun PuzzleGameScreen(
         }
         LaunchedEffect(barsVisible) {
             if (!barsVisible) {
+                showRoomChat = false
                 menuBarBounds = null
                 dockBounds = null
                 openTrayBounds = null
@@ -2775,7 +2809,7 @@ fun PuzzleGameScreen(
                 }
             }
 
-            liveOnlineRoom?.let { room ->
+            if (barsVisible) liveOnlineRoom?.let { room ->
                 val opp = room.opponent
                 val winnerText = when {
                     room.winner == "coop" -> "🤝 ¡Puzzle completado en equipo!"
@@ -3527,39 +3561,87 @@ fun PuzzleGameScreen(
     }
 
     if (showHintProPrompt) {
+        val isEs = LocalAppLanguage.current == AppLanguage.ES
+        val canWatchForHints = rewardedHintLauncher != null || showBlockingAd != null
         AlertDialog(
-            onDismissRequest = { showHintProPrompt = false },
-            title = { Text("Sin pistas disponibles") },
-            text = {
-                Text(
-                    if (showBlockingAd != null) {
-                        "Has usado tus 3 pistas gratuitas. Mira un anuncio para recargar 3 pistas más (en modo Free cada pista muestra anuncio) o pásate a Pro para pistas ilimitadas."
-                    } else {
-                        "Has usado tus pistas gratuitas de la versión Free. En la versión Pro tienes pistas ilimitadas."
-                    }
-                )
+            onDismissRequest = {
+                if (!hintAdBusy) showHintProPrompt = false
             },
-            confirmButton = {
-                if (showBlockingAd != null) {
-                    Button(
-                        onClick = {
-                            showHintProPrompt = false
-                            showBlockingAd.invoke()
-                            onGrantHints(3)
+            title = { Text(if (isEs) "Sin pistas disponibles" else "Out of hints") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (canWatchForHints) {
+                            if (isEs) {
+                                "Has usado tus 3 pistas gratuitas. Mira un vídeo breve para recargar +3 pistas gratis (sin interrumpir tu partida) o pásate a Pro para pistas ilimitadas."
+                            } else {
+                                "You used your 3 free hints. Watch a short video to recharge +3 free hints, or upgrade to Pro for unlimited hints."
+                            }
+                        } else {
+                            if (isEs) {
+                                "Has usado tus pistas gratuitas de la versión Free. En la versión Pro tienes pistas ilimitadas."
+                            } else {
+                                "You used your free hints. Upgrade to Pro for unlimited hints."
+                            }
                         }
-                    ) {
-                        Text("Ver anuncio (+3 pistas)")
-                    }
-                } else {
-                    Button(onClick = { showHintProPrompt = false }) {
-                        Text("Entendido")
+                    )
+                    hintAdError?.let { err ->
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             },
-            dismissButton = if (showBlockingAd != null) {
+            confirmButton = {
+                if (canWatchForHints) {
+                    Button(
+                        enabled = !hintAdBusy,
+                        onClick = {
+                            val launcher = rewardedHintLauncher
+                            if (launcher != null) {
+                                hintAdBusy = true
+                                hintAdError = null
+                                launcher.showAd(
+                                    {
+                                        hintAdBusy = false
+                                        showHintProPrompt = false
+                                        onGrantHints(3)
+                                    },
+                                    { err ->
+                                        hintAdBusy = false
+                                        hintAdError = err
+                                    }
+                                )
+                            } else {
+                                showHintProPrompt = false
+                                showBlockingAd?.invoke()
+                                onGrantHints(3)
+                            }
+                        }
+                    ) {
+                        Text(
+                            if (hintAdBusy) {
+                                if (isEs) "Cargando vídeo..." else "Loading video..."
+                            } else {
+                                if (isEs) "Ver vídeo (+3 pistas)" else "Watch video (+3 hints)"
+                            }
+                        )
+                    }
+                } else {
+                    Button(onClick = { showHintProPrompt = false }) {
+                        Text(if (isEs) "Entendido" else "OK")
+                    }
+                }
+            },
+            dismissButton = if (canWatchForHints) {
                 {
-                    TextButton(onClick = { showHintProPrompt = false }) {
-                        Text("Cerrar")
+                    TextButton(
+                        enabled = !hintAdBusy,
+                        onClick = { showHintProPrompt = false }
+                    ) {
+                        Text(if (isEs) "Cerrar" else "Close")
                     }
                 }
             } else {

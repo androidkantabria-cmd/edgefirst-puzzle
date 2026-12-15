@@ -63,9 +63,13 @@ android {
     buildTypes {
         debug {
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"ca-app-pub-3940256099942544/5224354917\"")
+            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
         }
         release {
             manifestPlaceholders["admobAppId"] = "ca-app-pub-3288877800415312~2010243631"
+            buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"ca-app-pub-3288877800415312/9411832330\"")
+            buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3288877800415312/8699038972\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -90,6 +94,7 @@ dependencies {
     implementation("com.google.android.gms:play-services-ads:25.5.0")
     implementation("com.google.android.ump:user-messaging-platform:4.0.0")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.android.billingclient:billing-ktx:7.1.1")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)

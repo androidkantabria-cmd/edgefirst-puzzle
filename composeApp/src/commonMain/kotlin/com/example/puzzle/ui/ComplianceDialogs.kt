@@ -1,25 +1,27 @@
 package com.example.puzzle.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,8 +36,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.puzzle.i18n.AppLanguage
 import com.example.puzzle.i18n.LocalAppLanguage
@@ -120,27 +124,12 @@ object AgeCompliancePolicy {
         rawInput.trim().toIntOrNull() == challenge.expectedAnswer
 }
 
-private data class BirthDecadeOption(
-    val id: String,
-    val label: String,
-    val years: List<Int>
-)
-
-private val birthDecadeOptions = listOf(
-    BirthDecadeOption("2020s", "2020 – 2026", (2026 downTo 2020).toList()),
-    BirthDecadeOption("2010s", "2010 – 2019", (2019 downTo 2010).toList()),
-    BirthDecadeOption("2000s", "2000 – 2009", (2009 downTo 2000).toList()),
-    BirthDecadeOption("1990s", "1990 – 1999", (1999 downTo 1990).toList()),
-    BirthDecadeOption("1980s", "1980 – 1989", (1989 downTo 1980).toList()),
-    BirthDecadeOption("1970s", "1970 – 1979", (1979 downTo 1970).toList()),
-    BirthDecadeOption("1960s", "1960 – 1969", (1969 downTo 1960).toList()),
-    BirthDecadeOption("older", "< 1960", (1959 downTo 1940).toList())
-)
+private val selectableBirthYears = (2023 downTo 1940).toList()
 
 /**
- * Neutral Age Screen with no pre-selected adult default and neutral wording.
+ * Neutral Age Screen with one single scrollable list of birth years
+ * (no pre-selected adult default and no multi-step decade sub-menus).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NeutralAgeGateDialog(
     initialBirthYear: Int? = null,
@@ -149,18 +138,15 @@ fun NeutralAgeGateDialog(
     onConfirmBirthYear: (Int) -> Unit
 ) {
     val isEs = LocalAppLanguage.current == AppLanguage.ES
-    var yearInput by remember(initialBirthYear) {
-        mutableStateOf(initialBirthYear?.toString().orEmpty())
+    var selectedYear by remember(initialBirthYear) {
+        mutableStateOf(initialBirthYear?.takeIf { AgeCompliancePolicy.isValidBirthYear(it) })
     }
-    var selectedDecadeId by remember(initialBirthYear) {
-        mutableStateOf(
-            initialBirthYear?.let { yr ->
-                birthDecadeOptions.firstOrNull { yr in it.years }?.id
-            }
-        )
+    val initialScrollIndex = remember(initialBirthYear) {
+        val idx = initialBirthYear?.let { selectableBirthYears.indexOf(it) } ?: -1
+        if (idx >= 3) idx - 3 else 0
     }
-    val parsedYear = yearInput.trim().toIntOrNull()
-    val isValid = AgeCompliancePolicy.isValidBirthYear(parsedYear)
+    val gridState = rememberLazyGridState(initialFirstVisibleItemIndex = initialScrollIndex)
+    val isValid = AgeCompliancePolicy.isValidBirthYear(selectedYear)
 
     AlertDialog(
         onDismissRequest = {
@@ -183,71 +169,72 @@ fun NeutralAgeGateDialog(
             }
         },
         text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = if (isEs) {
-                        "Indica tu año de nacimiento para adaptar la privacidad, el chat online y los anuncios adecuados para cada edad."
+                        "Selecciona tu año de nacimiento para adaptar la privacidad, el chat online y los anuncios:"
                     } else {
-                        "Select your birth year to tailor privacy settings, online chat, and age-appropriate experience."
+                        "Select your birth year to tailor privacy settings, online chat, and ads:"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                OutlinedTextField(
-                    value = yearInput,
-                    onValueChange = { raw ->
-                        val digits = raw.filter { it.isDigit() }.take(4)
-                        yearInput = digits
-                        val yr = digits.toIntOrNull()
-                        if (yr != null) {
-                            selectedDecadeId = birthDecadeOptions.firstOrNull { yr in it.years }?.id
-                        }
-                    },
-                    label = {
-                        Text(if (isEs) "Año (ej. 1995 o 2016)" else "Year (e.g. 1995 or 2016)")
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
-                )
-
-                Text(
-                    text = if (isEs) "O elige un tramo:" else "Or pick a range:",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    birthDecadeOptions.forEach { decade ->
-                        FilterChip(
-                            selected = selectedDecadeId == decade.id,
-                            onClick = { selectedDecadeId = decade.id },
-                            label = { Text(decade.label) }
-                        )
-                    }
-                }
-
-                val activeDecade = birthDecadeOptions.firstOrNull { it.id == selectedDecadeId }
-                if (activeDecade != null) {
-                    FlowRow(
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
+                        state = gridState,
+                        contentPadding = PaddingValues(8.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(250.dp)
                     ) {
-                        activeDecade.years.forEach { yr ->
-                            FilterChip(
-                                selected = parsedYear == yr,
-                                onClick = { yearInput = yr.toString() },
-                                label = { Text(yr.toString()) }
-                            )
+                        items(selectableBirthYears, key = { it }) { yr ->
+                            val isSelected = selectedYear == yr
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
+                                border = BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outlineVariant
+                                    }
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { selectedYear = yr }
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
+                                ) {
+                                    Text(
+                                        text = yr.toString(),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -257,11 +244,17 @@ fun NeutralAgeGateDialog(
             Button(
                 enabled = isValid,
                 onClick = {
-                    val yr = parsedYear ?: return@Button
+                    val yr = selectedYear ?: return@Button
                     onConfirmBirthYear(yr)
                 }
             ) {
-                Text(if (isEs) "Continuar" else "Continue")
+                Text(
+                    if (isEs) {
+                        if (selectedYear != null) "Continuar ($selectedYear)" else "Continuar"
+                    } else {
+                        if (selectedYear != null) "Continue ($selectedYear)" else "Continue"
+                    }
+                )
             }
         },
         dismissButton = if (allowDismiss) {
