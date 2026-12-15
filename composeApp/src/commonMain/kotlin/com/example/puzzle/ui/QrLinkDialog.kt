@@ -312,6 +312,19 @@ fun QrLinkDialog(
         }
     }
 
+    fun triggerCameraScan() {
+        errorMsg = null
+        PlatformQrBridge.launchQrScanner { scanned ->
+            if (!scanned.isNullOrBlank()) {
+                val parsed = DeviceSyncRepository.extractPairCodeFromInput(scanned) ?: scanned
+                codeInput = parsed
+                syncWithCode(parsed)
+            } else {
+                errorMsg = "Escaneo cancelado o sin código QR."
+            }
+        }
+    }
+
     LaunchedEffect(modeTab, activeSession?.pairCode) {
         if (modeTab == 0 && activeSession == null) {
             createNewSession()
@@ -375,7 +388,16 @@ fun QrLinkDialog(
                             Spacer(Modifier.width(4.dp))
                             Text("Mi QR", fontSize = 12.sp, softWrap = false, maxLines = 1)
                         }
-                        Button(onClick = { modeTab = 1 }, contentPadding = tabPadding, modifier = Modifier.weight(1f)) {
+                        Button(
+                            onClick = {
+                                modeTab = 1
+                                if (PlatformQrBridge.canScanQrWithCamera) {
+                                    triggerCameraScan()
+                                }
+                            },
+                            contentPadding = tabPadding,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
                             Text("Escanear", fontSize = 12.sp, softWrap = false, maxLines = 1)
@@ -446,17 +468,7 @@ fun QrLinkDialog(
                 } else {
                     if (PlatformQrBridge.canScanQrWithCamera) {
                         Button(
-                            onClick = {
-                                PlatformQrBridge.launchQrScanner { scanned ->
-                                    if (!scanned.isNullOrBlank()) {
-                                        val parsed = DeviceSyncRepository.extractPairCodeFromInput(scanned) ?: scanned
-                                        codeInput = parsed
-                                        syncWithCode(parsed)
-                                    } else {
-                                        errorMsg = "Escaneo cancelado o sin código QR."
-                                    }
-                                }
-                            },
+                            onClick = { triggerCameraScan() },
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))

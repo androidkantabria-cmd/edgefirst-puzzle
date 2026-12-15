@@ -2,7 +2,6 @@
 -renamesourcefileattribute SourceFile
 -keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
 -allowaccessmodification
--repackageclasses 'o'
 
 # Strip debug/verbose logs in release while preserving i/w/e diagnostics
 -assumenosideeffects class android.util.Log {
@@ -42,10 +41,9 @@
 -dontwarn com.google.android.ump.**
 
 # MLKit Code Scanner & ModuleInstall & ZXing camera fallback
--keep class com.google.mlkit.vision.codescanner.** { *; }
--keep class com.google.mlkit.vision.barcode.** { *; }
--keep class com.google.mlkit.common.** { *; }
+-keep class com.google.mlkit.** { *; }
 -keep class com.google.android.gms.common.moduleinstall.** { *; }
+-keep class com.google.android.gms.tasks.** { *; }
 -keep class com.journeyapps.barcodescanner.** { *; }
 -keep class com.google.zxing.** { *; }
 -dontwarn com.google.mlkit.**
