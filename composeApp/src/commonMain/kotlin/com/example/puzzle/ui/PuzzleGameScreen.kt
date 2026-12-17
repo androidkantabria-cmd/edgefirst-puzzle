@@ -263,6 +263,7 @@ fun PuzzleGameScreen(
     }
     var boardTheme by remember { mutableStateOf(initialTheme) }
     var showGhost by remember(cutStyle) { mutableStateOf(if (cutStyle == CutStyle.EXPERT) false else initialShowGhost) }
+    var hidePiecesOnBoard by remember { mutableStateOf(false) }
     var showThemeMenu by remember { mutableStateOf(false) }
     var showGroupsMenu by remember { mutableStateOf(false) }
     var showReferenceLid by remember { mutableStateOf(false) }
@@ -1370,6 +1371,37 @@ fun PuzzleGameScreen(
                             }
 
                             Surface(
+                                onClick = { hidePiecesOnBoard = !hidePiecesOnBoard },
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (hidePiecesOnBoard) Color(0xFFF59E0B).copy(alpha = 0.24f)
+                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (hidePiecesOnBoard) Color(0xFFF59E0B) else Color(0xFF334155)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (hidePiecesOnBoard) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = "Ocultar fichas",
+                                        modifier = Modifier.size(15.dp),
+                                        tint = if (hidePiecesOnBoard) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = if (hidePiecesOnBoard) "Fichas" else "Fondo",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (hidePiecesOnBoard) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            Surface(
                                 onClick = { scatterActiveGroupToBoard() },
                                 shape = RoundedCornerShape(16.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
@@ -1765,15 +1797,15 @@ fun PuzzleGameScreen(
                             size = Size(boardWidth, boardHeight)
                         )
 
-                        // Optional faint ghost image
-                        if (showGhost) {
+                        // Optional faint ghost image (or full-board peek when pieces are hidden)
+                        if (showGhost || (hidePiecesOnBoard && cutStyle != CutStyle.EXPERT)) {
                             drawImage(
                                 image = imageBitmap,
                                 srcOffset = cropSrcOffset,
                                 srcSize = cropSrcSize,
                                 dstOffset = IntOffset.Zero,
                                 dstSize = IntSize(boardWidth.roundToInt(), boardHeight.roundToInt()),
-                                alpha = 0.28f
+                                alpha = if (hidePiecesOnBoard) 0.50f else 0.28f
                             )
                         }
 
@@ -1789,8 +1821,8 @@ fun PuzzleGameScreen(
                             }
                         }
 
-                        // Draw placed pieces first, then floating unplaced pieces
-                        val onBoardPieces = pieces.filter { !it.inTray }
+                        // Draw placed pieces first, then floating unplaced pieces (hidden while eye-peek is active)
+                        val onBoardPieces = if (hidePiecesOnBoard) emptyList() else pieces.filter { !it.inTray }
                         val placed = onBoardPieces.filter { it.isPlaced }
                         val floating = onBoardPieces.filter { !it.isPlaced }
 
@@ -2361,6 +2393,22 @@ fun PuzzleGameScreen(
                                                     contentDescription = "Guía visual",
                                                     modifier = Modifier.size(16.dp),
                                                     tint = if (showGhost) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        Surface(
+                                            onClick = { hidePiecesOnBoard = !hidePiecesOnBoard },
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = if (hidePiecesOnBoard) Color(0xFFF59E0B).copy(alpha = 0.24f)
+                                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                                            border = BorderStroke(1.dp, if (hidePiecesOnBoard) Color(0xFFF59E0B) else Color(0xFFCBD5E1))
+                                        ) {
+                                            Box(modifier = Modifier.padding(6.dp)) {
+                                                Icon(
+                                                    imageVector = if (hidePiecesOnBoard) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                    contentDescription = "Ocultar fichas",
+                                                    modifier = Modifier.size(16.dp),
+                                                    tint = if (hidePiecesOnBoard) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
                                         }
@@ -3411,14 +3459,14 @@ fun PuzzleGameScreen(
                                             size = Size(boardWidth + framePad * 2, boardHeight + framePad * 2)
                                         )
                                         drawRect(boardTheme.boardSurfaceColor, Offset.Zero, Size(boardWidth, boardHeight))
-                                        if (showGhost && cutStyle != CutStyle.EXPERT) {
+                                        if ((showGhost || hidePiecesOnBoard) && cutStyle != CutStyle.EXPERT) {
                                             drawImage(
                                                 image = imageBitmap,
                                                 srcOffset = cropSrcOffset,
                                                 srcSize = cropSrcSize,
                                                 dstOffset = IntOffset.Zero,
                                                 dstSize = IntSize(boardWidth.roundToInt(), boardHeight.roundToInt()),
-                                                alpha = 0.28f,
+                                                alpha = if (hidePiecesOnBoard) 0.50f else 0.28f,
                                                 filterQuality = FilterQuality.Medium
                                             )
                                         }
@@ -3433,7 +3481,7 @@ fun PuzzleGameScreen(
                                             }
                                         }
                                         val halfSpanWorld = (radius / magScale) + hypot(cellW, cellH) * 0.95f
-                                        pieces.asSequence()
+                                        if (!hidePiecesOnBoard) pieces.asSequence()
                                             .filter {
                                                 !it.inTray &&
                                                     abs(it.boardX + cellW / 2f - worldPx) <= halfSpanWorld &&

@@ -280,6 +280,12 @@ object OnlineMatchRepository {
         return parseMatchResult(raw, fallbackRole = senderId).room
     }
 
+    suspend fun detectCountryCodeByIp(): String? {
+        val raw = httpGetText("${serverBaseUrl.trimEnd('/')}/api/geo") ?: return null
+        val root = SimpleJson.parseObject(raw) ?: return null
+        return (root["country"] as? String)?.trim()?.uppercase()?.takeIf { it.length == 2 }
+    }
+
     @Suppress("UNCHECKED_CAST")
     suspend fun fetchDailyChallenge(): DailyChallengeInfo? {
         val raw = httpGetText("${serverBaseUrl.trimEnd('/')}/api/daily/today") ?: return null

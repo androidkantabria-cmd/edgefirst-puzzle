@@ -40,6 +40,7 @@ import com.example.puzzle.network.AndroidUrlContext
 import com.example.puzzle.storage.GameSaveRepository
 import com.example.puzzle.storage.PlatformStorage
 import com.example.puzzle.ui.AgeCompliancePolicy
+import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
@@ -945,7 +946,9 @@ class MainActivity : ComponentActivity() {
     private fun AdaptiveGalleryBannerAd(unitId: String, ageMinorKey: Boolean) {
         val context = LocalContext.current
         val widthDp = LocalConfiguration.current.screenWidthDp.coerceAtLeast(320)
+        val retryRunnableState = remember { mutableStateOf<Runnable?>(null) }
         val adView = remember(unitId, widthDp, ageMinorKey) {
+            var bannerRetryCount = 0
             AdView(context).apply {
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -953,11 +956,31 @@ class MainActivity : ComponentActivity() {
                 )
                 adUnitId = unitId
                 setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp))
+                adListener = object : AdListener() {
+                    override fun onAdLoaded() {
+                        bannerRetryCount = 0
+                    }
+
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        if (isFinishing || isDestroyed || bannerRetryCount >= 2) return
+                        bannerRetryCount++
+                        val delayMs = if (bannerRetryCount == 1) 6_000L else 15_000L
+                        retryRunnableState.value?.let { mainHandler.removeCallbacks(it) }
+                        val task = Runnable {
+                            if (!isFinishing && !isDestroyed) {
+                                loadAd(AdRequest.Builder().build())
+                            }
+                        }
+                        retryRunnableState.value = task
+                        mainHandler.postDelayed(task, delayMs)
+                    }
+                }
                 loadAd(AdRequest.Builder().build())
             }
         }
         DisposableEffect(adView) {
             onDispose {
+                retryRunnableState.value?.let { mainHandler.removeCallbacks(it) }
                 adView.destroy()
             }
         }
