@@ -10,13 +10,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +55,6 @@ import puzzle.composeapp.generated.resources.Res
 import puzzle.composeapp.generated.resources.app_logo_icon
 import com.example.puzzle.data.DailyChallengeInfo
 import com.example.puzzle.data.DeviceSyncRepository
-import com.example.puzzle.data.OnlineMatchRepository
 import com.example.puzzle.data.OnlineRoomState
 import com.example.puzzle.data.QrPairSession
 import com.example.puzzle.data.SharedPuzzleData
@@ -115,6 +114,27 @@ private val EdgeFirstColorScheme = darkColorScheme(
     outlineVariant = Color(0xFF23324D)
 )
 
+private val EdgeFirstLightColorScheme = lightColorScheme(
+    primary = Color(0xFF9A6B16),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFF6E7C8),
+    onPrimaryContainer = Color(0xFF3E2904),
+    secondary = Color(0xFF0284C7),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE0F2FE),
+    onSecondaryContainer = Color(0xFF082F49),
+    tertiary = Color(0xFF059669),
+    onTertiary = Color(0xFFFFFFFF),
+    background = Color(0xFFF5F6FA),
+    onBackground = Color(0xFF0F172A),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF0F172A),
+    surfaceVariant = Color(0xFFE8ECF4),
+    onSurfaceVariant = Color(0xFF475569),
+    outline = Color(0xFFCBD5E1),
+    outlineVariant = Color(0xFFE2E8F0)
+)
+
 data class FullscreenController(
     val isFullscreen: Boolean,
     val onToggle: () -> Unit,
@@ -152,6 +172,7 @@ val LocalAndroidGalleryBanner = compositionLocalOf<(@Composable () -> Unit)?> { 
 val LocalDesktopGalleryBanner = compositionLocalOf<(@Composable (isPro: Boolean, onOpenQr: () -> Unit, onOpenPro: () -> Unit, onGrantHints: (Int) -> Unit) -> Unit)?> { null }
 val LocalAdPrivacyController = compositionLocalOf<AdPrivacyController?> { null }
 val LocalIsMinorSafeMode = compositionLocalOf { true }
+val LocalIsDarkTheme = compositionLocalOf { true }
 
 @Composable
 fun PuzzleApp(
@@ -166,16 +187,7 @@ fun PuzzleApp(
     onOpenPrivacyOptions: () -> Unit = {}
 ) {
     var appLanguage by remember { mutableStateOf(AppLanguage.fromCode(GameSaveRepository.loadLanguageCode())) }
-    var showLanguagePickerOnStart by remember { mutableStateOf(!GameSaveRepository.hasSavedLanguage()) }
-    var userPickedInitialLanguage by remember { mutableStateOf(false) }
-    LaunchedEffect(showLanguagePickerOnStart) {
-        if (showLanguagePickerOnStart) {
-            val country = OnlineMatchRepository.detectCountryCodeByIp()
-            if (country != null && !userPickedInitialLanguage) {
-                appLanguage = languageFromCountryCode(country)
-            }
-        }
-    }
+    val isDarkTheme = isSystemInDarkTheme()
     var soundEnabled by remember { mutableStateOf(GameSaveRepository.loadSoundEnabled()) }
     var savedPlayerName by remember { mutableStateOf(GameSaveRepository.loadPlayerName()) }
     var savedBirthYear by remember { mutableStateOf(GameSaveRepository.loadBirthYear()) }
@@ -191,6 +203,7 @@ fun PuzzleApp(
         LocalAppLanguage provides appLanguage,
         LocalAppStrings provides strings,
         LocalIsMinorSafeMode provides isMinorSafeMode,
+        LocalIsDarkTheme provides isDarkTheme,
         LocalAdPrivacyController provides AdPrivacyController(
             birthYear = savedBirthYear,
             isMinorSafeMode = isMinorSafeMode,
@@ -199,7 +212,7 @@ fun PuzzleApp(
             onOpenPrivacyOptions = onOpenPrivacyOptions
         )
     ) {
-        MaterialTheme(colorScheme = EdgeFirstColorScheme) {
+        MaterialTheme(colorScheme = if (isDarkTheme) EdgeFirstColorScheme else EdgeFirstLightColorScheme) {
             val initialProgress = remember { GameSaveRepository.loadPlayerProgress() }
             var unlockedIds by remember { mutableStateOf(initialProgress.unlockedIds) }
             var hintsRemaining by remember { mutableIntStateOf(initialProgress.hintsRemaining) }
@@ -670,19 +683,7 @@ fun PuzzleApp(
                 }
             )
         }
-        if (showLanguagePickerOnStart && !splashVisible) {
-            LanguageChoiceDialog(
-                selected = appLanguage,
-                onSelect = { chosen ->
-                    userPickedInitialLanguage = true
-                    appLanguage = chosen
-                },
-                onConfirm = {
-                    GameSaveRepository.saveLanguageCode(appLanguage.code)
-                    showLanguagePickerOnStart = false
-                }
-            )
-        } else if (savedBirthYear == null && !splashVisible) {
+        if (savedBirthYear == null && !splashVisible) {
             NeutralAgeGateDialog(
                 allowDismiss = false,
                 onConfirmBirthYear = updateBirthYear
@@ -700,90 +701,6 @@ fun PuzzleApp(
         }
         }
     }
-}
-
-@Composable
-private fun LanguageChoiceDialog(
-    selected: AppLanguage,
-    onSelect: (AppLanguage) -> Unit,
-    onConfirm: () -> Unit
-) {
-    val title = when (selected) {
-        AppLanguage.ES -> "Elige tu idioma"
-        AppLanguage.FR -> "Choisissez votre langue"
-        AppLanguage.DE -> "Sprache wählen"
-        AppLanguage.PT -> "Escolha o seu idioma"
-        AppLanguage.IT -> "Scegli la tua lingua"
-        AppLanguage.EN -> "Choose your language"
-    }
-    val subtitle = when (selected) {
-        AppLanguage.ES -> "Detectado según tu ubicación. Puedes confirmarlo o elegir otro:"
-        AppLanguage.FR -> "Détecté selon votre position. Confirmez ou choisissez une autre langue :"
-        AppLanguage.DE -> "Automatisch erkannt. Bestätigen oder andere Sprache wählen:"
-        AppLanguage.PT -> "Detetado pela sua localização. Confirme ou escolha outro:"
-        AppLanguage.IT -> "Rilevato dalla tua posizione. Conferma o scegli un'altra lingua:"
-        AppLanguage.EN -> "Detected from your location. Confirm or pick another language:"
-    }
-    val confirmText = when (selected) {
-        AppLanguage.ES -> "Continuar"
-        AppLanguage.FR -> "Continuer"
-        AppLanguage.DE -> "Weiter"
-        AppLanguage.PT -> "Continuar"
-        AppLanguage.IT -> "Continua"
-        AppLanguage.EN -> "Continue"
-    }
-    AlertDialog(
-        onDismissRequest = {},
-        title = { Text(title, fontWeight = FontWeight.Bold) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                AppLanguage.entries.chunked(2).forEach { rowLangs ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        rowLangs.forEach { lang ->
-                            val isSel = lang == selected
-                            Surface(
-                                onClick = { onSelect(lang) },
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                                border = BorderStroke(
-                                    width = if (isSel) 2.dp else 1.dp,
-                                    color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                                ),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    text = if (isSel) "✓ ${lang.nativeName}" else lang.nativeName,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isSel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = onConfirm) {
-                Text(confirmText)
-            }
-        }
-    )
-}
-
-private fun languageFromCountryCode(country: String?): AppLanguage = when (country?.trim()?.uppercase()) {
-    "ES", "MX", "AR", "CO", "CL", "PE", "VE", "EC", "GT", "CU", "BO", "DO", "HN", "PY", "SV", "NI", "CR", "PA", "UY", "GQ", "PR" -> AppLanguage.ES
-    "FR", "MC", "LU", "CI", "SN", "CM", "CD", "MG", "ML", "BF", "NE", "TD", "GN", "RW", "BI", "BJ", "TG", "CF", "CG", "GA", "DJ", "KM" -> AppLanguage.FR
-    "DE", "AT", "LI" -> AppLanguage.DE
-    "PT", "BR", "AO", "MZ", "CV", "GW", "ST", "TL" -> AppLanguage.PT
-    "IT", "SM", "VA" -> AppLanguage.IT
-    else -> AppLanguage.EN
 }
 
 @Composable

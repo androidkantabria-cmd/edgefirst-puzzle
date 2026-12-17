@@ -1608,7 +1608,7 @@ fun PuzzleGameScreen(
                                 }
                             }
                             if (currentMagnifierOn) {
-                                magnifierPointerInContainer = (currentBoardRootPos - containerRootPos) + firstDown.position
+                                magnifierPointerInContainer = (currentBoardRootPos - currentRootContainerPos) + firstDown.position
                             }
 
                             var totalDistance = 0f
@@ -1655,7 +1655,7 @@ fun PuzzleGameScreen(
                                     lastPointerPos = change.position
                                     lastPointerType = change.type
                                     if (currentMagnifierOn) {
-                                        magnifierPointerInContainer = (currentBoardRootPos - containerRootPos) + change.position
+                                        magnifierPointerInContainer = (currentBoardRootPos - currentRootContainerPos) + change.position
                                     }
                                     val delta = change.positionChange()
                                     totalDistance += delta.getDistance()
@@ -3512,26 +3512,22 @@ fun PuzzleGameScreen(
                                             }
                                     }
                                     if (activeTrayDrag.isNotEmpty()) {
-                                        val previewScale = zoom.coerceIn(0.45f, 2.2f)
-                                        val trayDragZoom = 2.5f
-                                        val dragCenter = trayDragRootPos - containerRootPos
+                                        val dragInBoard = trayDragRootPos - boardRootPos
+                                        val dragWorldX = (dragInBoard.x - panOffset.x) / zoomX - cellW / 2f
+                                        val dragWorldY = (dragInBoard.y - panOffset.y) / zoomY - cellH / 2f
                                         val colsGrid = kotlin.math.ceil(kotlin.math.sqrt(activeTrayDrag.size.toDouble())).toInt().coerceAtLeast(1)
                                         withTransform({
-                                            translate(left = cx - magPtr.x * trayDragZoom, top = cy - magPtr.y * trayDragZoom)
-                                            scale(scaleX = trayDragZoom, scaleY = trayDragZoom, pivot = Offset.Zero)
+                                            translate(left = cx - worldPx * magScaleX, top = cy - worldPy * magScale)
+                                            scale(scaleX = magScaleX, scaleY = magScale, pivot = Offset.Zero)
                                         }) {
                                             for ((idx, dragged) in activeTrayDrag.withIndex()) {
                                                 val path = piecePaths[dragged.id] ?: continue
                                                 val c = idx % colsGrid
                                                 val r = idx / colsGrid
-                                                val shiftX = (c - (colsGrid - 1) / 2f) * cellW * previewScale * 0.90f
-                                                val shiftY = r * cellH * previewScale * 0.90f
+                                                val wx = dragWorldX + (c - (colsGrid - 1) / 2f) * cellW * 0.90f
+                                                val wy = dragWorldY + r * cellH * 0.90f
                                                 withTransform({
-                                                    translate(
-                                                        left = dragCenter.x - (cellW * previewScale) / 2f + shiftX,
-                                                        top = dragCenter.y - (cellH * previewScale) / 2f + shiftY
-                                                    )
-                                                    scale(scaleX = previewScale, scaleY = previewScale, pivot = Offset.Zero)
+                                                    translate(left = wx, top = wy)
                                                     if (dragged.rotation != 0) {
                                                         rotate(
                                                             degrees = dragged.rotation.toFloat(),

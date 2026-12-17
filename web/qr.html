@@ -701,9 +701,6 @@ function setQrLang(lang, persist) {
         if (saved === "es" || saved === "en") { setQrLang(saved, false); return; }
     } catch (_) {}
     if ((navigator.language || "").toLowerCase().startsWith("es")) setQrLang("es", false);
-    fetch(`${API_BASE}/api/geo`).then((r) => r.ok ? r.json() : null).then((d) => {
-        if (d && d.country) setQrLang(QR_ES_COUNTRIES.has(d.country) ? "es" : "en", false);
-    }).catch(() => {});
 })();
 </script>
 </body>

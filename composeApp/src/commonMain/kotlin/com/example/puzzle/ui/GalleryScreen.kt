@@ -138,6 +138,7 @@ import androidx.compose.ui.unit.sp
 import com.example.puzzle.LocalAdPrivacyController
 import com.example.puzzle.LocalAndroidGalleryBanner
 import com.example.puzzle.LocalDesktopGalleryBanner
+import com.example.puzzle.LocalIsDarkTheme
 import com.example.puzzle.LocalIsMinorSafeMode
 import com.example.puzzle.LocalMobileAdUnlockLauncher
 import com.example.puzzle.LocalProStoreController
@@ -2693,7 +2694,10 @@ private fun PuzzleSetupDialog(
     var trialPendingDiff by remember(painting.id) { mutableStateOf<DifficultyLevel?>(null) }
     var trialAdBusy by remember(painting.id) { mutableStateOf(false) }
     var trialAdError by remember(painting.id) { mutableStateOf<String?>(null) }
-    var selectedTheme by remember { mutableStateOf(DefaultBoardThemes[0]) }
+    val isDarkTheme = LocalIsDarkTheme.current
+    var selectedTheme by remember(isDarkTheme) {
+        mutableStateOf(if (isDarkTheme) DefaultBoardThemes[0] else DefaultBoardThemes[1])
+    }
     var selectedCutStyle by remember { mutableStateOf(CutStyle.CLASSIC) }
     var showGhost by remember(painting.id, isKidsPuzzle) { mutableStateOf(true) }
     var enableRotation by remember(painting.id, isKidsPuzzle) { mutableStateOf(!isKidsPuzzle) }

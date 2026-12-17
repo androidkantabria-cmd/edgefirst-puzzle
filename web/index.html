@@ -558,16 +558,7 @@ function setLang(lang, persist) {
     } catch (_) {}
 
     const navLang = (navigator.language || "").toLowerCase();
-    if (navLang.startsWith("es")) {
-        setLang("es", false);
-    }
-    fetch("https://panoramix-online.androidkantabria.workers.dev/api/geo")
-        .then((r) => r.ok ? r.json() : null)
-        .then((data) => {
-            if (!data || !data.country) return;
-            setLang(ES_COUNTRIES.has(data.country) ? "es" : "en", false);
-        })
-        .catch(() => {});
+    setLang(navLang.startsWith("es") ? "es" : "en", false);
 })();
 </script>
 </body>

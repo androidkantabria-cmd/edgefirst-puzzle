@@ -86,8 +86,9 @@ object GameSaveRepository {
         PlatformStorage.saveText(PENDING_AD_GATE_KEY, "")
     }
 
-    fun hasSavedLanguage(): Boolean = !PlatformStorage.loadText(LANGUAGE_KEY).isNullOrBlank()
-    fun loadLanguageCode(): String = PlatformStorage.loadText(LANGUAGE_KEY)?.trim().orEmpty().ifBlank { "en" }
+    fun loadLanguageCode(): String =
+        PlatformStorage.loadText(LANGUAGE_KEY)?.trim()?.takeIf { it.isNotBlank() }
+            ?: PlatformStorage.systemLanguageCode()
     fun saveLanguageCode(code: String) { PlatformStorage.saveText(LANGUAGE_KEY, code.trim()) }
 
     fun loadSoundEnabled(): Boolean = PlatformStorage.loadText(SOUND_KEY)?.trim()?.toBooleanStrictOrNull() ?: true

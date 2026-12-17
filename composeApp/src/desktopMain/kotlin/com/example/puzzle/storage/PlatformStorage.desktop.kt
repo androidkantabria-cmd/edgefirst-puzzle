@@ -32,4 +32,9 @@ actual object PlatformStorage {
             fileFor(key).delete()
         }
     }
+
+    actual fun systemLanguageCode(): String {
+        val code = java.util.Locale.getDefault().language.lowercase()
+        return if (code == "in") "id" else code
+    }
 }
