@@ -50,11 +50,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 import org.jetbrains.compose.resources.painterResource
 import puzzle.composeapp.generated.resources.Res
 import puzzle.composeapp.generated.resources.app_logo_icon
 import com.example.puzzle.data.DailyChallengeInfo
 import com.example.puzzle.data.DeviceSyncRepository
+import com.example.puzzle.data.OnlineMatchRepository
 import com.example.puzzle.data.OnlineRoomState
 import com.example.puzzle.data.QrPairSession
 import com.example.puzzle.data.SharedPuzzleData
@@ -240,6 +242,32 @@ fun PuzzleApp(
             var persistedGateSession by remember { mutableStateOf<QrPairSession?>(null) }
             var persistedGateError by remember { mutableStateOf<String?>(null) }
             val scope = rememberCoroutineScope()
+
+            // Anonymous ephemeral per-launch heartbeat for live connected-users count (no device ID, no PII)
+            val presenceSessionId = remember {
+                "s_${Random.nextInt(100000, 999999)}_${Random.nextInt(100000, 999999)}"
+            }
+            val isPlayingNow = activeGame != null
+            val isInOnlineRoomNow = activeGame?.onlineRoom != null
+            LaunchedEffect(presenceSessionId, effectiveIsPro, isPlayingNow, isInOnlineRoomNow, appLanguage) {
+                val screenName = when {
+                    isInOnlineRoomNow -> "online"
+                    isPlayingNow -> "playing"
+                    else -> "gallery"
+                }
+                while (true) {
+                    OnlineMatchRepository.sendPresencePing(
+                        sessionId = presenceSessionId,
+                        platform = PlatformQrBridge.deviceRole,
+                        isPro = effectiveIsPro,
+                        screen = screenName,
+                        lang = appLanguage.code,
+                        version = "1.0.2",
+                        inRoom = isInOnlineRoomNow
+                    )
+                    delay(50_000L)
+                }
+            }
 
         fun persistProgress(
             newHints: Int = hintsRemaining,

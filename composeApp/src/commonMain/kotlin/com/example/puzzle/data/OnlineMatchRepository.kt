@@ -280,6 +280,21 @@ object OnlineMatchRepository {
         return parseMatchResult(raw, fallbackRole = senderId).room
     }
 
+    suspend fun sendPresencePing(
+        sessionId: String,
+        platform: String,
+        isPro: Boolean,
+        screen: String,
+        lang: String,
+        version: String = "1.0.2",
+        inRoom: Boolean = false
+    ) {
+        val body = """{"sessionId": ${jsonEscape(sessionId)}, "platform": ${jsonEscape(platform)}, "isPro": $isPro, "screen": ${jsonEscape(screen)}, "lang": ${jsonEscape(lang)}, "version": ${jsonEscape(version)}, "inRoom": $inRoom}"""
+        runCatching {
+            httpPostJson("${serverBaseUrl.trimEnd('/')}/api/presence/ping", body)
+        }
+    }
+
     @Suppress("UNCHECKED_CAST")
     suspend fun fetchDailyChallenge(): DailyChallengeInfo? {
         val raw = httpGetText("${serverBaseUrl.trimEnd('/')}/api/daily/today") ?: return null

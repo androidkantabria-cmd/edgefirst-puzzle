@@ -35,6 +35,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.puzzle.data.BugReportRepository
+import com.example.puzzle.data.PlayHubHeartbeat
 import com.example.puzzle.network.AndroidQrHost
 import com.example.puzzle.network.AndroidUrlContext
 import com.example.puzzle.storage.GameSaveRepository
@@ -608,6 +609,16 @@ class MainActivity : ComponentActivity() {
             pendingQrResultCallback = null
             cb?.invoke(null)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        PlayHubHeartbeat.start(this)
+    }
+
+    override fun onStop() {
+        PlayHubHeartbeat.stop(this)
+        super.onStop()
     }
 
     override fun onDestroy() {
