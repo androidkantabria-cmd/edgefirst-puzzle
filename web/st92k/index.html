@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EdgeFirst Puzzle — Panel Privado en Vivo</title>
+    <link rel="icon" href="../favicon.ico" sizes="any">
+    <style>
+        :root {
+            --bg: #0b1220;
+            --surface: #121c30;
+            --surface-2: #1a2844;
+            --gold: #e8c078;
+            --gold-bright: #f7d996;
+            --emerald: #34d399;
+            --sky: #38bdf8;
+            --text: #f5f2eb;
+            --muted: #9aa8c4;
+            --border: rgba(232, 192, 120, 0.24);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+            background: radial-gradient(circle at 20% 10%, rgba(52, 211, 153, 0.12), transparent 45%), var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            padding: 24px 16px 48px;
+        }
+        .wrap { max-width: 980px; margin: 0 auto; }
+        .top {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; flex-wrap: wrap; margin-bottom: 24px;
+            padding-bottom: 16px; border-bottom: 1px solid var(--border);
+        }
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .brand img { width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--border); }
+        .brand h1 { font-size: 1.25rem; color: var(--gold-bright); }
+        .brand small { color: var(--muted); font-size: 0.82rem; display: block; }
+        .live-pill {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 7px 14px; border-radius: 999px;
+            background: rgba(52, 211, 153, 0.15); border: 1px solid rgba(52, 211, 153, 0.4);
+            color: var(--emerald); font-weight: 700; font-size: 0.85rem;
+        }
+        .dot {
+            width: 9px; height: 9px; border-radius: 50%; background: var(--emerald);
+            box-shadow: 0 0 10px var(--emerald); animation: pulse 1.6s infinite;
+        }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+        .btn {
+            background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+            padding: 8px 14px; border-radius: 10px; font-weight: 600; cursor: pointer; font-size: 0.86rem;
+        }
+        .btn:hover { border-color: var(--gold); color: var(--gold-bright); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px; }
+        .card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 18px; padding: 20px;
+        }
+        .card.hero {
+            background: linear-gradient(145deg, rgba(52, 211, 153, 0.14), var(--surface));
+            border-color: rgba(52, 211, 153, 0.45);
+        }
+        .label { color: var(--muted); font-size: 0.82rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+        .big { font-size: 2.8rem; font-weight: 800; margin-top: 6px; color: var(--gold-bright); line-height: 1.05; }
+        .card.hero .big { color: var(--emerald); }
+        .sub { color: var(--muted); font-size: 0.86rem; margin-top: 8px; }
+        .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 20px; }
+        h2 { font-size: 1rem; color: var(--gold-bright); margin-bottom: 14px; }
+        .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; font-size: 0.92rem; }
+        .bar-bg { flex: 1; height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+        .bar-fill { height: 100%; background: linear-gradient(90deg, var(--emerald), var(--sky)); border-radius: 999px; }
+        .empty { color: var(--muted); font-size: 0.9rem; font-style: italic; }
+        .footer { color: var(--muted); font-size: 0.82rem; text-align: center; margin-top: 24px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="top">
+        <div class="brand">
+            <img src="../logo.png" alt="EdgeFirst">
+            <div>
+                <h1>EdgeFirst Puzzle · Usuarios Conectados</h1>
+                <small>Panel privado en tiempo real (100 % anónimo · sin datos personales)</small>
+            </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <span class="live-pill"><span class="dot"></span><span id="live-status">EN VIVO</span></span>
+            <button class="btn" type="button" onclick="loadStats()">Actualizar ahora</button>
+        </div>
+    </div>
+
+    <div class="grid">
+        <div class="card hero">
+            <div class="label">Conectados ahora</div>
+            <div class="big" id="online-now">—</div>
+            <div class="sub" id="updated-at">Cargando…</div>
+        </div>
+        <div class="card">
+            <div class="label">Pico de hoy</div>
+            <div class="big" id="peak-today">—</div>
+            <div class="sub" id="date-key">UTC</div>
+        </div>
+        <div class="card">
+            <div class="label">Sesiones únicas hoy</div>
+            <div class="big" id="unique-today">—</div>
+            <div class="sub">Ventana diaria UTC</div>
+        </div>
+        <div class="card">
+            <div class="label">En salas online</div>
+            <div class="big" id="in-rooms">—</div>
+            <div class="sub" id="playing-sub">Jugando: — · Galería: —</div>
+        </div>
+    </div>
+
+    <div class="split">
+        <div class="card">
+            <h2>Plataforma y Edición (ahora)</h2>
+            <div id="platform-list" class="empty">Cargando…</div>
+        </div>
+        <div class="card">
+            <h2>Países conectados (ahora)</h2>
+            <div id="country-now-list" class="empty">Cargando…</div>
+        </div>
+    </div>
+
+    <div class="split">
+        <div class="card">
+            <h2>Idiomas activos (ahora)</h2>
+            <div id="lang-now-list" class="empty">Cargando…</div>
+        </div>
+        <div class="card">
+            <h2>Países de hoy (acumulado)</h2>
+            <div id="country-today-list" class="empty">Cargando…</div>
+        </div>
+    </div>
+
+    <div class="footer" id="version-info">Auto-actualización cada 10 segundos · Solo cuenta sesiones activas de v1.0.2+ (caducan a los 2 min de cerrar la app).</div>
+</div>
+
+<script>
+const STATS_URL = "https://panoramix-online.androidkantabria.workers.dev/api/presence/stats?key=ef92k8m4";
+
+function renderBars(elId, entries) {
+    const el = document.getElementById(elId);
+    if (!entries || entries.length === 0) {
+        el.innerHTML = '<div class="empty">Sin usuarios activos en este momento</div>';
+        return;
+    }
+    const maxVal = Math.max(...entries.map(e => e[1]), 1);
+    el.innerHTML = entries.map(([label, val]) => {
+        const pct = Math.max(6, Math.round((val / maxVal) * 100));
+        return `<div class="row"><span style="min-width:110px;font-weight:600;">${label}</span><div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div><strong style="min-width:32px;text-align:right;">${val}</strong></div>`;
+    }).join("");
+}
+
+async function loadStats() {
+    const st = document.getElementById("live-status");
+    try {
+        const res = await fetch(STATS_URL, { cache: "no-store" });
+        const data = await res.json();
+        if (!data || !data.ok) throw new Error("Error");
+
+        document.getElementById("online-now").textContent = data.onlineNow ?? 0;
+        document.getElementById("peak-today").textContent = data.today?.peakOnline ?? 0;
+        document.getElementById("unique-today").textContent = data.today?.uniqueSessionsToday ?? 0;
+        document.getElementById("in-rooms").textContent = data.inRoomsNow ?? 0;
+        document.getElementById("date-key").textContent = `Fecha UTC: ${data.today?.dateKey || "—"}`;
+        document.getElementById("playing-sub").textContent =
+            `Jugando: ${data.byScreen?.playing ?? 0} · Galería: ${data.byScreen?.gallery ?? 0}`;
+        document.getElementById("updated-at").textContent =
+            `Actualizado: ${new Date().toLocaleTimeString()}`;
+
+        const platEntries = [
+            ["📱 Móvil Android", data.byPlatform?.mobile ?? 0],
+            ["💻 Web / PC", (data.byPlatform?.web ?? 0) + (data.byPlatform?.desktop ?? 0)],
+            ["🆓 Free", data.byEdition?.free ?? 0],
+            ["⭐ Pro", data.byEdition?.pro ?? 0],
+        ].filter(e => e[1] > 0);
+        renderBars("platform-list", platEntries);
+
+        const cNow = Object.entries(data.byCountryNow || {}).sort((a, b) => b[1] - a[1]);
+        renderBars("country-now-list", cNow);
+
+        const lNow = Object.entries(data.byLangNow || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k.toUpperCase(), v]);
+        renderBars("lang-now-list", lNow);
+
+        const cToday = Object.entries(data.today?.byCountryToday || {}).sort((a, b) => b[1] - a[1]).slice(0, 12);
+        renderBars("country-today-list", cToday);
+
+        const vers = Object.entries(data.byVersionNow || {}).map(([k, v]) => `v${k}: ${v}`).join(" · ");
+        document.getElementById("version-info").textContent =
+            `Auto-actualización cada 10s · Versiones conectadas: ${vers || "ninguna todavía"} · Solo sesiones v1.0.2+ (caducan a los 2 min).`;
+        st.textContent = "EN VIVO";
+    } catch (e) {
+        st.textContent = "SIN CONEXIÓN";
+    }
+}
+
+loadStats();
+setInterval(loadStats, 10000);
+</script>
+</body>
+</html>

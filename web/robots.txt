@@ -2,6 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /wp84m/
 Disallow: /j9k4p/
+Disallow: /st92k/
 Disallow: /downloads/
 
 Sitemap: https://edgefirst.es/sitemap.xml

@@ -590,6 +590,129 @@ export class PuzzleRoomDO extends DurableObject {
       return jsonResponse({ ok: true, stats });
     }
 
+    if (request.method === "POST" && path === "/presence-ping") {
+      const now = Date.now();
+      const TTL_MS = 130000;
+      if (!this.activeSessions) this.activeSessions = new Map();
+      const body = await request.json();
+      const sid = String(body.sessionId || "").trim().slice(0, 40);
+      if (!sid) return jsonResponse({ ok: false, error: "missing sessionId" }, 400);
+
+      const platformRaw = String(body.platform || "mobile").toLowerCase();
+      const platform = platformRaw === "web" || platformRaw === "desktop" ? platformRaw : "mobile";
+      const isPro = Boolean(body.isPro);
+      const screenRaw = String(body.screen || "gallery").toLowerCase();
+      const screen = screenRaw === "playing" || screenRaw === "online" ? screenRaw : "gallery";
+      const lang = String(body.lang || "en").trim().toLowerCase().slice(0, 8) || "en";
+      const country = String(body.country || "??").trim().toUpperCase().slice(0, 4) || "??";
+      const version = String(body.version || "1.0.2").trim().slice(0, 16);
+      const inRoom = Boolean(body.inRoom);
+
+      this.activeSessions.set(sid, { platform, isPro, screen, lang, country, version, inRoom, lastSeen: now });
+      for (const [k, v] of this.activeSessions.entries()) {
+        if (now - v.lastSeen > TTL_MS) this.activeSessions.delete(k);
+      }
+
+      const dateKey = new Date(now).toISOString().slice(0, 10);
+      if (!this.dailyPresence || this.dailyPresence.dateKey !== dateKey) {
+        const stored = await this.ctx.storage.get("dailyPresence");
+        if (stored && stored.dateKey === dateKey) {
+          this.dailyPresence = {
+            dateKey,
+            peakOnline: Number(stored.peakOnline) || 0,
+            seenIds: new Set(Array.isArray(stored.seenIds) ? stored.seenIds : []),
+            byCountryToday: stored.byCountryToday || {},
+          };
+        } else {
+          this.dailyPresence = { dateKey, peakOnline: 0, seenIds: new Set(), byCountryToday: {} };
+        }
+      }
+
+      let dirty = false;
+      const onlineNow = this.activeSessions.size;
+      if (onlineNow > this.dailyPresence.peakOnline) {
+        this.dailyPresence.peakOnline = onlineNow;
+        dirty = true;
+      }
+      if (!this.dailyPresence.seenIds.has(sid)) {
+        this.dailyPresence.seenIds.add(sid);
+        this.dailyPresence.byCountryToday[country] = (this.dailyPresence.byCountryToday[country] || 0) + 1;
+        dirty = true;
+      }
+      if (dirty) {
+        const cappedIds = Array.from(this.dailyPresence.seenIds).slice(-2000);
+        await this.ctx.storage.put("dailyPresence", {
+          dateKey: this.dailyPresence.dateKey,
+          peakOnline: this.dailyPresence.peakOnline,
+          seenIds: cappedIds,
+          byCountryToday: this.dailyPresence.byCountryToday,
+        });
+      }
+
+      return jsonResponse({ ok: true, onlineNow });
+    }
+
+    if (request.method === "GET" && path === "/presence-stats") {
+      const now = Date.now();
+      const TTL_MS = 130000;
+      if (!this.activeSessions) this.activeSessions = new Map();
+      for (const [k, v] of this.activeSessions.entries()) {
+        if (now - v.lastSeen > TTL_MS) this.activeSessions.delete(k);
+      }
+
+      const dateKey = new Date(now).toISOString().slice(0, 10);
+      if (!this.dailyPresence || this.dailyPresence.dateKey !== dateKey) {
+        const stored = await this.ctx.storage.get("dailyPresence");
+        if (stored && stored.dateKey === dateKey) {
+          this.dailyPresence = {
+            dateKey,
+            peakOnline: Number(stored.peakOnline) || 0,
+            seenIds: new Set(Array.isArray(stored.seenIds) ? stored.seenIds : []),
+            byCountryToday: stored.byCountryToday || {},
+          };
+        } else {
+          this.dailyPresence = { dateKey, peakOnline: 0, seenIds: new Set(), byCountryToday: {} };
+        }
+      }
+
+      const byPlatform = { mobile: 0, web: 0, desktop: 0 };
+      const byEdition = { free: 0, pro: 0 };
+      const byScreen = { gallery: 0, playing: 0, online: 0 };
+      const byCountryNow = {};
+      const byLangNow = {};
+      const byVersionNow = {};
+      let inRoomsNow = 0;
+
+      for (const s of this.activeSessions.values()) {
+        byPlatform[s.platform] = (byPlatform[s.platform] || 0) + 1;
+        if (s.isPro) byEdition.pro += 1; else byEdition.free += 1;
+        byScreen[s.screen] = (byScreen[s.screen] || 0) + 1;
+        byCountryNow[s.country] = (byCountryNow[s.country] || 0) + 1;
+        byLangNow[s.lang] = (byLangNow[s.lang] || 0) + 1;
+        byVersionNow[s.version] = (byVersionNow[s.version] || 0) + 1;
+        if (s.inRoom) inRoomsNow += 1;
+      }
+
+      return jsonResponse({
+        ok: true,
+        serverTime: new Date(now).toISOString(),
+        onlineNow: this.activeSessions.size,
+        inRoomsNow,
+        byPlatform,
+        byEdition,
+        byScreen,
+        byCountryNow,
+        byLangNow,
+        byVersionNow,
+        today: {
+          dateKey: this.dailyPresence.dateKey,
+          peakOnline: this.dailyPresence.peakOnline,
+          uniqueSessionsToday: this.dailyPresence.seenIds.size,
+          byCountryToday: this.dailyPresence.byCountryToday,
+        },
+      });
+    }
+
     return jsonResponse({ ok: false, error: "Not found" }, 404);
   }
 }
@@ -830,6 +953,25 @@ export default {
     if (request.method === "GET" && path === "/api/geo") {
       const country = (request.cf && request.cf.country) ? String(request.cf.country).toUpperCase() : null;
       return jsonResponse({ ok: true, country });
+    }
+
+    if (request.method === "POST" && path === "/api/presence/ping") {
+      const body = await request.json();
+      const country = (request.cf && request.cf.country) ? String(request.cf.country).toUpperCase() : "??";
+      const stub = env.ROOMS.get(env.ROOMS.idFromName("PRESENCE-GLOBAL"));
+      return stub.fetch("https://presence/presence-ping", {
+        method: "POST",
+        body: JSON.stringify({ ...body, country }),
+      });
+    }
+
+    if (request.method === "GET" && path === "/api/presence/stats") {
+      const key = url.searchParams.get("key") || "";
+      if (key !== "ef92k8m4") {
+        return jsonResponse({ ok: false, error: "Unauthorized" }, 401);
+      }
+      const stub = env.ROOMS.get(env.ROOMS.idFromName("PRESENCE-GLOBAL"));
+      return stub.fetch("https://presence/presence-stats", { method: "GET" });
     }
 
     return jsonResponse({ ok: false, error: "Ruta no encontrada" }, 404);
