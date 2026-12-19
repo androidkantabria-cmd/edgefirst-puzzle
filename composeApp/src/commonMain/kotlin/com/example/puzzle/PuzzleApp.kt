@@ -262,7 +262,7 @@ fun PuzzleApp(
                         isPro = effectiveIsPro,
                         screen = screenName,
                         lang = appLanguage.code,
-                        version = "1.0.2",
+                        version = "1.0.3",
                         inRoom = isInOnlineRoomNow
                     )
                     delay(50_000L)

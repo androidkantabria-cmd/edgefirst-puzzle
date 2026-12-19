@@ -241,10 +241,16 @@ class MainActivity : ComponentActivity() {
     private fun applySystemBarsFullscreen(fullscreen: Boolean) {
         isFullscreen = fullscreen
         runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM
+            ) {
                 val lp = window.attributes
                 lp.layoutInDisplayCutoutMode = if (fullscreen) {
-                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    } else {
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
                 } else {
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
                 }

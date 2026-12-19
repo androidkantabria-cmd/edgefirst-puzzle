@@ -768,11 +768,12 @@ fun PuzzleGameScreen(
     var userCustomizedView by remember(painting.id, difficulty.id) { mutableStateOf(false) }
     var lastOrientationLandscape by remember { mutableStateOf<Boolean?>(null) }
     var lastViewportSize by remember { mutableStateOf(IntSize.Zero) }
+    var viewResetAnimJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     val density = LocalDensity.current
 
-    fun fitBoardToViewport(size: IntSize) {
-        if (size.width <= 0 || size.height <= 0) return
+    fun computeFittedView(size: IntSize): Triple<Float, Float, Offset> {
+        if (size.width <= 0 || size.height <= 0) return Triple(1f, 1f, Offset.Zero)
         val isLandscape = size.width > size.height
         val padX = with(density) { (if (isLandscape) 24.dp else 16.dp).toPx() }
             .coerceIn(24f, size.width * 0.10f)
@@ -782,28 +783,87 @@ fun PuzzleGameScreen(
             .coerceIn(24f, size.height * 0.12f)
         val usableW = (size.width.toFloat() - padX * 2f).coerceAtLeast(120f)
         val usableH = (size.height.toFloat() - padTop - padBottom).coerceAtLeast(120f)
+        val fitZ: Float
+        val fitStretch: Float
         if (isLandscape) {
             val scaleY = (usableH / boardHeight).coerceIn(0.20f, 4.5f)
             val naturalW = boardWidth * scaleY
             if (naturalW <= usableW) {
-                zoom = scaleY
-                boardStretchX = (usableW / naturalW).coerceIn(1f, 1.40f)
+                fitZ = scaleY
+                fitStretch = (usableW / naturalW).coerceIn(1f, 1.40f)
             } else {
-                zoom = min(usableW / boardWidth, usableH / boardHeight)
+                fitZ = min(usableW / boardWidth, usableH / boardHeight)
                     .coerceIn(0.20f, 4.5f)
-                boardStretchX = 1f
+                fitStretch = 1f
             }
         } else {
-            boardStretchX = 1f
-            zoom = min(usableW / boardWidth, usableH / boardHeight)
+            fitStretch = 1f
+            fitZ = min(usableW / boardWidth, usableH / boardHeight)
                 .coerceIn(0.20f, 4.5f)
         }
-        val activeZoomX = zoom * boardStretchX
-        val activeZoomY = zoom
-        panOffset = Offset(
+        val activeZoomX = fitZ * fitStretch
+        val activeZoomY = fitZ
+        val fitPan = Offset(
             padX + (usableW - boardWidth * activeZoomX) / 2f,
             padTop + (usableH - boardHeight * activeZoomY) / 2f
         )
+        return Triple(fitZ, fitStretch, fitPan)
+    }
+
+    fun clampPanToViewport(rawPan: Offset, activeZoomX: Float, activeZoomY: Float, size: IntSize): Offset {
+        if (size.width <= 0 || size.height <= 0) return rawPan
+        val (_, _, fitPan) = computeFittedView(size)
+        val bw = boardWidth * activeZoomX
+        val bh = boardHeight * activeZoomY
+        val margin = 48f
+        val clampedX = if (bw + margin * 2f <= size.width) {
+            fitPan.x
+        } else {
+            rawPan.x.coerceIn(size.width - bw - margin, margin)
+        }
+        val clampedY = if (bh + margin * 2f <= size.height) {
+            fitPan.y
+        } else {
+            rawPan.y.coerceIn(size.height - bh - margin, margin)
+        }
+        return Offset(clampedX, clampedY)
+    }
+
+    fun fitBoardToViewport(size: IntSize) {
+        if (size.width <= 0 || size.height <= 0) return
+        viewResetAnimJob?.cancel()
+        val (fitZ, fitStretch, fitPan) = computeFittedView(size)
+        zoom = fitZ
+        boardStretchX = fitStretch
+        panOffset = fitPan
+    }
+
+    fun animateReturnToOriginalView() {
+        val size = canvasSize
+        if (size.width <= 0 || size.height <= 0) return
+        val (targetZ, targetStretch, targetPan) = computeFittedView(size)
+        val startZ = zoom
+        val startStretch = boardStretchX
+        val startPan = panOffset
+        userCustomizedView = false
+        viewResetAnimJob?.cancel()
+        viewResetAnimJob = effectScope.launch {
+            val steps = 12
+            for (i in 1..steps) {
+                val t = i.toFloat() / steps.toFloat()
+                val ease = 1f - (1f - t) * (1f - t)
+                zoom = startZ + (targetZ - startZ) * ease
+                boardStretchX = startStretch + (targetStretch - startStretch) * ease
+                panOffset = Offset(
+                    startPan.x + (targetPan.x - startPan.x) * ease,
+                    startPan.y + (targetPan.y - startPan.y) * ease
+                )
+                delay(14L)
+            }
+            zoom = targetZ
+            boardStretchX = targetStretch
+            panOffset = targetPan
+        }
     }
 
     fun handleViewportResize(newSize: IntSize) {
@@ -1392,7 +1452,7 @@ fun PuzzleGameScreen(
                                         tint = if (hidePiecesOnBoard) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                     Text(
-                                        text = if (hidePiecesOnBoard) "Fichas" else "Fondo",
+                                        text = if (hidePiecesOnBoard) "Sueltas" else "Ocultar",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (hidePiecesOnBoard) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1550,6 +1610,9 @@ fun PuzzleGameScreen(
                 val currentSelectedBox by rememberUpdatedState(selectedBox)
                 val currentOpenTrayBounds by rememberUpdatedState(openTrayBounds)
                 val currentMagnifierOn by rememberUpdatedState(isMagnifierOn)
+                val currentHideLoose by rememberUpdatedState(hidePiecesOnBoard)
+                val currentCanvasSize by rememberUpdatedState(canvasSize)
+                val currentBoardStretchX by rememberUpdatedState(boardStretchX)
 
                 fun resolveDropTarget(pointerRoot: Offset, isDraggedEdgePiece: Boolean = false): Pair<Int?, Boolean> {
                     if (currentTrayVisible && currentOpenTrayBounds?.contains(pointerRoot) == true) {
@@ -1581,7 +1644,7 @@ fun PuzzleGameScreen(
                             val worldX = (firstDown.position.x - pan.x) / zX
                             val worldY = (firstDown.position.y - pan.y) / zY
 
-                            val hit = currentPieces.lastOrNull { p ->
+                            val hit = if (currentHideLoose) null else currentPieces.lastOrNull { p ->
                                 !p.inTray && !p.isPlaced &&
                                     worldX >= p.boardX - cW * 0.25f &&
                                     worldX <= p.boardX + cW * 1.25f &&
@@ -1617,6 +1680,8 @@ fun PuzzleGameScreen(
                             val longPressTimeout = viewConfiguration.longPressTimeoutMillis
                             var lastPointerPos = firstDown.position
                             var lastPointerType = firstDown.type
+                            var didTwoFingerPanOrZoom = false
+                            var didSingleFingerScroll = false
 
                             while (true) {
                                 val event = if (!currentMagnifierOn && dragPieceId != null && totalDistance <= touchSlop) {
@@ -1637,8 +1702,13 @@ fun PuzzleGameScreen(
 
                                 if (pressedChanges.size >= 2) {
                                     // Two-finger pinch-to-zoom & pan
+                                    viewResetAnimJob?.cancel()
                                     dragPieceId = null
                                     activeDragPieceId = null
+                                    isDrawingGroupBox = false
+                                    selectionRectStart = null
+                                    selectionRectEnd = null
+                                    didTwoFingerPanOrZoom = true
                                     userCustomizedView = true
                                     val gestureZoom = event.calculateZoom()
                                     val gesturePan = event.calculatePan()
@@ -1683,9 +1753,26 @@ fun PuzzleGameScreen(
                                         selectionRectEnd = change.position
                                         change.consume()
                                     } else if (totalDistance > touchSlop && delta != Offset.Zero) {
-                                        // Fondo fijo al arrastrar con ratón/un dedo (sin desplazar el tablero)
+                                        // Permite desplazar temporalmente el fondo al arrastrar, y al soltar vuelve a su sitio
+                                        viewResetAnimJob?.cancel()
+                                        didSingleFingerScroll = true
+                                        panOffset = currentPanOffset + delta
                                         change.consume()
                                     }
+                                }
+                            }
+
+                            if (didTwoFingerPanOrZoom || didSingleFingerScroll) {
+                                val (fitZ, _, _) = computeFittedView(currentCanvasSize)
+                                if (currentZoomY <= fitZ * 1.08f) {
+                                    animateReturnToOriginalView()
+                                } else {
+                                    panOffset = clampPanToViewport(
+                                        currentPanOffset,
+                                        currentZoomY * currentBoardStretchX,
+                                        currentZoomY,
+                                        currentCanvasSize
+                                    )
                                 }
                             }
 
@@ -1797,15 +1884,15 @@ fun PuzzleGameScreen(
                             size = Size(boardWidth, boardHeight)
                         )
 
-                        // Optional faint ghost image (or full-board peek when pieces are hidden)
-                        if (showGhost || (hidePiecesOnBoard && cutStyle != CutStyle.EXPERT)) {
+                        // Optional faint ghost image
+                        if (showGhost) {
                             drawImage(
                                 image = imageBitmap,
                                 srcOffset = cropSrcOffset,
                                 srcSize = cropSrcSize,
                                 dstOffset = IntOffset.Zero,
                                 dstSize = IntSize(boardWidth.roundToInt(), boardHeight.roundToInt()),
-                                alpha = if (hidePiecesOnBoard) 0.50f else 0.28f
+                                alpha = 0.28f
                             )
                         }
 
@@ -1821,10 +1908,10 @@ fun PuzzleGameScreen(
                             }
                         }
 
-                        // Draw placed pieces first, then floating unplaced pieces (hidden while eye-peek is active)
-                        val onBoardPieces = if (hidePiecesOnBoard) emptyList() else pieces.filter { !it.inTray }
+                        // Draw placed pieces first, then floating unplaced pieces (loose pieces hidden when eye toggle is ON)
+                        val onBoardPieces = pieces.filter { !it.inTray }
                         val placed = onBoardPieces.filter { it.isPlaced }
-                        val floating = onBoardPieces.filter { !it.isPlaced }
+                        val floating = if (hidePiecesOnBoard) emptyList() else onBoardPieces.filter { !it.isPlaced }
 
                         for (piece in placed) {
                             val path = piecePaths[piece.id] ?: continue
@@ -2001,18 +2088,39 @@ fun PuzzleGameScreen(
                         )
                         IconButton(
                             onClick = {
-                                userCustomizedView = true
-                                zoom = (zoom * 0.8f).coerceIn(0.25f, 4.5f)
+                                val (fitZ, _, _) = computeFittedView(canvasSize)
+                                val newZ = (zoom * 0.8f).coerceIn(0.25f, 4.5f)
+                                if (newZ <= fitZ * 1.08f) {
+                                    animateReturnToOriginalView()
+                                } else {
+                                    userCustomizedView = true
+                                    val center = Offset(canvasSize.width / 2f, canvasSize.height / 2f)
+                                    val factor = newZ / zoom.coerceAtLeast(0.05f)
+                                    val rawPan = center - (center - panOffset) * factor
+                                    zoom = newZ
+                                    panOffset = clampPanToViewport(rawPan, newZ * boardStretchX, newZ, canvasSize)
+                                }
                             },
                             modifier = Modifier.size(36.dp)
                         ) {
                             Icon(Icons.Default.Remove, contentDescription = "Alejar", modifier = Modifier.size(18.dp))
                         }
                         IconButton(
-                            onClick = { resetView() },
+                            onClick = { animateReturnToOriginalView() },
                             modifier = Modifier.size(36.dp)
                         ) {
                             Icon(Icons.Default.Refresh, contentDescription = "Centrar", modifier = Modifier.size(18.dp))
+                        }
+                        IconButton(
+                            onClick = { hidePiecesOnBoard = !hidePiecesOnBoard },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (hidePiecesOnBoard) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = if (hidePiecesOnBoard) "Mostrar piezas sueltas" else "Ocultar piezas sueltas",
+                                tint = if (hidePiecesOnBoard) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(19.dp)
+                            )
                         }
                         IconButton(
                             onClick = {
@@ -2032,8 +2140,14 @@ fun PuzzleGameScreen(
                         }
                         IconButton(
                             onClick = {
+                                viewResetAnimJob?.cancel()
                                 userCustomizedView = true
-                                zoom = (zoom * 1.25f).coerceIn(0.25f, 4.5f)
+                                val newZ = (zoom * 1.25f).coerceIn(0.25f, 4.5f)
+                                val center = Offset(canvasSize.width / 2f, canvasSize.height / 2f)
+                                val factor = newZ / zoom.coerceAtLeast(0.05f)
+                                val rawPan = center - (center - panOffset) * factor
+                                zoom = newZ
+                                panOffset = clampPanToViewport(rawPan, newZ * boardStretchX, newZ, canvasSize)
                             },
                             modifier = Modifier.size(36.dp)
                         ) {
@@ -3459,14 +3573,14 @@ fun PuzzleGameScreen(
                                             size = Size(boardWidth + framePad * 2, boardHeight + framePad * 2)
                                         )
                                         drawRect(boardTheme.boardSurfaceColor, Offset.Zero, Size(boardWidth, boardHeight))
-                                        if ((showGhost || hidePiecesOnBoard) && cutStyle != CutStyle.EXPERT) {
+                                        if (showGhost && cutStyle != CutStyle.EXPERT) {
                                             drawImage(
                                                 image = imageBitmap,
                                                 srcOffset = cropSrcOffset,
                                                 srcSize = cropSrcSize,
                                                 dstOffset = IntOffset.Zero,
                                                 dstSize = IntSize(boardWidth.roundToInt(), boardHeight.roundToInt()),
-                                                alpha = if (hidePiecesOnBoard) 0.50f else 0.28f,
+                                                alpha = 0.28f,
                                                 filterQuality = FilterQuality.Medium
                                             )
                                         }
@@ -3481,9 +3595,10 @@ fun PuzzleGameScreen(
                                             }
                                         }
                                         val halfSpanWorld = (radius / magScale) + hypot(cellW, cellH) * 0.95f
-                                        if (!hidePiecesOnBoard) pieces.asSequence()
+                                        pieces.asSequence()
                                             .filter {
                                                 !it.inTray &&
+                                                    (!hidePiecesOnBoard || it.isPlaced) &&
                                                     abs(it.boardX + cellW / 2f - worldPx) <= halfSpanWorld &&
                                                     abs(it.boardY + cellH / 2f - worldPy) <= halfSpanWorld
                                             }
