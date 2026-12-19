@@ -295,8 +295,9 @@ fun PuzzleGameScreen(
         (1000f * imageBitmap.height.toFloat() / imageBitmap.width.toFloat()).coerceIn(500f, 1500f)
     }
     val (cropSrcOffset, cropSrcSize) = remember(imageBitmap, boardWidth, boardHeight, isAndroidPhone, canvasSize) {
-        val targetRatio = if (isAndroidPhone && canvasSize.width > 0 && canvasSize.height > 0) {
-            (canvasSize.width.toFloat() / canvasSize.height.toFloat()).coerceIn(0.45f, 2.40f)
+        val isPhoneLandscape = isAndroidPhone && canvasSize.width > canvasSize.height && canvasSize.height > 0
+        val targetRatio = if (isPhoneLandscape) {
+            (canvasSize.width.toFloat() / canvasSize.height.toFloat()).coerceIn(1.0f, 2.40f)
         } else {
             boardWidth / boardHeight
         }
@@ -799,9 +800,15 @@ fun PuzzleGameScreen(
         val fitZ: Float
         val fitStretch: Float
         if (isAndroidPhone) {
-            // Auto full-screen on Android phone: fills 100% width AND 100% height edge-to-edge with zero outer background
-            fitZ = (usableH / boardHeight).coerceIn(0.15f, 6.0f)
-            fitStretch = (usableW / (boardWidth * fitZ)).coerceIn(0.25f, 4.0f)
+            if (isLandscape) {
+                // Solo en horizontal en móvil Android: ocupa 100% ancho y 100% alto borde a borde
+                fitZ = (usableH / boardHeight).coerceIn(0.15f, 6.0f)
+                fitStretch = (usableW / (boardWidth * fitZ)).coerceIn(0.55f, 3.0f)
+            } else {
+                // En vertical mantiene la proporción natural del cuadro sin estirar ni recortar
+                fitStretch = 1f
+                fitZ = min(usableW / boardWidth, usableH / boardHeight).coerceIn(0.15f, 4.5f)
+            }
         } else if (isLandscape) {
             val scaleY = (usableH / boardHeight).coerceIn(0.20f, 4.5f)
             val naturalW = boardWidth * scaleY
@@ -1929,6 +1936,14 @@ fun PuzzleGameScreen(
                             topLeft = Offset.Zero,
                             size = Size(boardWidth, boardHeight)
                         )
+                        if (isAndroidPhone && canvasSize.width <= canvasSize.height) {
+                            drawRect(
+                                color = Color(0xFF94A3B8).copy(alpha = 0.30f),
+                                topLeft = Offset.Zero,
+                                size = Size(boardWidth, boardHeight),
+                                style = Stroke(width = 1.8f)
+                            )
+                        }
 
                         // Optional faint ghost image
                         if (showGhost) {
