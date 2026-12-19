@@ -58,7 +58,7 @@ actual suspend fun httpPostForm(url: String, formBody: String): String? =
 actual suspend fun httpPostJson(url: String, jsonBody: String): String? =
     postText(url, "application/json; charset=utf-8", jsonBody)
 
-actual suspend fun httpGetImageBitmap(url: String): ImageBitmap? {
+actual suspend fun httpGetImageBitmap(url: String, maxDimension: Int): ImageBitmap? {
     return runCatching {
         val response: Response = fetchGetWithTimeout(url.toJsString(), 18_000).await()
         if (!response.ok) return null

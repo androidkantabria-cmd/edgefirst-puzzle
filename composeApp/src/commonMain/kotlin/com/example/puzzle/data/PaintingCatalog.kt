@@ -639,4 +639,61 @@ object PaintingCatalog {
             isUnlockedByDefault = false
         )
     )
+
+    val dailyPool: List<Painting> by lazy {
+        paintings.filter { !it.id.startsWith("kids_") && it.drawableRes != null }
+    }
+
+    /**
+     * Exact civil date (YYYY-MM-DD) -> days since 1970-01-01 (Howard Hinnant algorithm).
+     * Guarantees consecutive calendar days ALWAYS produce consecutive integer values.
+     */
+    fun epochDayFromDateKey(dateKey: String): Int {
+        val parts = dateKey.trim().split("-")
+        if (parts.size != 3) return 0
+        val y0 = parts[0].toIntOrNull() ?: return 0
+        val m0 = parts[1].toIntOrNull() ?: return 0
+        val d = parts[2].toIntOrNull() ?: return 0
+        val y = if (m0 <= 2) y0 - 1 else y0
+        val era = if (y >= 0) y / 400 else (y - 399) / 400
+        val yoe = y - era * 400
+        val mp = if (m0 > 2) m0 - 3 else m0 + 9
+        val doy = (153 * mp + 2) / 5 + d - 1
+        val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        return era * 146097 + doe - 719468
+    }
+
+    private fun gcd(a: Int, b: Int): Int {
+        var x = kotlin.math.abs(a)
+        var y = kotlin.math.abs(b)
+        while (y != 0) {
+            val t = x % y
+            x = y
+            y = t
+        }
+        return x.coerceAtLeast(1)
+    }
+
+    /**
+     * Deterministic daily painting rotation: changes every single calendar day across all
+     * 36 non-kids HD artworks with zero repeats across an entire 36-day cycle.
+     */
+    fun dailyPaintingForDate(dateKey: String): Painting {
+        val pool = dailyPool.ifEmpty { paintings }
+        val size = pool.size
+        if (size <= 1) return pool.first()
+        var stride = 7
+        while (gcd(stride, size) != 1) {
+            stride += 2
+        }
+        val dayNum = epochDayFromDateKey(dateKey)
+        val idx = (((dayNum * stride + 5) % size) + size) % size
+        return pool[idx]
+    }
+
+    fun dailySeedForDate(dateKey: String): Int {
+        val dayNum = epochDayFromDateKey(dateKey)
+        val mixed = (dayNum * 2654435761L).toInt() and 0x7FFFFFFF
+        return (mixed % 900_000) + 100_000
+    }
 }

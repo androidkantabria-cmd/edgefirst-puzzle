@@ -167,6 +167,7 @@ import com.example.puzzle.model.WorldCollections
 import com.example.puzzle.network.PlatformQrBridge
 import com.example.puzzle.network.rememberPhotoPickerLauncher
 import com.example.puzzle.storage.GameSaveRepository
+import com.example.puzzle.storage.PlatformStorage
 import com.example.puzzle.storage.SavedPuzzleGame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -264,12 +265,12 @@ fun GalleryScreen(
     }
 
     LaunchedEffect(Unit) {
-        MuseumRepository.prefetchGalleryWarmup(WorldCollections, maxCollections = 3, thumbsPerCollection = 6)
+        MuseumRepository.prefetchGalleryWarmup(WorldCollections, maxCollections = 4, thumbsPerCollection = 8)
     }
 
     LaunchedEffect(museumPaintings) {
         if (museumPaintings.isNotEmpty()) {
-            MuseumRepository.prefetchPaintingThumbnails(museumPaintings, limit = 12)
+            MuseumRepository.prefetchPaintingThumbnails(museumPaintings, limit = 18)
         }
     }
 
@@ -321,8 +322,12 @@ fun GalleryScreen(
             val extra = MuseumRepository.fetchMuseumPaintings(museum, page = nextPage)
             if (extra.isNotEmpty()) {
                 currentPage = nextPage
-                museumPaintings = (museumPaintings + extra)
-                    .distinctBy { MuseumRepository.seriesKey(it.title).ifBlank { it.id } }
+                museumPaintings = MuseumRepository.deduplicatePaintings(
+                    museumPaintings + extra,
+                    collectionId = museum.id,
+                    maxPerSubjectStem = 2,
+                    enforceGlobalOwnership = false
+                )
             }
             isLoadingMore = false
         }
@@ -679,15 +684,17 @@ fun GalleryScreen(
                             dailyInfo = dailyInfo,
                             streak = dailyStreak,
                             onPlayToday = {
-                                val resolvedDaily = dailyInfo ?: DailyChallengeInfo(
-                                    dateKey = "hoy",
-                                    seed = 20261210,
-                                    paintingIndex = 0,
-                                    difficultyId = "100"
-                                )
-                                val p = PaintingCatalog.paintings[resolvedDaily.paintingIndex % PaintingCatalog.paintings.size]
-                                val diff = DefaultDifficulties.firstOrNull { it.id == resolvedDaily.difficultyId }
-                                    ?: DefaultDifficulties.first { it.id == "100" }
+                                val todayKey = dailyInfo?.dateKey?.takeIf { it.length >= 10 }
+                                    ?: PlatformStorage.currentLocalDateKey()
+                                val resolvedDaily = dailyInfo?.copy(dateKey = todayKey, difficultyId = "36")
+                                    ?: DailyChallengeInfo(
+                                        dateKey = todayKey,
+                                        seed = PaintingCatalog.dailySeedForDate(todayKey),
+                                        paintingIndex = 0,
+                                        difficultyId = "36"
+                                    )
+                                val p = PaintingCatalog.dailyPaintingForDate(todayKey)
+                                val diff = DefaultDifficulties.first { it.id == "36" }
                                 onStartDailyChallenge(resolvedDaily, p, diff, playerDisplayName)
                             },
                             onOpenLeaderboard = { showDailyDialog = true }
@@ -1563,31 +1570,33 @@ private fun DailyChallengeHeroCard(
     onOpenLeaderboard: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    val todayPainting = remember(dailyInfo) {
-        val idx = (dailyInfo?.paintingIndex ?: 0).coerceAtLeast(0)
-        PaintingCatalog.paintings[idx % PaintingCatalog.paintings.size]
+    val todayDateKey = remember(dailyInfo?.dateKey) {
+        dailyInfo?.dateKey?.takeIf { it.length >= 10 } ?: PlatformStorage.currentLocalDateKey()
     }
-    val dailyPiecesLabel = remember(dailyInfo) {
-        val id = dailyInfo?.difficultyId ?: "100"
-        val diff = DefaultDifficulties.firstOrNull { it.id == id } ?: DefaultDifficulties.first { it.id == "100" }
+    val todayPainting = remember(todayDateKey) {
+        PaintingCatalog.dailyPaintingForDate(todayDateKey)
+    }
+    val dailyPiecesLabel = remember {
+        val diff = DefaultDifficulties.first { it.id == "36" }
         "${diff.cols * diff.rows} pzs"
     }
-    val gradient = Brush.linearGradient(
-        colors = listOf(Color(0xE80B1324), Color(0xCC0C2B4D), Color(0xC00D5C54))
+    // Translucent directional scrim so today's artwork shines clearly and visibly changes every single day
+    val gradient = Brush.horizontalGradient(
+        colors = listOf(Color(0xC2091224), Color(0x780B1A33), Color(0x340B1A33))
     )
     Surface(
         shape = RoundedCornerShape(22.dp),
         shadowElevation = 8.dp,
-        border = BorderStroke(1.dp, Color(0xFFE8C078).copy(alpha = 0.35f)),
+        border = BorderStroke(1.2.dp, Color(0xFFE8C078).copy(alpha = 0.50f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             todayPainting.drawableRes?.let { res ->
                 Image(
                     painter = painterResource(res),
-                    contentDescription = null,
+                    contentDescription = todayPainting.title,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.matchParentSize().alpha(0.32f)
+                    modifier = Modifier.matchParentSize()
                 )
             }
             BoxWithConstraints(
@@ -1660,10 +1669,10 @@ private fun DailyChallengeHeroCard(
                                     streakBadge()
                                 }
                                 Text(
-                                    text = dailyInfo?.dateKey?.let { "${strings.dailyHeroSubtitle} · $dailyPiecesLabel · $it" }
-                                        ?: "${strings.dailyHeroSubtitle} · $dailyPiecesLabel",
+                                    text = "${todayPainting.title} · $dailyPiecesLabel · $todayDateKey",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.88f),
+                                    color = Color.White.copy(alpha = 0.94f),
+                                    fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1715,10 +1724,10 @@ private fun DailyChallengeHeroCard(
                                 streakBadge()
                             }
                             Text(
-                                text = dailyInfo?.dateKey?.let { "${strings.dailyHeroSubtitle} · $dailyPiecesLabel · $it" }
-                                    ?: "${strings.dailyHeroSubtitle} · $dailyPiecesLabel",
+                                text = "${todayPainting.title} · $dailyPiecesLabel · $todayDateKey",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.88f),
+                                color = Color.White.copy(alpha = 0.94f),
+                                fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1782,16 +1791,16 @@ private fun ModernCollectionCard(
     val fallbackDrawable = remember(collection.id) { PaintingCatalog.collectionFallbackDrawable(collection.id) }
     val preview = collection.previewUrl
     var coverBitmap by remember(preview) {
-        mutableStateOf<ImageBitmap?>(MuseumRepository.peekCachedImage(preview))
+        mutableStateOf<ImageBitmap?>(MuseumRepository.peekCachedImage(preview, isThumbnail = true))
     }
     if (preview != null && coverBitmap == null) {
         LaunchedEffect(preview) {
-            coverBitmap = MuseumRepository.loadCachedImage(preview)
+            coverBitmap = MuseumRepository.loadCachedImage(preview, isThumbnail = true)
         }
     }
     val remoteAlpha by animateFloatAsState(
         targetValue = if (coverBitmap != null) 1f else 0f,
-        animationSpec = tween(durationMillis = 360)
+        animationSpec = tween(durationMillis = 180)
     )
     val badgeBg = when (collection.badge) {
         "TOP" -> Color(0xFF059669)
@@ -2234,15 +2243,15 @@ private fun DailyChallengeDialog(
 ) {
     val strings = LocalAppStrings.current
     var playerName by remember(defaultPlayerName) { mutableStateOf(defaultPlayerName) }
-    val resolvedDaily = dailyInfo ?: DailyChallengeInfo(
-        dateKey = "hoy",
-        seed = 20261210,
+    val todayKey = dailyInfo?.dateKey?.takeIf { it.length >= 10 } ?: PlatformStorage.currentLocalDateKey()
+    val resolvedDaily = dailyInfo?.copy(dateKey = todayKey, difficultyId = "36") ?: DailyChallengeInfo(
+        dateKey = todayKey,
+        seed = PaintingCatalog.dailySeedForDate(todayKey),
         paintingIndex = 0,
-        difficultyId = "100"
+        difficultyId = "36"
     )
-    val dailyPainting = PaintingCatalog.paintings[resolvedDaily.paintingIndex % PaintingCatalog.paintings.size]
-    val dailyDiff = DefaultDifficulties.firstOrNull { it.id == resolvedDaily.difficultyId }
-        ?: DefaultDifficulties.first { it.id == "100" }
+    val dailyPainting = PaintingCatalog.dailyPaintingForDate(todayKey)
+    val dailyDiff = DefaultDifficulties.first { it.id == "36" }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -2479,19 +2488,19 @@ private fun PaintingCard(
     val numTag = "#${puzzleNumber.toString().padStart(2, '0')}"
     val thumbUrl = painting.thumbnailUrl
     var remoteBitmap by remember(thumbUrl) {
-        mutableStateOf<ImageBitmap?>(MuseumRepository.peekCachedImage(thumbUrl))
+        mutableStateOf<ImageBitmap?>(MuseumRepository.peekCachedImage(thumbUrl, isThumbnail = true))
     }
     var loadFinished by remember(thumbUrl) { mutableStateOf(remoteBitmap != null) }
     if (painting.drawableRes == null && thumbUrl != null && remoteBitmap == null) {
         LaunchedEffect(thumbUrl) {
             loadFinished = false
-            remoteBitmap = MuseumRepository.loadCachedImage(thumbUrl)
+            remoteBitmap = MuseumRepository.loadCachedImage(thumbUrl, isThumbnail = true)
             loadFinished = true
         }
     }
     val remoteAlpha by animateFloatAsState(
         targetValue = if (remoteBitmap != null) 1f else 0f,
-        animationSpec = tween(durationMillis = 320)
+        animationSpec = tween(durationMillis = 180)
     )
 
     Card(
@@ -2688,7 +2697,12 @@ private fun PuzzleSetupDialog(
         painting.id.startsWith("kids_") || painting.style.contains("3+") || painting.museum.contains("3+")
     }
     var selectedDifficulty by remember(painting.id, isKidsPuzzle) {
-        mutableStateOf(if (isKidsPuzzle) DefaultDifficulties[0] else DefaultDifficulties[3])
+        val defaultNormal = if (PlatformQrBridge.deviceRole == "mobile") {
+            DefaultDifficulties.first { it.id == "36" }
+        } else {
+            DefaultDifficulties[3]
+        }
+        mutableStateOf(if (isKidsPuzzle) DefaultDifficulties[0] else defaultNormal)
     }
     var trialUnlockedDiffId by remember(painting.id) { mutableStateOf<String?>(null) }
     var trialPendingDiff by remember(painting.id) { mutableStateOf<DifficultyLevel?>(null) }

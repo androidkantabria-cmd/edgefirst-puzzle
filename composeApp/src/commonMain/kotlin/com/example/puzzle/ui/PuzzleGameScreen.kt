@@ -1,6 +1,13 @@
 package com.example.puzzle.ui
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -279,14 +286,20 @@ fun PuzzleGameScreen(
         }
     }
 
-    // Viewport pan & zoom (keep natural aspect ratio stable across Portrait <-> Landscape rotations)
+    // Viewport pan & zoom (auto full-screen on Android mobile, natural aspect ratio on Desktop/TV)
+    val isTvMode = LocalIsTvMode.current
+    val isAndroidPhone = PlatformQrBridge.deviceRole == "mobile" && !isTvMode
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val boardWidth = 1000f
     val boardHeight = remember(imageBitmap) {
         (1000f * imageBitmap.height.toFloat() / imageBitmap.width.toFloat()).coerceIn(500f, 1500f)
     }
-    val (cropSrcOffset, cropSrcSize) = remember(imageBitmap, boardWidth, boardHeight) {
-        val targetRatio = boardWidth / boardHeight
+    val (cropSrcOffset, cropSrcSize) = remember(imageBitmap, boardWidth, boardHeight, isAndroidPhone, canvasSize) {
+        val targetRatio = if (isAndroidPhone && canvasSize.width > 0 && canvasSize.height > 0) {
+            (canvasSize.width.toFloat() / canvasSize.height.toFloat()).coerceIn(0.45f, 2.40f)
+        } else {
+            boardWidth / boardHeight
+        }
         val imgW = imageBitmap.width.toFloat()
         val imgH = imageBitmap.height.toFloat()
         val imgRatio = imgW / imgH
@@ -775,17 +788,21 @@ fun PuzzleGameScreen(
     fun computeFittedView(size: IntSize): Triple<Float, Float, Offset> {
         if (size.width <= 0 || size.height <= 0) return Triple(1f, 1f, Offset.Zero)
         val isLandscape = size.width > size.height
-        val padX = with(density) { (if (isLandscape) 24.dp else 16.dp).toPx() }
+        val padX = if (isAndroidPhone) 0f else with(density) { (if (isLandscape) 24.dp else 16.dp).toPx() }
             .coerceIn(24f, size.width * 0.10f)
-        val padTop = with(density) { (if (isLandscape) 28.dp else 32.dp).toPx() }
+        val padTop = if (isAndroidPhone) 0f else with(density) { (if (isLandscape) 28.dp else 32.dp).toPx() }
             .coerceIn(36f, size.height * 0.14f)
-        val padBottom = with(density) { (if (isLandscape) 22.dp else 24.dp).toPx() }
+        val padBottom = if (isAndroidPhone) 0f else with(density) { (if (isLandscape) 22.dp else 24.dp).toPx() }
             .coerceIn(24f, size.height * 0.12f)
         val usableW = (size.width.toFloat() - padX * 2f).coerceAtLeast(120f)
         val usableH = (size.height.toFloat() - padTop - padBottom).coerceAtLeast(120f)
         val fitZ: Float
         val fitStretch: Float
-        if (isLandscape) {
+        if (isAndroidPhone) {
+            // Auto full-screen on Android phone: fills 100% width AND 100% height edge-to-edge with zero outer background
+            fitZ = (usableH / boardHeight).coerceIn(0.15f, 6.0f)
+            fitStretch = (usableW / (boardWidth * fitZ)).coerceIn(0.25f, 4.0f)
+        } else if (isLandscape) {
             val scaleY = (usableH / boardHeight).coerceIn(0.20f, 4.5f)
             val naturalW = boardWidth * scaleY
             if (naturalW <= usableW) {
@@ -815,7 +832,7 @@ fun PuzzleGameScreen(
         val (_, _, fitPan) = computeFittedView(size)
         val bw = boardWidth * activeZoomX
         val bh = boardHeight * activeZoomY
-        val margin = 48f
+        val margin = if (isAndroidPhone) 0f else 48f
         val clampedX = if (bw + margin * 2f <= size.width) {
             fitPan.x
         } else {
@@ -904,7 +921,7 @@ fun PuzzleGameScreen(
         }
     }
 
-    LaunchedEffect(boardHeight) {
+    LaunchedEffect(canvasSize, boardHeight) {
         if (canvasSize.width > 0 && canvasSize.height > 0 && !userCustomizedView) {
             fitBoardToViewport(canvasSize)
         }
@@ -1091,7 +1108,6 @@ fun PuzzleGameScreen(
         exitPuzzle()
     }
 
-    val isTvMode = LocalIsTvMode.current
     val fullscreenController = LocalFullscreenController.current
     androidx.compose.runtime.DisposableEffect(isTvMode) {
         if (PlatformQrBridge.deviceRole == "mobile" && !isTvMode) {
@@ -1204,9 +1220,35 @@ fun PuzzleGameScreen(
         val rootMaxWidth = maxWidth
         val useSideTray = rootMaxWidth >= 560.dp || isTvMode
         val isCompactViewport = (rootMaxWidth < 920.dp || maxHeight < 520.dp) && !isTvMode
-        val isAndroidPhone = PlatformQrBridge.deviceRole == "mobile" && !isTvMode
         val allowMultiSelect = PlatformQrBridge.deviceRole != "mobile"
         var showAndroidBars by remember { mutableStateOf(!isAndroidPhone) }
+
+        val dragLiftScale by animateFloatAsState(
+            targetValue = if (activeDragPieceId != null) 1.085f else 1f,
+            animationSpec = spring(dampingRatio = 0.56f, stiffness = 460f),
+            label = "dragLiftScale"
+        )
+        val selectedLiftScale by animateFloatAsState(
+            targetValue = if (selectedPieceId != null && activeDragPieceId == null) 1.045f else 1f,
+            animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
+            label = "selectedLiftScale"
+        )
+        val hasActivePiece = activeDragPieceId != null || selectedPieceId != null || selectedGroupIds.isNotEmpty()
+        val selectionPulse = if (hasActivePiece) {
+            val infiniteTransition = rememberInfiniteTransition(label = "pieceSelectionPulse")
+            val pulse by infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 820, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "pulseVal"
+            )
+            pulse
+        } else {
+            0f
+        }
         val barsVisible = !isAndroidPhone || showAndroidBars
         var showTopBarOnDesktop by remember { mutableStateOf(false) }
 
@@ -1533,7 +1575,7 @@ fun PuzzleGameScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .background(boardTheme.backgroundColor)
+                .background(if (isAndroidPhone) boardTheme.boardSurfaceColor else boardTheme.backgroundColor)
                 .onSizeChanged { containerSize = it }
                 .onGloballyPositioned { containerRootPos = it.positionInRoot() }
                 .pointerInput(isMagnifierOn) {
@@ -1681,7 +1723,6 @@ fun PuzzleGameScreen(
                             var lastPointerPos = firstDown.position
                             var lastPointerType = firstDown.type
                             var didTwoFingerPanOrZoom = false
-                            var didSingleFingerScroll = false
 
                             while (true) {
                                 val event = if (!currentMagnifierOn && dragPieceId != null && totalDistance <= touchSlop) {
@@ -1714,9 +1755,15 @@ fun PuzzleGameScreen(
                                     val gesturePan = event.calculatePan()
                                     val centroid = event.calculateCentroid(useCurrent = false)
                                     val oldZ = zoom
-                                    val newZ = (oldZ * gestureZoom).coerceIn(0.25f, 4.5f)
+                                    val minZoom = if (isAndroidPhone) computeFittedView(canvasSize).first else 0.25f
+                                    val newZ = (oldZ * gestureZoom).coerceIn(minZoom, 4.5f)
                                     val factor = newZ / oldZ
-                                    panOffset = centroid - (centroid - panOffset) * factor + gesturePan
+                                    val rawPan = centroid - (centroid - panOffset) * factor + gesturePan
+                                    panOffset = if (isAndroidPhone) {
+                                        clampPanToViewport(rawPan, newZ * boardStretchX, newZ, canvasSize)
+                                    } else {
+                                        rawPan
+                                    }
                                     zoom = newZ
                                     totalDistance = touchSlop + 1f
                                     event.changes.forEach { it.consume() }
@@ -1752,17 +1799,14 @@ fun PuzzleGameScreen(
                                     } else if (isDrawingGroupBox) {
                                         selectionRectEnd = change.position
                                         change.consume()
-                                    } else if (!currentMagnifierOn && totalDistance > touchSlop && delta != Offset.Zero) {
-                                        // Permite desplazar temporalmente el fondo al arrastrar, y al soltar vuelve a su sitio
-                                        viewResetAnimJob?.cancel()
-                                        didSingleFingerScroll = true
-                                        panOffset = panOffset + delta
+                                    } else if (totalDistance > touchSlop && delta != Offset.Zero) {
+                                        // Fondo fijo al arrastrar con un dedo (sin desplazar el tablero)
                                         change.consume()
                                     }
                                 }
                             }
 
-                            if (didTwoFingerPanOrZoom || didSingleFingerScroll) {
+                            if (didTwoFingerPanOrZoom) {
                                 val (fitZ, _, _) = computeFittedView(canvasSize)
                                 if (zoom <= fitZ * 1.08f) {
                                     animateReturnToOriginalView()
@@ -1859,24 +1903,26 @@ fun PuzzleGameScreen(
                         translate(left = panOffset.x, top = panOffset.y)
                         scale(scaleX = zoomX, scaleY = zoomY, pivot = Offset.Zero)
                     }) {
-                        // Gallery board drop shadow & layered museum frame
-                        val framePad = 16f
-                        drawRect(
-                            color = Color.Black.copy(alpha = 0.42f),
-                            topLeft = Offset(-framePad + 10f, -framePad + 14f),
-                            size = Size(boardWidth + framePad * 2, boardHeight + framePad * 2)
-                        )
-                        drawRect(
-                            color = boardTheme.frameColor,
-                            topLeft = Offset(-framePad, -framePad),
-                            size = Size(boardWidth + framePad * 2, boardHeight + framePad * 2)
-                        )
-                        drawRect(
-                            color = Color(0xFFD8B168).copy(alpha = 0.42f),
-                            topLeft = Offset(-4f, -4f),
-                            size = Size(boardWidth + 8f, boardHeight + 8f),
-                            style = Stroke(width = 2.5f)
-                        )
+                        // Gallery board drop shadow & layered museum frame (omitted on Android phone for clean full-screen fit)
+                        if (!isAndroidPhone) {
+                            val framePad = 16f
+                            drawRect(
+                                color = Color.Black.copy(alpha = 0.42f),
+                                topLeft = Offset(-framePad + 10f, -framePad + 14f),
+                                size = Size(boardWidth + framePad * 2, boardHeight + framePad * 2)
+                            )
+                            drawRect(
+                                color = boardTheme.frameColor,
+                                topLeft = Offset(-framePad, -framePad),
+                                size = Size(boardWidth + framePad * 2, boardHeight + framePad * 2)
+                            )
+                            drawRect(
+                                color = Color(0xFFD8B168).copy(alpha = 0.42f),
+                                topLeft = Offset(-4f, -4f),
+                                size = Size(boardWidth + 8f, boardHeight + 8f),
+                                style = Stroke(width = 2.5f)
+                            )
+                        }
                         // Board surface
                         drawRect(
                             color = boardTheme.boardSurfaceColor,
@@ -1956,8 +2002,17 @@ fun PuzzleGameScreen(
                             if (activeDragPieceId != null && piece.id in draggedClusterIds) continue
                             val path = piecePaths[piece.id] ?: continue
                             val isActive = piece.id == selectedPieceId || piece.id in selectedGroupIds
+                            val liftY = if (isActive) -3.2f * (0.65f + 0.35f * selectionPulse) else 0f
+                            val activeScale = if (isActive) selectedLiftScale else 1f
                             withTransform({
-                                translate(left = piece.boardX, top = piece.boardY)
+                                translate(left = piece.boardX, top = piece.boardY + liftY)
+                                if (activeScale != 1f) {
+                                    scale(
+                                        scaleX = activeScale,
+                                        scaleY = activeScale,
+                                        pivot = Offset(cellW / 2f, cellH / 2f)
+                                    )
+                                }
                                 if (piece.rotation != 0) {
                                     rotate(
                                         degrees = piece.rotation.toFloat(),
@@ -1965,7 +2020,6 @@ fun PuzzleGameScreen(
                                     )
                                 }
                             }) {
-                                val shadowShift = 0f
                                 drawRealisticJigsawPiece(
                                     piece = piece,
                                     path = path,
@@ -1977,7 +2031,8 @@ fun PuzzleGameScreen(
                                     cellW = cellW,
                                     cellH = cellH,
                                     isPlaced = false,
-                                    isActive = isActive
+                                    isActive = isActive,
+                                    selectionPulse = if (isActive) selectionPulse else 0f
                                 )
                             }
                         }
@@ -3368,7 +3423,12 @@ fun PuzzleGameScreen(
                             for (piece in movingPieces) {
                                 val path = piecePaths[piece.id] ?: continue
                                 withTransform({
-                                    translate(left = piece.boardX, top = piece.boardY)
+                                    translate(left = piece.boardX, top = piece.boardY - 6.5f)
+                                    scale(
+                                        scaleX = dragLiftScale,
+                                        scaleY = dragLiftScale,
+                                        pivot = Offset(cellW / 2f, cellH / 2f)
+                                    )
                                     if (piece.rotation != 0) {
                                         rotate(
                                             degrees = piece.rotation.toFloat(),
@@ -3387,7 +3447,9 @@ fun PuzzleGameScreen(
                                         cellW = cellW,
                                         cellH = cellH,
                                         isPlaced = false,
-                                        isActive = true
+                                        isActive = true,
+                                        isDragging = true,
+                                        selectionPulse = selectionPulse
                                     )
                                 }
                             }
@@ -3761,16 +3823,16 @@ fun PuzzleGameScreen(
             title = { Text("$boxTitle ($countInBox) · ${strings.boxOpenQuestionTitle}") },
             text = { Text(strings.boxOpenQuestionBody) },
             confirmButton = {
-                Button(onClick = {
+                Button(onClick = { pendingBoxChoice = null }) {
+                    Text(strings.oneByOneBtn)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
                     pendingBoxChoice = null
                     scatterGroupToBoard(choiceFilter, boxIdx = choiceBoxNum.coerceIn(1, 5))
                 }) {
                     Text(strings.dumpAllBtn)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingBoxChoice = null }) {
-                    Text(strings.oneByOneBtn)
                 }
             }
         )
@@ -4167,6 +4229,14 @@ private fun PieceTrayPanel(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(if (compact) 14.dp else 18.dp)
                     )
+                    if (trayPieces.isNotEmpty()) {
+                        TrayGroupPill(
+                            label = strings.dumpAllBtn,
+                            selected = false,
+                            compact = compact,
+                            onClick = onScatterGroup
+                        )
+                    }
                     Text(
                         text = when (trayFilter) {
                             TrayFilter.ALL -> "${strings.viewAllLabel} (${trayPieces.size})"
@@ -4181,29 +4251,21 @@ private fun PieceTrayPanel(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    if (trayPieces.isNotEmpty()) {
-                        if (allowMultiSelect) {
-                            TrayGroupPill(
-                                label = if (isWindowSelectMode) "Ventana ✓" else "Ventana",
-                                selected = isWindowSelectMode,
-                                compact = compact,
-                                onClick = { onWindowSelectModeChange(!isWindowSelectMode) }
-                            )
-                            if (selectedTrayPieceIds.isNotEmpty()) {
-                                TrayGroupPill(
-                                    label = "Sacar (${selectedTrayPieceIds.size})",
-                                    selected = true,
-                                    compact = compact,
-                                    onClick = onReleaseSelectedTrayPieces
-                                )
-                            }
-                        }
+                    if (trayPieces.isNotEmpty() && allowMultiSelect) {
                         TrayGroupPill(
-                            label = strings.dumpAllBtn,
-                            selected = false,
+                            label = if (isWindowSelectMode) "Ventana ✓" else "Ventana",
+                            selected = isWindowSelectMode,
                             compact = compact,
-                            onClick = onScatterGroup
+                            onClick = { onWindowSelectModeChange(!isWindowSelectMode) }
                         )
+                        if (selectedTrayPieceIds.isNotEmpty()) {
+                            TrayGroupPill(
+                                label = "Sacar (${selectedTrayPieceIds.size})",
+                                selected = true,
+                                compact = compact,
+                                onClick = onReleaseSelectedTrayPieces
+                            )
+                        }
                     }
                     IconButton(
                         onClick = onHideTray,
@@ -4229,6 +4291,16 @@ private fun PieceTrayPanel(
                         horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        if (trayPieces.isNotEmpty()) {
+                            item {
+                                TrayGroupPill(
+                                    label = strings.dumpAllBtn,
+                                    selected = false,
+                                    compact = compact,
+                                    onClick = onScatterGroup
+                                )
+                            }
+                        }
                         item {
                             TrayGroupPill(
                                 label = if (compact) "Ver (${pieces.count { it.inTray }})" else "Todas (${pieces.count { it.inTray }})",
@@ -4275,14 +4347,6 @@ private fun PieceTrayPanel(
                                     onBoxChange(boxNum)
                                     onFilterChange(TrayFilter.BOX)
                                 }
-                            )
-                        }
-                        item {
-                            TrayGroupPill(
-                                label = "Echar",
-                                selected = false,
-                                compact = compact,
-                                onClick = onScatterGroup
                             )
                         }
                     }
@@ -4789,22 +4853,50 @@ private fun DrawScope.drawRealisticJigsawPiece(
     cellH: Float,
     isPlaced: Boolean,
     isActive: Boolean,
-    useHighQuality: Boolean = false
+    useHighQuality: Boolean = false,
+    isDragging: Boolean = false,
+    selectionPulse: Float = 0f
 ) {
-    // Sombra suave cuando la pieza no está colocada (sin bordes ni contorno oscuro)
+    val unit = min(cellW, cellH).coerceAtLeast(16f)
+
+    // 1. Sombra 3D realista con elevación extra al seleccionar o arrastrar + grosor de cartón
     if (!isPlaced) {
-        val shadowOffset = min(cellW, cellH) * 0.05f
+        val baseShadow = unit * when {
+            isDragging -> 0.115f
+            isActive -> 0.080f
+            else -> 0.052f
+        }
+        // Sombra ambiental difusa
         withTransform({
-            translate(left = shadowOffset, top = shadowOffset)
+            translate(left = baseShadow * 1.25f, top = baseShadow * 1.35f)
         }) {
             drawPath(
                 path = path,
-                color = Color.Black.copy(alpha = 0.20f)
+                color = Color.Black.copy(alpha = if (isDragging) 0.18f else if (isActive) 0.15f else 0.12f)
+            )
+        }
+        // Sombra proyectada principal
+        withTransform({
+            translate(left = baseShadow * 0.72f, top = baseShadow * 0.85f)
+        }) {
+            drawPath(
+                path = path,
+                color = Color.Black.copy(alpha = if (isDragging) 0.34f else if (isActive) 0.28f else 0.24f)
+            )
+        }
+        // Grosor físico del borde de cartón 3D (extruded rim)
+        val thickness = (unit * 0.028f).coerceIn(1.8f, 3.6f)
+        withTransform({
+            translate(left = thickness * 0.85f, top = thickness)
+        }) {
+            drawPath(
+                path = path,
+                color = Color(0xFF1E293B).copy(alpha = 0.78f)
             )
         }
     }
 
-    // Dibujo principal limpio de la imagen recortada
+    // 2. Imagen recortada + biselado 3D interior (luz arriba-izquierda, sombra abajo-derecha) y brillo sutil
     clipPath(path) {
         drawImage(
             image = imageBitmap,
@@ -4817,20 +4909,75 @@ private fun DrawScope.drawRealisticJigsawPiece(
             dstSize = IntSize(boardWidth.roundToInt(), boardHeight.roundToInt()),
             filterQuality = if (useHighQuality) FilterQuality.Medium else FilterQuality.Low
         )
+
+        val bevelShift = (unit * if (isPlaced) 0.014f else 0.022f).coerceIn(1.1f, 2.8f)
+        val bevelStroke = (unit * if (isPlaced) 0.020f else 0.036f).coerceIn(1.4f, 4.0f)
+
+        // Bisel iluminado superior-izquierdo
+        withTransform({
+            translate(left = bevelShift, top = bevelShift)
+        }) {
+            drawPath(
+                path = path,
+                color = Color.White.copy(alpha = if (isPlaced) 0.16f else if (isActive) 0.56f else 0.44f),
+                style = Stroke(width = bevelStroke)
+            )
+        }
+        // Bisel sombreado inferior-derecho
+        withTransform({
+            translate(left = -bevelShift, top = -bevelShift)
+        }) {
+            drawPath(
+                path = path,
+                color = Color.Black.copy(alpha = if (isPlaced) 0.20f else 0.40f),
+                style = Stroke(width = bevelStroke)
+            )
+        }
+        // Brillo diagonal satinado sutil para sensación de pieza física
+        if (!isPlaced) {
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = if (isDragging) 0.16f else 0.10f),
+                        Color.Transparent,
+                        Color.Black.copy(alpha = 0.10f)
+                    ),
+                    start = Offset(-cellW * 0.2f, -cellH * 0.2f),
+                    end = Offset(cellW * 1.2f, cellH * 1.2f)
+                ),
+                topLeft = Offset(-cellW * 0.35f, -cellH * 0.35f),
+                size = Size(cellW * 1.7f, cellH * 1.7f)
+            )
+        }
     }
 
-    // Borde fino cian cuando está activa; borde blanco muy fino en fichas sueltas para verlas sobre el tablero
+    // 3. Contorno fino + halo animado en ficha seleccionada o arrastrada
     if (isActive) {
+        val pulse = selectionPulse.coerceIn(0f, 1f)
+        val glowWidth = (unit * (0.045f + 0.025f * pulse)).coerceIn(3.2f, 7.0f)
+        val coreWidth = (unit * 0.024f).coerceIn(1.8f, 3.2f)
+        // Halo exterior suave pulsante
         drawPath(
             path = path,
-            color = Color(0xFF38BDF8).copy(alpha = 0.90f),
-            style = Stroke(width = 1.4f)
+            color = Color(0xFF38BDF8).copy(alpha = 0.32f + 0.34f * pulse),
+            style = Stroke(width = glowWidth)
+        )
+        // Borde principal luminoso
+        drawPath(
+            path = path,
+            color = if (isDragging) Color(0xFFFDE047).copy(alpha = 0.95f) else Color(0xFF7DD3FC).copy(alpha = 0.95f),
+            style = Stroke(width = coreWidth)
         )
     } else if (!isPlaced) {
         drawPath(
             path = path,
-            color = Color.White.copy(alpha = 0.58f),
-            style = Stroke(width = 1.0f)
+            color = Color.Black.copy(alpha = 0.36f),
+            style = Stroke(width = 1.2f)
+        )
+        drawPath(
+            path = path,
+            color = Color.White.copy(alpha = 0.34f),
+            style = Stroke(width = 0.75f)
         )
     }
 }

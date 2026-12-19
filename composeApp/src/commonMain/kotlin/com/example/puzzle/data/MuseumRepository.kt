@@ -5,6 +5,7 @@ import com.example.puzzle.model.MuseumCollection
 import com.example.puzzle.model.Painting
 import com.example.puzzle.network.httpGetImageBitmap
 import com.example.puzzle.network.httpGetText
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -15,9 +16,20 @@ import kotlinx.coroutines.sync.withPermit
 object MuseumRepository {
     private val searchCache = mutableMapOf<String, List<Painting>>()
     private val imageCache = mutableMapOf<String, ImageBitmap>()
-    private val imageDownloadSemaphore = Semaphore(4)
+    private val inFlightImages = mutableMapOf<String, CompletableDeferred<ImageBitmap?>>()
+    // Cross-collection ownership map so the exact same Wikimedia photo never repeats in two different categories
+    private val globalItemOwner = mutableMapOf<String, String>()
+    private val imageDownloadSemaphore = Semaphore(8)
     private val thumbWidthRegex = Regex("/\\d+px-")
     private val seriesSuffixRegex = Regex("(\\s+--\\s+\\d+.*|\\s+[-#]?\\d+[a-z]?$|\\s+\\(\\d+\\)$|\\s+g\\d+$|\\s+v\\d+$|\\s+edit$)", RegexOption.IGNORE_CASE)
+    private val duplicateNoiseWords = setOf(
+        "view", "from", "the", "and", "with", "near", "over", "front", "rear", "side",
+        "left", "right", "interior", "exterior", "panorama", "panoramic", "night",
+        "sunset", "sunrise", "winter", "summer", "autumn", "spring", "aerial", "detail",
+        "crop", "cropped", "hdr", "retouched", "edit", "photo", "image", "frontansicht",
+        "heckansicht", "seitenansicht", "ansicht", "nord", "sued", "ost", "west",
+        "north", "south", "east", "de", "del", "la", "el", "los", "las", "di", "da", "in", "at", "of", "by", "on", "to"
+    )
 
     private fun canonicalMediaUrl(rawUrl: String): String {
         val noQuery = if (rawUrl.contains("wikimedia.org/")) rawUrl.substringBefore('?') else rawUrl
@@ -25,80 +37,164 @@ object MuseumRepository {
     }
 
     fun seriesKey(title: String): String {
-        return title.trim().lowercase()
+        val cleaned = title.trim().lowercase()
             .replace(seriesSuffixRegex, "")
-            .replace(Regex("\\b\\d{4}(-\\d{2})?(-\\d{2})?\\b"), "")
+            .replace(Regex("\\b\\d{4}(-\\d{2})?(-\\d{2})?\\b"), " ")
+            .replace(Regex("\\b(img|dsc|dscn|p\\d{3,}|pa\\d+|pb\\d+|dji)\\w*\\b"), " ")
+            .replace(Regex("\\b\\d+\\b"), " ")
             .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
             .trim()
-            .take(42)
+        val tokens = cleaned.split(" ").filter { it.length >= 2 && it !in duplicateNoiseWords }
+        return (if (tokens.isNotEmpty()) tokens.take(5).joinToString(" ") else cleaned).take(44)
     }
 
-    fun peekCachedImage(url: String?): ImageBitmap? {
+    internal fun subjectStem(title: String): String {
+        val key = seriesKey(title)
+        val tokens = key.split(" ").filter { it.length >= 3 }
+        return tokens.take(2).joinToString(" ").ifBlank { key }
+    }
+
+    internal fun deduplicatePaintings(
+        items: List<Painting>,
+        collectionId: String? = null,
+        maxPerSubjectStem: Int = 2,
+        enforceGlobalOwnership: Boolean = true
+    ): List<Painting> {
+        val seenIds = HashSet<String>()
+        val seenUrls = HashSet<String>()
+        val seenSeries = HashSet<String>()
+        val stemCounts = HashMap<String, Int>()
+        val out = ArrayList<Painting>(items.size)
+
+        for (p in items) {
+            if (!seenIds.add(p.id)) continue
+            val thumbCanonical = p.thumbnailUrl?.let(::canonicalMediaUrl)
+            if (thumbCanonical != null && !seenUrls.add(thumbCanonical)) continue
+            val sKey = seriesKey(p.title).ifBlank { p.id }
+            if (!seenSeries.add(sKey)) continue
+
+            if (enforceGlobalOwnership && collectionId != null) {
+                val idOwner = globalItemOwner[p.id]
+                if (idOwner != null && idOwner != collectionId) continue
+                if (thumbCanonical != null) {
+                    val urlOwner = globalItemOwner[thumbCanonical]
+                    if (urlOwner != null && urlOwner != collectionId) continue
+                }
+            }
+
+            val stem = subjectStem(p.title)
+            if (stem.isNotBlank() && maxPerSubjectStem > 0) {
+                val count = stemCounts[stem] ?: 0
+                if (count >= maxPerSubjectStem) continue
+                stemCounts[stem] = count + 1
+            }
+
+            if (enforceGlobalOwnership && collectionId != null) {
+                globalItemOwner[p.id] = collectionId
+                if (thumbCanonical != null) {
+                    globalItemOwner[thumbCanonical] = collectionId
+                }
+            }
+            out.add(p)
+        }
+        return out
+    }
+
+    private fun imageCacheKey(cleanUrl: String, isThumbnail: Boolean): String =
+        if (isThumbnail) "t:$cleanUrl" else "f:$cleanUrl"
+
+    fun peekCachedImage(url: String?, isThumbnail: Boolean = true): ImageBitmap? {
         if (url.isNullOrBlank()) return null
         val cleanUrl = canonicalMediaUrl(url)
-        return imageCache[cleanUrl] ?: imageCache[url]
+        val preferredKey = imageCacheKey(cleanUrl, isThumbnail)
+        return imageCache[preferredKey]
+            ?: (if (isThumbnail) imageCache[imageCacheKey(cleanUrl, false)] else null)
+            ?: imageCache[cleanUrl]
+            ?: imageCache[url]
     }
 
-    suspend fun loadCachedImage(url: String): ImageBitmap? {
+    suspend fun loadCachedImage(url: String, isThumbnail: Boolean = false): ImageBitmap? {
         val cleanUrl = canonicalMediaUrl(url)
-        imageCache[cleanUrl]?.let { return it }
-        imageCache[url]?.let { return it }
+        val key = imageCacheKey(cleanUrl, isThumbnail)
+        peekCachedImage(cleanUrl, isThumbnail)?.let { return it }
 
-        var loaded: ImageBitmap? = null
-        val backoffMs = longArrayOf(0L, 250L, 650L)
-        for (waitMs in backoffMs) {
-            if (waitMs > 0L) delay(waitMs)
-            loaded = imageDownloadSemaphore.withPermit {
-                imageCache[cleanUrl]?.let { return@withPermit it }
-                httpGetImageBitmap(cleanUrl) ?: if (cleanUrl != url) httpGetImageBitmap(url) else null
+        // Deduplicate concurrent downloads for the exact same image (prefetch + visible card)
+        val existingInFlight = inFlightImages[key]
+        if (existingInFlight != null) {
+            return existingInFlight.await()
+        }
+
+        val deferred = CompletableDeferred<ImageBitmap?>()
+        inFlightImages[key] = deferred
+        try {
+            val maxDim = if (isThumbnail) 512 else 2048
+            var loaded: ImageBitmap? = null
+            val backoffMs = if (isThumbnail) longArrayOf(0L, 120L) else longArrayOf(0L, 180L, 480L)
+            for (waitMs in backoffMs) {
+                if (waitMs > 0L) delay(waitMs)
+                loaded = imageDownloadSemaphore.withPermit {
+                    peekCachedImage(cleanUrl, isThumbnail)?.let { return@withPermit it }
+                    httpGetImageBitmap(cleanUrl, maxDimension = maxDim)
+                        ?: if (cleanUrl != url) httpGetImageBitmap(url, maxDimension = maxDim) else null
+                }
+                if (loaded != null) break
             }
-            if (loaded != null) break
+            if (loaded != null) {
+                if (imageCache.size > 320) {
+                    imageCache.keys.take(70).forEach { imageCache.remove(it) }
+                }
+                imageCache[key] = loaded
+            }
+            deferred.complete(loaded)
+            return loaded
+        } catch (t: Throwable) {
+            deferred.complete(null)
+            return null
+        } finally {
+            inFlightImages.remove(key)
         }
-        if (loaded == null) return null
-
-        if (imageCache.size > 240) {
-            imageCache.keys.take(50).forEach { imageCache.remove(it) }
-        }
-        imageCache[cleanUrl] = loaded
-        return loaded
     }
 
     /**
      * Quietly preloads the top free collections' metadata and leading thumbnails
-     * in the background after initial screen render so opening a collection feels instant.
+     * in parallel after initial screen render so opening a collection feels instant.
      */
     suspend fun prefetchGalleryWarmup(
         collections: List<MuseumCollection>,
-        maxCollections: Int = 3,
-        thumbsPerCollection: Int = 6
+        maxCollections: Int = 4,
+        thumbsPerCollection: Int = 8
     ) {
-        delay(450)
+        delay(220)
         val targets = collections.filter { !it.isProOnly }.take(maxCollections)
-        for (col in targets) {
-            val items = runCatching { fetchMuseumPaintings(col, page = 1) }.getOrDefault(emptyList())
-            if (items.isNotEmpty()) {
-                prefetchPaintingThumbnails(items, limit = thumbsPerCollection)
+        coroutineScope {
+            for (col in targets) {
+                launch {
+                    val items = runCatching { fetchMuseumPaintings(col, page = 1) }.getOrDefault(emptyList())
+                    if (items.isNotEmpty()) {
+                        prefetchPaintingThumbnails(items, limit = thumbsPerCollection)
+                    }
+                }
             }
-            delay(150)
         }
     }
 
     /**
      * Preloads remote thumbnails for a visible list of paintings using bounded concurrency.
      */
-    suspend fun prefetchPaintingThumbnails(paintings: List<Painting>, limit: Int = 10) {
+    suspend fun prefetchPaintingThumbnails(paintings: List<Painting>, limit: Int = 18) {
         val urls = paintings
             .asSequence()
             .filter { it.drawableRes == null }
             .mapNotNull { it.thumbnailUrl }
-            .filter { peekCachedImage(it) == null }
+            .distinct()
+            .filter { peekCachedImage(it, isThumbnail = true) == null }
             .take(limit)
             .toList()
         if (urls.isEmpty()) return
         coroutineScope {
             for (u in urls) {
                 launch {
-                    runCatching { loadCachedImage(u) }
+                    runCatching { loadCachedImage(u, isThumbnail = true) }
                 }
             }
         }
@@ -112,12 +208,16 @@ object MuseumRepository {
         searchCache[cacheKey]?.let { return it }
         val offset = (page - 1).coerceAtLeast(0) * 50
         val results = when {
-            museum.id == "wiki_maps" -> queryWikimedia(
-                rawSearch = museum.searchQuery,
-                museumLabel = museum.name,
+            museum.id == "wiki_maps" -> deduplicatePaintings(
+                queryWikimedia(
+                    rawSearch = museum.searchQuery,
+                    museumLabel = museum.name,
+                    collectionId = museum.id,
+                    onlyLandscape = false,
+                    offset = offset
+                ),
                 collectionId = museum.id,
-                onlyLandscape = false,
-                offset = offset
+                maxPerSubjectStem = 2
             )
             museum.id.startsWith("kids_") && page == 1 -> coroutineScope {
                 val p1 = async {
@@ -142,40 +242,45 @@ object MuseumRepository {
                         )
                     }.getOrDefault(emptyList())
                 }
-                val p3 = async {
-                    runCatching {
-                        if (museum.id == "kids_space_trains") {
-                            queryNasa("planet OR rocket OR astronaut", limit = 60, page = 1)
-                        } else {
-                            queryWikimedia(
-                                rawSearch = museum.searchQuery,
-                                museumLabel = museum.name,
-                                collectionId = museum.id,
-                                onlyLandscape = true,
-                                offset = 100
-                            )
-                        }
-                    }.getOrDefault(emptyList())
-                }
-                (p1.await() + p2.await() + p3.await())
-                    .distinctBy { seriesKey(it.title).ifBlank { it.id } }
-                    .take(100)
+                deduplicatePaintings(p1.await() + p2.await(), collectionId = museum.id, maxPerSubjectStem = 2)
+                    .take(60)
                     .map { it.copy(style = "Infantil 3+", museum = museum.name) }
             }
-            museum.id.startsWith("kids_") -> queryWikimedia(
-                rawSearch = museum.searchQuery,
-                museumLabel = museum.name,
+            museum.id.startsWith("kids_") -> deduplicatePaintings(
+                queryWikimedia(
+                    rawSearch = museum.searchQuery,
+                    museumLabel = museum.name,
+                    collectionId = museum.id,
+                    onlyLandscape = true,
+                    offset = offset + 50
+                ).map { it.copy(style = "Infantil 3+") },
                 collectionId = museum.id,
-                onlyLandscape = true,
-                offset = offset + 100
-            ).map { it.copy(style = "Infantil 3+") }
-            else -> queryWikimedia(
-                rawSearch = museum.searchQuery,
-                museumLabel = museum.name,
-                collectionId = museum.id,
-                onlyLandscape = true,
-                offset = offset
+                maxPerSubjectStem = 2
             )
+            else -> {
+                val firstBatch = queryWikimedia(
+                    rawSearch = museum.searchQuery,
+                    museumLabel = museum.name,
+                    collectionId = museum.id,
+                    onlyLandscape = true,
+                    offset = offset
+                )
+                val combined = if (page == 1 && firstBatch.size < 18) {
+                    val secondBatch = runCatching {
+                        queryWikimedia(
+                            rawSearch = museum.searchQuery,
+                            museumLabel = museum.name,
+                            collectionId = museum.id,
+                            onlyLandscape = true,
+                            offset = offset + 50
+                        )
+                    }.getOrDefault(emptyList())
+                    firstBatch + secondBatch
+                } else {
+                    firstBatch
+                }
+                deduplicatePaintings(combined, collectionId = museum.id, maxPerSubjectStem = 2)
+            }
         }
         if (results.isNotEmpty()) {
             searchCache[cacheKey] = results
@@ -263,8 +368,12 @@ object MuseumRepository {
             }.getOrDefault(emptyList())
         }
 
-        val combined = (pixabayResults + wikiPrimary + wikiFallback)
-            .distinctBy { seriesKey(it.title).ifBlank { it.id } }
+        val combined = deduplicatePaintings(
+            pixabayResults + wikiPrimary + wikiFallback,
+            collectionId = null,
+            maxPerSubjectStem = 2,
+            enforceGlobalOwnership = false
+        )
         if (combined.isNotEmpty()) {
             searchCache[cacheKey] = combined
         }
@@ -363,10 +472,19 @@ object MuseumRepository {
         "screenshot", "scan", "document", "stub", "banner", "coat of arms",
         "emblem", "signature", "badge", "patch", "briefing", "conference",
         "ceremony", "award", "signing", "blueprint", "schematic", "portrait",
-        "postkarte", "championship", "table tennis", "fountain pen", "writing",
+        "postkarte", "postcard", "championship", "table tennis", "fountain pen", "writing",
         "leporicypraea", "ponticus", "sprinkler", "accidente", "accident",
         "compilation", "annotated", "statue", "sculpture", "busto", "head ",
-        "pavilion", "archmus", "rhyton", "dead "
+        "pavilion", "archmus", "rhyton", "dead ", "skeleton", "fossil", "skull",
+        "plaque", "signpost", "street sign", "info board", "ticket", "stamp ",
+        "coin ", "medal", "grave", "tombstone", "cemetery", "tank ", "panzer",
+        "howitzer", "missile", "warship", "battleship", "destroyer", "submarine",
+        "sewing machine", "cocktail", "beer ", "wine ", "bottle", "steering wheel",
+        "dashboard", "cockpit", "engine bay", "wheel rim", "license plate",
+        "organ pipes", "altarpiece", "stained glass", "ceiling detail", "floor plan",
+        "cross section", "map of ", "location map", "drawing of", "etching", "engraving",
+        "museum interior", "exhibition", "display case", "taxidermy", "stuffed ",
+        "mounted specimen", "doll ", "toy ", "lego ", "figurine", "graffiti", "poster"
     )
 
     private val nonAnimalBanKeywords = listOf(
@@ -376,11 +494,12 @@ object MuseumRepository {
         "snail", "shell", "lionfish", "nebularia", "nebularis", "lacinia", "chlosyne",
         "wren", "trithemis", "heteractis", "amphiprion", "pez payaso", "lopinga",
         "hipparchia", "sarangesa", "seal", "phoca", "ibex", "ladybug", "woodland brown",
-        "woodland grayling"
+        "woodland grayling", "frigatebird"
     )
 
-    private fun isGoodPuzzleTitle(title: String, collectionId: String? = null): Boolean {
+    internal fun isTitleAllowedForCollection(title: String, collectionId: String? = null, desc: String = ""): Boolean {
         val lower = title.lowercase()
+        val combined = "$lower ${desc.lowercase()}"
         if (junkKeywords.any { lower.contains(it) }) return false
         if (lower.startsWith("img ") || lower.startsWith("dsc ") || lower.startsWith("dscn")) return false
         val isKidsCollection = collectionId?.startsWith("kids_") == true
@@ -388,23 +507,144 @@ object MuseumRepository {
             return false
         }
         return when (collectionId) {
-            "monuments_iconic" -> !lower.contains("sabazios") && !lower.contains("binnenzijde")
-            "fountains_iconic" -> listOf("fountain", "fontana", "fontaine", "brunnen", "fuente").any { lower.contains(it) }
-            "bridges_iconic" -> listOf("bridge", "puente", "brücke", "ponte", "pont ").any { lower.contains(it) }
-            "castles_palaces" -> !lower.contains("japan") && !lower.contains("himeji")
-            "wiki_beaches" -> !lower.contains("birnbaum") && !lower.contains("café") && !lower.contains("monument")
-            "wiki_cars" -> !lower.contains("corvette") && !lower.contains("museum") && !lower.contains("education")
-            "wiki_ships" -> !lower.contains("submarine") && !lower.contains("tennis") && !lower.contains("busto") && !lower.contains("graffiti")
-            "wiki_aurora" -> !lower.contains("cruiser") && !lower.contains("croiseur") && !lower.contains("apartment") &&
-                !lower.contains("hotel") && !lower.contains("mühle") && !lower.contains("brücke")
-            "wiki_flowers" -> !lower.contains("nissan")
-            "wiki_forests" -> !lower.contains("colchicum") && !lower.contains("wegweiser") && !lower.contains("water tower")
-            "wiki_deserts" -> !lower.contains("lionnes") && !lower.contains("louvre") && !lower.contains("saharatech")
-            "wiki_animals" -> !lower.contains("river") && !lower.contains("danaus") && !lower.contains("agama")
-            "wiki_maps" -> listOf("map", "orbis", "theatrum", "atlas", "world").any { lower.contains(it) }
+            "monuments_iconic" ->
+                listOf("eiffel", "colosseo", "colosseum", "taj mahal", "parthenon", "sagrada familia", "statue of liberty", "arc de triomphe", "brandenburg", "big ben")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("trevi") && !lower.contains("sabazios") && !lower.contains("binnenzijde") &&
+                    !lower.contains("model") && !lower.contains("replica") && !lower.contains("souvenir")
+
+            "fountains_iconic" ->
+                listOf("fountain", "fontana", "fontaine", "brunnen", "fuente").any { lower.contains(it) } &&
+                    !lower.contains("pen") && !lower.contains("drinking")
+
+            "bridges_iconic" ->
+                listOf("bridge", "puente", "brücke", "ponte", "pont ").any { lower.contains(it) } &&
+                    !lower.contains("glenfinnan") && !lower.contains("landwasser") && !lower.contains("locomotive") && !lower.contains("train")
+
+            "wonders_plazas" ->
+                listOf("machu picchu", "santorini", "oia", "khazneh", "petra", "grand canal", "plaza mayor", "san marco", "angkor", "chichen itza")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("petra ") && !lower.contains("venice beach") && !lower.contains("painting")
+
+            "castles_palaces" ->
+                listOf("neuschwanstein", "alhambra", "mont-saint-michel", "château", "chateau", "schloss", "hohenzollern", "alcázar", "alcazar", "eilean donan", "chambord", "chenonceau", "edinburgh castle", "windsor castle")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("newcastle") && !lower.contains("japan") && !lower.contains("himeji") && !lower.contains("street")
+
+            "wiki_cathedrals" ->
+                listOf("cathedral", "catedral", "notre-dame", "duomo", "basilica", "westminster abbey")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("organ") && !lower.contains("window") && !lower.contains("detail") && !lower.contains("crypt") && !lower.contains("rue ")
+
+            "wiki_skyscrapers" ->
+                listOf("skyline", "skyscraper", "manhattan", "hong kong", "burj khalifa", "chicago", "singapore", "dubai marina")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("cocktail") && !lower.contains("bench") && !lower.contains("subway")
+
+            "wiki_beaches" ->
+                listOf("beach", "playa", "lagoon", "maldives", "seychelles", "bora bora", "coastline")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("strand") && !lower.contains("birnbaum") && !lower.contains("café") && !lower.contains("monument") && !lower.contains("parking")
+
+            "wiki_ships" ->
+                listOf("lighthouse", "leuchtturm", "sailboat", "tall ship", "sailing ship", "windjammer", "galleon", "clipper")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("frigatebird") && !lower.contains("bird") && !lower.contains("navy") && !lower.contains("destroyer") && !lower.contains("tennis")
+
+            "wiki_trains" ->
+                listOf("locomotive", "train", "viaduct", "glenfinnan", "landwasser")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("ticket") && !lower.contains("sign") && !lower.contains("map") && !lower.contains("interior")
+
+            "wiki_cars" ->
+                listOf("ferrari", "porsche", "lamborghini", "ducati", "bugatti", "mclaren", "aston martin")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("museum") && !lower.contains("education") && !lower.contains("interior") &&
+                    !lower.contains("wheel") && !lower.contains("badge") && !lower.contains("driver")
+
+            "wiki_mountains" ->
+                listOf("matterhorn", "dolomites", "mont blanc", "eiger", "jungfrau", "tre cime", "rainier", "patagonia", "banff", "alps")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("bernina") && !lower.contains("sewing") && !lower.contains("train") && !lower.contains("hotel")
+
+            "wiki_waterfalls" ->
+                listOf("waterfall", "wasserfall", "cascada", "dettifoss", "skógafoss", "skogafoss", "seljalandsfoss", "iguazu", "plitvice", "falls")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("hotel") && !lower.contains("street") && !lower.contains("winery")
+
+            "nasa_space" ->
+                listOf("nebula", "galaxy", "pillars of creation", "andromeda", "orion", "carina", "helix", "crab", "whirlpool", "sombrero")
+                    .any { lower.contains(it) } &&
+                    !combined.contains("telescope") && !combined.contains("observatory") && !combined.contains("astronaut") && !lower.contains("artist")
+
+            "nasa_earth" ->
+                listOf("glacier", "volcano", "geyser", "fjord", "perito moreno", "vatnajökull", "vatnajokull", "iceberg")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("ford") && !lower.contains("horse") && !lower.contains("car")
+
+            "wiki_maps" ->
+                listOf("map", "orbis", "theatrum", "atlas", "world", "ortelius", "mercator", "piri reis", "blaeu")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("statue") && !lower.contains("bust")
+
+            "wiki_animals" ->
+                listOf("panthera", "lion", "tiger", "tigris", "loxodonta", "elephant", "eagle", "leopard", "cheetah", "acinonyx", "bear", "ursus", "giraffe", "giraffa")
+                    .any { lower.contains(it) } &&
+                    !combined.contains("tank") && !combined.contains("leopard 2") && !combined.contains("leopard 1") &&
+                    !lower.contains("river") && !lower.contains("danaus") && !lower.contains("agama") && !lower.contains("cage") && !lower.contains("zoo sign")
+
+            "wiki_forests" ->
+                listOf("redwood", "beech", "waldweg", "forest", "herbstwald", "birch", "pine")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("colchicum") && !lower.contains("wegweiser") && !lower.contains("water tower") && !lower.contains("hills")
+
+            "wiki_aurora" ->
+                listOf("aurora borealis", "aurora australis", "polarlicht", "northern lights", "milky way")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("cruiser") && !lower.contains("croiseur") && !lower.contains("apartment") &&
+                    !lower.contains("hotel") && !lower.contains("mühle") && !lower.contains("brücke") && !lower.contains("colorado")
+
+            "wiki_flowers" ->
+                listOf("tulip", "sunflower", "water lily", "rose", "lavender", "cherry blossom", "keukenhof", "flower")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("nissan") && !lower.contains("van gogh") && !lower.contains("painting")
+
+            "wiki_japan" ->
+                listOf("fuji", "kinkaku", "fushimi inari", "himeji", "itsukushima", "arashiyama", "chureito", "sensoji", "pagoda")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("train") && !lower.contains("station") && !lower.contains("sign")
+
+            "wiki_deserts" ->
+                listOf("monument valley", "dune", "wadi rum", "erg chebbi", "sahara", "namib", "grand canyon", "antelope canyon", "desert")
+                    .any { lower.contains(it) } &&
+                    !lower.contains("alma") && !lower.contains("telescope") && !lower.contains("lionnes") && !lower.contains("louvre") && !lower.contains("saharatech")
+
+            "kids_animals_cute" ->
+                listOf("puppy", "kitten", "koala", "panda", "bunny", "rabbit", "hedgehog", "otter", "duckling")
+                    .any { lower.contains(it) } && !lower.contains("dead") && !lower.contains("meat")
+
+            "kids_dinos_ocean" ->
+                listOf("dolphin", "turtle", "clownfish", "penguin", "starfish", "coral", "whale", "seahorse")
+                    .any { lower.contains(it) } && !lower.contains("museum") && !lower.contains("tank")
+
+            "kids_space_trains" ->
+                listOf("balloon", "fire engine", "space shuttle", "rocket", "train", "ferris wheel")
+                    .any { lower.contains(it) } && !lower.contains("accident") && !lower.contains("crash")
+
+            "kids_nature_butterflies" ->
+                listOf("butterfly", "rainbow", "ladybird", "ladybug", "dragonfly", "papilio")
+                    .any { lower.contains(it) } && !lower.contains("pinned") && !lower.contains("collection")
+
+            "kids_castles_fairy" ->
+                listOf("carousel", "merry-go-round", "windmill", "kinderdijk", "fairytale", "mill")
+                    .any { lower.contains(it) } && !lower.contains("neuschwanstein") && !lower.contains("ruin")
+
             else -> true
         }
     }
+
+    private fun isGoodPuzzleTitle(title: String, collectionId: String? = null, desc: String = ""): Boolean =
+        isTitleAllowedForCollection(title, collectionId, desc)
 
     @Suppress("UNCHECKED_CAST")
     private suspend fun queryNasa(query: String, limit: Int = 100, page: Int = 1): List<Painting> {
@@ -552,6 +792,7 @@ object MuseumRepository {
             val metaYear = extractMetaText(extMeta, "DateTimeOriginal")?.take(32) ?: "Dominio público"
             val metaDesc = extractMetaText(extMeta, "ImageDescription")?.take(420)
                 ?: "Fotografía HD de $museumLabel."
+            if (!isGoodPuzzleTitle(cleanTitle, collectionId, metaDesc)) continue
             items.add(
                 Painting(
                     id = "wiki_$pageId",
@@ -569,9 +810,12 @@ object MuseumRepository {
                 )
             )
         }
-        return items
-            .distinctBy { seriesKey(it.title).ifBlank { it.id } }
-            .sortedBy { (it.title.hashCode() * 31) xor it.id.hashCode() }
+        return deduplicatePaintings(
+            items.sortedBy { (it.title.hashCode() * 31) xor it.id.hashCode() },
+            collectionId = collectionId,
+            maxPerSubjectStem = 2,
+            enforceGlobalOwnership = false
+        )
     }
 
     @Suppress("UNCHECKED_CAST")

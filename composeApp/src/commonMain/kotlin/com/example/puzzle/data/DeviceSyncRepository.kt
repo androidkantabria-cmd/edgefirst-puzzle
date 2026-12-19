@@ -258,9 +258,9 @@ object DesktopAdConfigRepository {
         DesktopRemoteAd(
             id = "daily_challenge",
             placement = "both",
-            badge = "RETO DIARIO · 100 PIEZAS",
+            badge = "RETO DIARIO · 36 PIEZAS",
             title = "Completa el reto diario con racha mundial",
-            subtitle = "Un puzzle clásico cada día con 100 piezas y clasificación compartida.",
+            subtitle = "Un puzzle diferente cada día con 36 piezas y clasificación compartida.",
             cta = "Abrir en Web",
             targetUrl = "https://edgefirst.es/play/",
             accent = "gold",

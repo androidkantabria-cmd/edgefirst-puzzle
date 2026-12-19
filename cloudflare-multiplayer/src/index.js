@@ -350,7 +350,7 @@ export class PuzzleRoomDO extends DurableObject {
         dateKey: daily.dateKey,
         seed: daily.seed,
         paintingIndex: daily.seed % 1000,
-        difficultyId: "100",
+        difficultyId: "36",
         leaderboard: (daily.leaderboard || []).slice(0, 20),
       });
     }

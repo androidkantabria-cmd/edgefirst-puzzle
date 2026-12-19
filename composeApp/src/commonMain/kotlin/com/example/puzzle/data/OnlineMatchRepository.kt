@@ -303,7 +303,7 @@ object OnlineMatchRepository {
         val dateKey = (root["dateKey"] as? String).orEmpty()
         val seed = (root["seed"] as? Number)?.toInt() ?: 20261210
         val paintingIndex = (root["paintingIndex"] as? Number)?.toInt() ?: 0
-        val difficultyId = (root["difficultyId"] as? String) ?: "100"
+        val difficultyId = (root["difficultyId"] as? String) ?: "36"
         val leaderboard = parseDailyLeaderboard(root["leaderboard"] as? List<Any?>)
         return DailyChallengeInfo(
             dateKey = dateKey,

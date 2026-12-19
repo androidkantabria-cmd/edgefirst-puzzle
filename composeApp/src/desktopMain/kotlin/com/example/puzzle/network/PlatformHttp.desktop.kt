@@ -69,8 +69,20 @@ actual suspend fun httpPostJson(url: String, jsonBody: String): String? = withCo
     postWithContentType(url, jsonBody, "application/json; charset=utf-8")
 }
 
-actual suspend fun httpGetImageBitmap(url: String): ImageBitmap? = withContext(Dispatchers.IO) {
-    val bytes = downloadBytes(url) ?: return@withContext null
+actual suspend fun httpGetImageBitmap(url: String, maxDimension: Int): ImageBitmap? = withContext(Dispatchers.IO) {
+    val cacheDir = java.io.File(System.getProperty("user.home"), ".obras_maestras_puzzle/img_cache").apply {
+        if (!exists()) mkdirs()
+    }
+    val hex = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(url.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+        .take(32)
+    val cacheFile = java.io.File(cacheDir, "$hex.img")
+    val bytes = runCatching {
+        if (cacheFile.exists() && cacheFile.length() > 64L) cacheFile.readBytes() else null
+    }.getOrNull() ?: downloadBytes(url)?.also { fresh ->
+        runCatching { if (fresh.size > 64) cacheFile.writeBytes(fresh) }
+    } ?: return@withContext null
     runCatching {
         Image.makeFromEncoded(bytes).toComposeImageBitmap()
     }.getOrNull()

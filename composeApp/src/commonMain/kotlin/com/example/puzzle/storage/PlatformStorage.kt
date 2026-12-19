@@ -5,4 +5,5 @@ expect object PlatformStorage {
     fun loadText(key: String): String?
     fun remove(key: String)
     fun systemLanguageCode(): String
+    fun currentLocalDateKey(): String
 }
