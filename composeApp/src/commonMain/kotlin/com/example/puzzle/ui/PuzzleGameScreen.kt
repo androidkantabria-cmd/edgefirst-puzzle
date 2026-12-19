@@ -1205,6 +1205,7 @@ fun PuzzleGameScreen(
         val useSideTray = rootMaxWidth >= 560.dp || isTvMode
         val isCompactViewport = (rootMaxWidth < 920.dp || maxHeight < 520.dp) && !isTvMode
         val isAndroidPhone = PlatformQrBridge.deviceRole == "mobile" && !isTvMode
+        val allowMultiSelect = PlatformQrBridge.deviceRole != "mobile"
         var showAndroidBars by remember { mutableStateOf(!isAndroidPhone) }
         val barsVisible = !isAndroidPhone || showAndroidBars
         var showTopBarOnDesktop by remember { mutableStateOf(false) }
@@ -1611,8 +1612,7 @@ fun PuzzleGameScreen(
                 val currentOpenTrayBounds by rememberUpdatedState(openTrayBounds)
                 val currentMagnifierOn by rememberUpdatedState(isMagnifierOn)
                 val currentHideLoose by rememberUpdatedState(hidePiecesOnBoard)
-                val currentCanvasSize by rememberUpdatedState(canvasSize)
-                val currentBoardStretchX by rememberUpdatedState(boardStretchX)
+                val currentAllowMultiSelect by rememberUpdatedState(allowMultiSelect)
 
                 fun resolveDropTarget(pointerRoot: Offset, isDraggedEdgePiece: Boolean = false): Pair<Int?, Boolean> {
                     if (currentTrayVisible && currentOpenTrayBounds?.contains(pointerRoot) == true) {
@@ -1664,7 +1664,7 @@ fun PuzzleGameScreen(
                                 pieces = currentPieces.filter { it.id != hit.id } + hit
                             } else {
                                 activeDragPieceId = null
-                                if (!currentMagnifierOn) {
+                                if (currentAllowMultiSelect && !currentMagnifierOn) {
                                     isDrawingGroupBox = true
                                     selectionRectStart = firstDown.position
                                     selectionRectEnd = firstDown.position
@@ -1713,10 +1713,10 @@ fun PuzzleGameScreen(
                                     val gestureZoom = event.calculateZoom()
                                     val gesturePan = event.calculatePan()
                                     val centroid = event.calculateCentroid(useCurrent = false)
-                                    val oldZ = currentZoomY
+                                    val oldZ = zoom
                                     val newZ = (oldZ * gestureZoom).coerceIn(0.25f, 4.5f)
                                     val factor = newZ / oldZ
-                                    panOffset = centroid - (centroid - currentPanOffset) * factor + gesturePan
+                                    panOffset = centroid - (centroid - panOffset) * factor + gesturePan
                                     zoom = newZ
                                     totalDistance = touchSlop + 1f
                                     event.changes.forEach { it.consume() }
@@ -1752,26 +1752,26 @@ fun PuzzleGameScreen(
                                     } else if (isDrawingGroupBox) {
                                         selectionRectEnd = change.position
                                         change.consume()
-                                    } else if (totalDistance > touchSlop && delta != Offset.Zero) {
+                                    } else if (!currentMagnifierOn && totalDistance > touchSlop && delta != Offset.Zero) {
                                         // Permite desplazar temporalmente el fondo al arrastrar, y al soltar vuelve a su sitio
                                         viewResetAnimJob?.cancel()
                                         didSingleFingerScroll = true
-                                        panOffset = currentPanOffset + delta
+                                        panOffset = panOffset + delta
                                         change.consume()
                                     }
                                 }
                             }
 
                             if (didTwoFingerPanOrZoom || didSingleFingerScroll) {
-                                val (fitZ, _, _) = computeFittedView(currentCanvasSize)
-                                if (currentZoomY <= fitZ * 1.08f) {
+                                val (fitZ, _, _) = computeFittedView(canvasSize)
+                                if (zoom <= fitZ * 1.08f) {
                                     animateReturnToOriginalView()
                                 } else {
                                     panOffset = clampPanToViewport(
-                                        currentPanOffset,
-                                        currentZoomY * currentBoardStretchX,
-                                        currentZoomY,
-                                        currentCanvasSize
+                                        panOffset,
+                                        zoom * boardStretchX,
+                                        zoom,
+                                        canvasSize
                                     )
                                 }
                             }
@@ -2000,7 +2000,7 @@ fun PuzzleGameScreen(
                     // Selection rectangle overlay when selecting a group of pieces
                     val selStart = selectionRectStart
                     val selEnd = selectionRectEnd
-                    if (selStart != null && selEnd != null) {
+                    if (allowMultiSelect && selStart != null && selEnd != null) {
                         val left = min(selStart.x, selEnd.x)
                         val top = min(selStart.y, selEnd.y)
                         val rectW = abs(selEnd.x - selStart.x)
@@ -2233,7 +2233,7 @@ fun PuzzleGameScreen(
                     triggerSnapFeedback(draggedList.first().id)
                 }
                 selectedTrayPieceIds = selectedTrayPieceIds - draggedIds
-                if (draggedIds.size > 1) {
+                if (allowMultiSelect && draggedIds.size > 1) {
                     selectedGroupIds = draggedIds
                 }
                 selectedPieceId = draggedList.last().id
@@ -2651,19 +2651,21 @@ fun PuzzleGameScreen(
                                 )
                                 val edgeInTrayCount = pieces.count { it.inTray && it.boxIndex == 0 }
                                 val allInTrayCount = pieces.count { it.inTray }
-                                val saveTargetIds = if (selectedGroupIds.size > 1) selectedGroupIds else emptySet()
-                                TrayGroupPill(
-                                    label = when {
-                                        isCompactViewport && selectedGroupIds.size > 1 -> "G(${selectedGroupIds.size})"
-                                        isCompactViewport -> "Grp"
-                                        selectedGroupIds.size > 1 -> "Grupo (${selectedGroupIds.size})"
-                                        isGroupSelectMode -> strings.dragGroupLabel
-                                        else -> strings.groupLabel
-                                    },
-                                    selected = isGroupSelectMode || selectedGroupIds.size > 1,
-                                    compact = isCompactViewport,
-                                    onClick = { isGroupSelectMode = !isGroupSelectMode }
-                                )
+                                val saveTargetIds = if (allowMultiSelect && selectedGroupIds.size > 1) selectedGroupIds else emptySet()
+                                if (allowMultiSelect) {
+                                    TrayGroupPill(
+                                        label = when {
+                                            isCompactViewport && selectedGroupIds.size > 1 -> "G(${selectedGroupIds.size})"
+                                            isCompactViewport -> "Grp"
+                                            selectedGroupIds.size > 1 -> "Grupo (${selectedGroupIds.size})"
+                                            isGroupSelectMode -> strings.dragGroupLabel
+                                            else -> strings.groupLabel
+                                        },
+                                        selected = isGroupSelectMode || selectedGroupIds.size > 1,
+                                        compact = isCompactViewport,
+                                        onClick = { isGroupSelectMode = !isGroupSelectMode }
+                                    )
+                                }
                                 TrayGroupPill(
                                     label = when {
                                         isCompactViewport && edgeInTrayCount > 0 -> "${strings.edgesLabel}·$edgeInTrayCount"
@@ -2813,6 +2815,7 @@ fun PuzzleGameScreen(
                             cellH = cellH,
                             isSidePanel = true,
                             compact = isCompactViewport,
+                            allowMultiSelect = allowMultiSelect,
                             isDropHovered = isHoveringOpenTray,
                             selectedTrayPieceIds = selectedTrayPieceIds,
                             isWindowSelectMode = isTrayWindowSelectMode,
@@ -2836,7 +2839,7 @@ fun PuzzleGameScreen(
                             onScatterGroup = { scatterActiveGroupToBoard() },
                             onPickPiece = { pieceId -> bringPieceToBoard(pieceId) },
                             onTrayDragStart = { piece, rootPos ->
-                                val groupToDrag = if (piece.id in selectedTrayPieceIds && selectedTrayPieceIds.size > 1) {
+                                val groupToDrag = if (allowMultiSelect && piece.id in selectedTrayPieceIds && selectedTrayPieceIds.size > 1) {
                                     pieces.filter { it.inTray && it.id in selectedTrayPieceIds }
                                 } else {
                                     listOf(piece)
@@ -2878,6 +2881,7 @@ fun PuzzleGameScreen(
                             cellH = cellH,
                             isSidePanel = false,
                             compact = isCompactViewport,
+                            allowMultiSelect = allowMultiSelect,
                             isDropHovered = isHoveringOpenTray,
                             panelModifier = Modifier
                                 .navigationBarsPadding()
@@ -4084,6 +4088,7 @@ private fun PieceTrayPanel(
     cellH: Float,
     isSidePanel: Boolean,
     compact: Boolean = false,
+    allowMultiSelect: Boolean = true,
     isDropHovered: Boolean = false,
     selectedTrayPieceIds: Set<Int> = emptySet(),
     isWindowSelectMode: Boolean = false,
@@ -4177,19 +4182,21 @@ private fun PieceTrayPanel(
                         modifier = Modifier.weight(1f)
                     )
                     if (trayPieces.isNotEmpty()) {
-                        TrayGroupPill(
-                            label = if (isWindowSelectMode) "Ventana ✓" else "Ventana",
-                            selected = isWindowSelectMode,
-                            compact = compact,
-                            onClick = { onWindowSelectModeChange(!isWindowSelectMode) }
-                        )
-                        if (selectedTrayPieceIds.isNotEmpty()) {
+                        if (allowMultiSelect) {
                             TrayGroupPill(
-                                label = "Sacar (${selectedTrayPieceIds.size})",
-                                selected = true,
+                                label = if (isWindowSelectMode) "Ventana ✓" else "Ventana",
+                                selected = isWindowSelectMode,
                                 compact = compact,
-                                onClick = onReleaseSelectedTrayPieces
+                                onClick = { onWindowSelectModeChange(!isWindowSelectMode) }
                             )
+                            if (selectedTrayPieceIds.isNotEmpty()) {
+                                TrayGroupPill(
+                                    label = "Sacar (${selectedTrayPieceIds.size})",
+                                    selected = true,
+                                    compact = compact,
+                                    onClick = onReleaseSelectedTrayPieces
+                                )
+                            }
                         }
                         TrayGroupPill(
                             label = strings.dumpAllBtn,
@@ -4320,12 +4327,13 @@ private fun PieceTrayPanel(
                 val visibleTrayIds = remember(trayPieces) { trayPieces.map { it.id }.toSet() }
                 val currentWindowSelect by rememberUpdatedState(isWindowSelectMode)
                 val currentVisibleIds by rememberUpdatedState(visibleTrayIds)
+                val currentAllowTrayMultiSelect by rememberUpdatedState(allowMultiSelect)
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .onGloballyPositioned { gridRootPos = it.positionInRoot() }
-                        .pointerInput(isWindowSelectMode, trayPieces) {
+                        .pointerInput(allowMultiSelect, isWindowSelectMode, trayPieces) {
                             awaitPointerEventScope {
                                 val slop = viewConfiguration.touchSlop
                                 while (true) {
@@ -4333,6 +4341,9 @@ private fun PieceTrayPanel(
                                     val downChange = downEvent.changes.firstOrNull {
                                         downEvent.type == PointerEventType.Press && it.pressed
                                     } ?: continue
+                                    if (!currentAllowTrayMultiSelect) {
+                                        continue
+                                    }
                                     if (!currentWindowSelect && downChange.type != PointerType.Mouse) {
                                         continue
                                     }
@@ -4429,12 +4440,12 @@ private fun PieceTrayPanel(
                                 isSidePanel = true,
                                 compact = compact,
                                 allowAnyDragDirection = trayPieces.size <= 12,
-                                isSelected = piece.id in selectedTrayPieceIds,
-                                blockDrag = isWindowSelectMode,
+                                isSelected = allowMultiSelect && piece.id in selectedTrayPieceIds,
+                                blockDrag = allowMultiSelect && isWindowSelectMode,
                                 onBoundsChanged = { bounds -> trayItemBounds[piece.id] = bounds },
                                 onDisposeBounds = { trayItemBounds.remove(piece.id) },
                                 onClick = {
-                                    if (selectedTrayPieceIds.isNotEmpty()) {
+                                    if (allowMultiSelect && selectedTrayPieceIds.isNotEmpty()) {
                                         onSelectedTrayPieceIdsChange(
                                             if (piece.id in selectedTrayPieceIds) selectedTrayPieceIds - piece.id
                                             else selectedTrayPieceIds + piece.id
