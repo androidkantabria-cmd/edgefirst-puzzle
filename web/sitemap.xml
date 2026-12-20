@@ -3,7 +3,7 @@
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://edgefirst.es/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://edgefirst.es/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://edgefirst.es/es/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://edgefirst.es/" />
@@ -12,7 +12,7 @@
   </url>
   <url>
     <loc>https://edgefirst.es/es/</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://edgefirst.es/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://edgefirst.es/es/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://edgefirst.es/" />
@@ -21,13 +21,13 @@
   </url>
   <url>
     <loc>https://edgefirst.es/qr.html</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://edgefirst.es/privacidad.html</loc>
-    <lastmod>2026-12-16</lastmod>
+    <lastmod>2026-12-20</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>

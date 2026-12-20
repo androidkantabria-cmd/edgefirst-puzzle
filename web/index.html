@@ -9,8 +9,8 @@
     <link rel="alternate" hreflang="en" href="https://edgefirst.es/">
     <link rel="alternate" hreflang="es" href="https://edgefirst.es/es/">
     <link rel="alternate" hreflang="x-default" href="https://edgefirst.es/">
-    <link rel="icon" href="https://edgefirst.es/favicon.ico" sizes="any">
-    <link rel="shortcut icon" href="https://edgefirst.es/favicon.ico">
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="shortcut icon" href="/favicon.ico">
     <link rel="icon" type="image/png" sizes="192x192" href="https://edgefirst.es/icon-192.png">
     <link rel="icon" type="image/png" sizes="48x48" href="https://edgefirst.es/icon-48.png">
     <link rel="apple-touch-icon" sizes="180x180" href="https://edgefirst.es/apple-touch-icon.png">
@@ -63,7 +63,12 @@
             "name": "EdgeFirst",
             "email": "edgefirstpuzzle@proton.me",
             "url": "https://edgefirst.es/",
-            "logo": "https://edgefirst.es/icon-192.png"
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://edgefirst.es/icon-192.png",
+              "width": 192,
+              "height": 192
+            }
           }
         },
         {
@@ -74,7 +79,7 @@
               "name": "How many jigsaw puzzles are included in EdgeFirst Puzzle?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "EdgeFirst Puzzle includes more than 2,300 HD jigsaw puzzles organized across 27 themed collections, plus 126 Instant Play boards, 90 Kids Zone 3+ puzzles, and a daily 100-piece World Challenge."
+                "text": "EdgeFirst Puzzle includes more than 2,300 HD jigsaw puzzles organized across 27 themed collections, plus 126 Instant Play boards, 90 Kids Zone 3+ puzzles, and a rotating 36-piece World Daily Challenge."
               }
             },
             {
@@ -277,7 +282,7 @@
             <div class="badge" data-i18n="hero_badge">Free · 4 to 1,000 pieces · Android, Tablet, TV, Windows &amp; Mac</div>
             <h1 data-i18n="hero_title">EdgeFirst Puzzle: <span>2,300+ worlds piece by piece</span></h1>
             <p data-i18n="hero_desc">
-                Explore 2,300+ HD jigsaw puzzles across 27 curated collections (including 216 instant-play boards &amp; 90 Kids Zone 3+ puzzles), museum masterpieces, daily 100-piece challenges, and real-time online multiplayer.
+                Explore 2,300+ HD jigsaw puzzles across 27 curated collections (including 216 instant-play boards &amp; 90 Kids Zone 3+ puzzles), museum masterpieces, a rotating 36-piece World Daily Challenge, and real-time online multiplayer.
                 Classic interlocking cuts with 90° rotation, sorting trays, magnifier loupe, auto-save, and instant QR sync with Windows &amp; Mac.
             </p>
             <div class="cta-row">
@@ -374,7 +379,7 @@
                 <ul class="features" data-i18n="free_list">
                     <li>✓ Access to all <strong>27 HD collections (2,300+ puzzles)</strong> &amp; Kids Zone 3+</li>
                     <li>✓ Free piece counts from <strong>4 to 100 pieces</strong> (4, 6, 9, 16, 25, 36, 64 &amp; 100)</li>
-                    <li>✓ World Daily Challenge (100 pieces) + Online Multiplayer</li>
+                    <li>✓ World Daily Challenge (36 pieces, new painting every day) + Online Multiplayer</li>
                     <li>✓ 3 board themes (Night Slate, Modern Light &amp; Warm Sand)</li>
                     <li>✓ 3 free starter hints + optional rewarded video hints</li>
                     <li>✓ Mobile ↔ Windows / Mac QR sync (with occasional Android ads)</li>
@@ -405,7 +410,7 @@
         <div class="faq-list">
             <div class="faq-item">
                 <h3 data-i18n="faq1_q">How many jigsaw puzzles are included?</h3>
-                <p data-i18n="faq1_a">More than 2,300 high-definition puzzles across 27 collections, plus 126 Instant Play boards, 90 Kids Zone 3+ puzzles, and a daily 100-piece World Challenge.</p>
+                <p data-i18n="faq1_a">More than 2,300 high-definition puzzles across 27 collections, plus 126 Instant Play boards, 90 Kids Zone 3+ puzzles, and a rotating 36-piece World Daily Challenge.</p>
             </div>
             <div class="faq-item">
                 <h3 data-i18n="faq2_q">How do I link my Android phone with Windows or Mac?</h3>
@@ -452,7 +457,7 @@ const ES_DICT = {
     nav_privacy: "Privacidad",
     hero_badge: "Gratis · De 4 a 1.000 piezas · Android, Tablet, TV, Windows y Mac",
     hero_title: "EdgeFirst Puzzle: <span>+2.300 mundos pieza a pieza</span>",
-    hero_desc: "Explora +2.300 puzzles repartidos en 27 colecciones HD (216 puzzles de carga instantánea incluyendo 90 infantiles 3+), obras clásicas del Prado y Louvre, reto diario de 100 piezas y multijugador online. Piezas clásicas con rotación de 90°, cajas ordenadoras, lupa, guardado automático y sincronización QR con Windows y Mac.",
+    hero_desc: "Explora +2.300 puzzles repartidos en 27 colecciones HD (216 puzzles de carga instantánea incluyendo 90 infantiles 3+), obras clásicas del Prado y Louvre, Reto Diario de 36 piezas con una obra distinta cada día y multijugador online. Piezas clásicas con rotación de 90°, cajas ordenadoras, lupa, guardado automático y sincronización QR con Windows y Mac.",
     cta_play: "▶ Google Play (Acceso anticipado)",
     cta_apk: "📱 Descargar APK",
     cta_qr: "📲 Vincular Windows y Mac por QR",
@@ -488,7 +493,7 @@ const ES_DICT = {
     price_sub: "Empieza gratis con todas las colecciones y desbloquea el modo completo desde Google Play",
     free_title: "Versión Free",
     free_tag: "Gratis",
-    free_list: "<li>✓ Acceso a las <strong>27 colecciones HD (+2.300 puzzles)</strong> y Zona Infantil 3+</li><li>✓ Dificultades gratuitas de <strong>4 hasta 100 piezas</strong> (4, 6, 9, 16, 25, 36, 64 y 100)</li><li>✓ Reto Diario mundial (100 piezas) + Multijugador Online</li><li>✓ 3 fondos de tablero (Pizarra Nocturna, Luz Moderna y Arena Luminosa)</li><li>✓ 3 pistas gratis iniciales + vídeos bonificados opcionales</li><li>✓ Enlace QR móvil ↔ Windows / Mac (con anuncios en Android)</li><li>✕ No incluye puzzles de 144 a 1.000 piezas ni carga de fotos propias</li>",
+    free_list: "<li>✓ Acceso a las <strong>27 colecciones HD (+2.300 puzzles)</strong> y Zona Infantil 3+</li><li>✓ Dificultades gratuitas de <strong>4 hasta 100 piezas</strong> (4, 6, 9, 16, 25, 36, 64 y 100)</li><li>✓ Reto Diario mundial (36 piezas, nueva obra cada día) + Multijugador Online</li><li>✓ 3 fondos de tablero (Pizarra Nocturna, Luz Moderna y Arena Luminosa)</li><li>✓ 3 pistas gratis iniciales + vídeos bonificados opcionales</li><li>✓ Enlace QR móvil ↔ Windows / Mac (con anuncios en Android)</li><li>✕ No incluye puzzles de 144 a 1.000 piezas ni carga de fotos propias</li>",
     free_btn: "Descargar Gratis en Google Play",
     pro_title: "EdgeFirst Puzzle Pro",
     pro_tag: 'Google Play <small style="font-size:0.9rem;color:var(--muted);font-weight:400;">pago único</small>',
@@ -497,7 +502,7 @@ const ES_DICT = {
     faq_title: "Preguntas Frecuentes",
     faq_sub: "Todo lo que preguntan los jugadores sobre EdgeFirst Puzzle",
     faq1_q: "¿Cuántos puzzles incluye EdgeFirst Puzzle?",
-    faq1_a: "Incluye más de 2.300 puzzles en alta definición repartidos en 27 colecciones, además de 126 tableros Instant Play, 90 puzzles de Zona Infantil 3+ y un Reto Diario mundial de 100 piezas.",
+    faq1_a: "Incluye más de 2.300 puzzles en alta definición repartidos en 27 colecciones, además de 126 tableros Instant Play, 90 puzzles de Zona Infantil 3+ y un Reto Diario mundial de 36 piezas con una obra diferente cada día.",
     faq2_q: "¿Cómo vinculo mi móvil Android con Windows o Mac?",
     faq2_a: "Abre edgefirst.es/qr.html en el navegador de tu ordenador Windows o Mac y pulsa el botón QR dentro de EdgeFirst Puzzle en tu Android para escanearlo y sincronizar progreso, pistas y licencia Pro.",
     faq3_q: "¿Es seguro para niños a partir de 3 años?",
