@@ -2,6 +2,8 @@ package com.example.puzzle
 
 import com.example.puzzle.data.MuseumRepository
 import com.example.puzzle.data.PaintingCatalog
+import com.example.puzzle.i18n.AppLanguage
+import com.example.puzzle.i18n.stringsFor
 import com.example.puzzle.model.Painting
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -110,5 +112,33 @@ class GalleryAndDailyTest {
             enforceGlobalOwnership = true
         )
         assertEquals(listOf("wiki_99"), colB.map { it.id })
+    }
+
+    @Test
+    fun shareRateAndExitStringsExistInAllElevenLanguages() {
+        assertEquals(11, AppLanguage.entries.size, "Expected all 11 supported languages")
+        for (lang in AppLanguage.entries) {
+            val s = stringsFor(lang)
+            assertTrue(s.shareAppTitle.isNotBlank(), "shareAppTitle blank for $lang")
+            assertTrue(s.shareAppSubtitle.isNotBlank(), "shareAppSubtitle blank for $lang")
+            assertTrue(
+                s.shareAppMessage.contains("com.edgefirst.puzzle"),
+                "shareAppMessage missing package link for $lang: ${s.shareAppMessage}"
+            )
+            assertTrue(s.shareCopiedMsg.isNotBlank(), "shareCopiedMsg blank for $lang")
+            assertTrue(s.rateAppTitle.isNotBlank(), "rateAppTitle blank for $lang")
+            assertTrue(s.rateAppSubtitle.isNotBlank(), "rateAppSubtitle blank for $lang")
+            assertTrue(s.ratePlayStoreBtn.isNotBlank(), "ratePlayStoreBtn blank for $lang")
+            assertTrue(s.sendFeedbackBtn.isNotBlank(), "sendFeedbackBtn blank for $lang")
+            assertTrue(s.feedbackPlaceholder.isNotBlank(), "feedbackPlaceholder blank for $lang")
+            assertTrue(s.feedbackSentMsg.isNotBlank(), "feedbackSentMsg blank for $lang")
+            assertTrue(s.exitPuzzleTitle.isNotBlank(), "exitPuzzleTitle blank for $lang")
+            assertTrue(s.exitPuzzleBody.isNotBlank(), "exitPuzzleBody blank for $lang")
+            assertTrue(s.stayPlayingBtn.isNotBlank(), "stayPlayingBtn blank for $lang")
+            assertTrue(s.exitBtn.isNotBlank(), "exitBtn blank for $lang")
+            assertTrue(s.exitAppTitle.isNotBlank(), "exitAppTitle blank for $lang")
+            assertTrue(s.exitAppBody.isNotBlank(), "exitAppBody blank for $lang")
+            assertTrue(s.cancelBtn.isNotBlank(), "cancelBtn blank for $lang")
+        }
     }
 }

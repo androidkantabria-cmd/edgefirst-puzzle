@@ -175,6 +175,7 @@ val LocalDesktopGalleryBanner = compositionLocalOf<(@Composable (isPro: Boolean,
 val LocalAdPrivacyController = compositionLocalOf<AdPrivacyController?> { null }
 val LocalIsMinorSafeMode = compositionLocalOf { true }
 val LocalIsDarkTheme = compositionLocalOf { true }
+val LocalExitApp = compositionLocalOf<(() -> Unit)?> { null }
 
 @Composable
 fun PuzzleApp(
@@ -262,7 +263,7 @@ fun PuzzleApp(
                         isPro = effectiveIsPro,
                         screen = screenName,
                         lang = appLanguage.code,
-                        version = "1.0.4",
+                        version = "1.0.5",
                         inRoom = isInOnlineRoomNow
                     )
                     delay(50_000L)

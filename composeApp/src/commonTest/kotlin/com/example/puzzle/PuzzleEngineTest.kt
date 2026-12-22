@@ -173,4 +173,61 @@ class PuzzleEngineTest {
         assertTrue(DefaultDifficulties.any { it.totalPieces == 6 && it.rows == 2 && it.cols == 3 })
         assertEquals(1000, DefaultDifficulties.last().totalPieces)
     }
+
+    @Test
+    fun adaptiveSquareGridProducesNearSquareClassicPiecesAcrossAspects() {
+        val diff36 = DefaultDifficulties.first { it.id == "36" }
+        val diff64 = DefaultDifficulties.first { it.id == "64" }
+        val diff100 = DefaultDifficulties.first { it.id == "100" }
+        val diff4 = DefaultDifficulties.first { it.id == "4" }
+
+        // Kids 2x2 stays 2x2
+        val kidsAdapted = PuzzleEngine.adaptDifficultyForAspect(diff4, 1000f, 562f)
+        assertEquals(2, kidsAdapted.rows)
+        assertEquals(2, kidsAdapted.cols)
+
+        // 16:9 landscape (1000x562): 36 -> 8x5 (40) ratio ~1.11, 64 -> 11x6 (66) ratio ~0.97
+        val a36 = PuzzleEngine.adaptDifficultyForAspect(diff36, 1000f, 562.5f)
+        val r36 = (1000f / a36.cols) / (562.5f / a36.rows)
+        assertTrue(r36 in 0.80f..1.25f, "36 on 16:9 should be near-square, got ${a36.cols}x${a36.rows} ratio=$r36")
+
+        val a64 = PuzzleEngine.adaptDifficultyForAspect(diff64, 1000f, 562.5f)
+        val r64 = (1000f / a64.cols) / (562.5f / a64.rows)
+        assertTrue(r64 in 0.80f..1.25f, "64 on 16:9 should be near-square, got ${a64.cols}x${a64.rows} ratio=$r64")
+
+        val a100 = PuzzleEngine.adaptDifficultyForAspect(diff100, 1000f, 562.5f)
+        val r100 = (1000f / a100.cols) / (562.5f / a100.rows)
+        assertTrue(r100 in 0.80f..1.25f, "100 on 16:9 should be near-square, got ${a100.cols}x${a100.rows} ratio=$r100")
+
+        // All medium/large presets stay near-square across 4:3, 3:2, 16:9, 1:1, and 3:4 portrait
+        val boards = listOf(1000f to 1000f, 1000f to 750f, 1000f to 667f, 1000f to 562.5f, 1000f to 1333f)
+        for (base in DefaultDifficulties.filter { it.totalPieces >= 25 }) {
+            for ((w, h) in boards) {
+                val adapted = PuzzleEngine.adaptDifficultyForAspect(base, w, h)
+                val cellRatio = (w / adapted.cols) / (h / adapted.rows)
+                assertTrue(
+                    cellRatio in 0.78f..1.28f,
+                    "${base.id} on ${w}x$h produced ${adapted.cols}x${adapted.rows} ratio=$cellRatio"
+                )
+            }
+        }
+
+        // Saved game round-trip preserves adaptive non-square dimensions (e.g. 11x6 = 66 for id="64")
+        val pieces = PuzzleEngine.generatePieces(a64, seed = 77)
+        val encoded = GameSaveRepository.encodeSavedGame(
+            SavedPuzzleGame(
+                painting = PaintingCatalog.paintings.first(),
+                difficulty = a64,
+                theme = DefaultBoardThemes.first(),
+                showGhost = true,
+                elapsedSeconds = 42,
+                pieces = pieces
+            )
+        )
+        val decoded = GameSaveRepository.decodeSavedGame(encoded)
+        assertNotNull(decoded)
+        assertEquals(a64.rows, decoded.difficulty.rows)
+        assertEquals(a64.cols, decoded.difficulty.cols)
+        assertEquals(a64.totalPieces, decoded.pieces.size)
+    }
 }

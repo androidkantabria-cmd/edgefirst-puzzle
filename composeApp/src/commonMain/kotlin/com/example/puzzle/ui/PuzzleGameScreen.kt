@@ -286,7 +286,7 @@ fun PuzzleGameScreen(
         }
     }
 
-    // Viewport pan & zoom (auto full-screen on Android mobile, natural aspect ratio on Desktop/TV)
+    // Viewport pan & zoom (classic square pieces with zero stretching across all orientations)
     val isTvMode = LocalIsTvMode.current
     val isAndroidPhone = PlatformQrBridge.deviceRole == "mobile" && !isTvMode
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
@@ -294,13 +294,21 @@ fun PuzzleGameScreen(
     val boardHeight = remember(imageBitmap) {
         (1000f * imageBitmap.height.toFloat() / imageBitmap.width.toFloat()).coerceIn(500f, 1500f)
     }
-    val (cropSrcOffset, cropSrcSize) = remember(imageBitmap, boardWidth, boardHeight, isAndroidPhone, canvasSize) {
-        val isPhoneLandscape = isAndroidPhone && canvasSize.width > canvasSize.height && canvasSize.height > 0
-        val targetRatio = if (isPhoneLandscape) {
-            (canvasSize.width.toFloat() / canvasSize.height.toFloat()).coerceIn(1.0f, 2.40f)
-        } else {
-            boardWidth / boardHeight
+    // Preserve exact saved/online grid; adapt new local puzzles to board aspect ratio so pieces stay square (cellW ≈ cellH)
+    val effectiveDifficulty = remember(difficulty, boardWidth, boardHeight, initialPieces, onlineRoom?.roomCode) {
+        when {
+            initialPieces != null && initialPieces.isNotEmpty() -> {
+                val r = (initialPieces.maxOf { it.row } + 1).coerceAtLeast(1)
+                val c = (initialPieces.maxOf { it.col } + 1).coerceAtLeast(1)
+                if (r == difficulty.rows && c == difficulty.cols) difficulty
+                else difficulty.copy(label = "${r * c} piezas", rows = r, cols = c)
+            }
+            onlineRoom != null -> difficulty
+            else -> PuzzleEngine.adaptDifficultyForAspect(difficulty, boardWidth, boardHeight)
         }
+    }
+    val (cropSrcOffset, cropSrcSize) = remember(imageBitmap, boardWidth, boardHeight) {
+        val targetRatio = boardWidth / boardHeight
         val imgW = imageBitmap.width.toFloat()
         val imgH = imageBitmap.height.toFloat()
         val imgRatio = imgW / imgH
@@ -314,8 +322,8 @@ fun PuzzleGameScreen(
             IntOffset(0, sy) to IntSize(imageBitmap.width, sh)
         }
     }
-    val cellW = boardWidth / difficulty.cols
-    val cellH = boardHeight / difficulty.rows
+    val cellW = boardWidth / effectiveDifficulty.cols
+    val cellH = boardHeight / effectiveDifficulty.rows
 
     fun clampBoardX(x: Float, cW: Float = cellW): Float = x.coerceIn(0f, (boardWidth - cW).coerceAtLeast(0f))
     fun clampBoardY(y: Float, cH: Float = cellH): Float = y.coerceIn(0f, (boardHeight - cH).coerceAtLeast(0f))
@@ -400,7 +408,7 @@ fun PuzzleGameScreen(
                 clampFloatingList(PuzzleEngine.normalizeBoxes(initialPieces))
             } else {
                 val generated = PuzzleEngine.generatePieces(
-                    difficulty,
+                    effectiveDifficulty,
                     enableRotation = enableRotation,
                     seed = puzzleSeed ?: kotlin.random.Random.nextInt()
                 )
@@ -426,7 +434,7 @@ fun PuzzleGameScreen(
     }
 
     // Pre-build jigsaw paths once per puzzle configuration for smooth 60fps even with 1000 pieces
-    val piecePaths: Map<Int, Path> = remember(pieces.size, difficulty.id, boardHeight, cutStyle) {
+    val piecePaths: Map<Int, Path> = remember(pieces.size, effectiveDifficulty.id, effectiveDifficulty.rows, effectiveDifficulty.cols, boardHeight, cutStyle) {
         pieces.associate { piece ->
             piece.id to JigsawPathGenerator.buildPiecePath(piece, cellW, cellH, cutStyle)
         }
@@ -494,7 +502,7 @@ fun PuzzleGameScreen(
             onSaveGame(
                 SavedPuzzleGame(
                     painting = painting,
-                    difficulty = difficulty,
+                    difficulty = effectiveDifficulty,
                     theme = boardTheme,
                     showGhost = showGhost,
                     elapsedSeconds = elapsedSeconds,
@@ -547,8 +555,8 @@ fun PuzzleGameScreen(
                 cropOffsetY = cropSrcOffset.y,
                 cropW = cropSrcSize.width,
                 cropH = cropSrcSize.height,
-                cols = difficulty.cols,
-                rows = difficulty.rows
+                cols = effectiveDifficulty.cols,
+                rows = effectiveDifficulty.rows
             )
         }.getOrNull()
         if (sorted != null) {
@@ -800,25 +808,17 @@ fun PuzzleGameScreen(
         val fitZ: Float
         val fitStretch: Float
         if (isAndroidPhone) {
-            if (isLandscape) {
-                // Solo en horizontal en móvil Android: ocupa 100% ancho y 100% alto borde a borde
-                fitZ = (usableH / boardHeight).coerceIn(0.15f, 6.0f)
-                fitStretch = (usableW / (boardWidth * fitZ)).coerceIn(0.55f, 3.0f)
-            } else {
-                // En vertical mantiene la proporción natural del cuadro sin estirar ni recortar
-                fitStretch = 1f
-                fitZ = min(usableW / boardWidth, usableH / boardHeight).coerceIn(0.15f, 4.5f)
-            }
+            // Keep zoomX == zoomY (no horizontal stretch) so square pieces stay 1:1 square in both portrait & landscape
+            fitStretch = 1f
+            fitZ = min(usableW / boardWidth, usableH / boardHeight).coerceIn(0.15f, 4.5f)
         } else if (isLandscape) {
             val scaleY = (usableH / boardHeight).coerceIn(0.20f, 4.5f)
             val naturalW = boardWidth * scaleY
-            if (naturalW <= usableW) {
-                fitZ = scaleY
-                fitStretch = (usableW / naturalW).coerceIn(1f, 1.40f)
+            fitStretch = 1f
+            fitZ = if (naturalW <= usableW) {
+                scaleY
             } else {
-                fitZ = min(usableW / boardWidth, usableH / boardHeight)
-                    .coerceIn(0.20f, 4.5f)
-                fitStretch = 1f
+                min(usableW / boardWidth, usableH / boardHeight).coerceIn(0.20f, 4.5f)
             }
         } else {
             fitStretch = 1f
@@ -1094,12 +1094,15 @@ fun PuzzleGameScreen(
         }
     }
 
-    fun exitPuzzle() {
+    var showExitConfirm by remember { mutableStateOf(false) }
+
+    fun performExitPuzzle() {
+        showExitConfirm = false
         if (!isCompleted && pieces.isNotEmpty()) {
             onSaveGame(
                 SavedPuzzleGame(
                     painting = painting,
-                    difficulty = difficulty,
+                    difficulty = effectiveDifficulty,
                     theme = boardTheme,
                     showGhost = showGhost,
                     elapsedSeconds = elapsedSeconds,
@@ -1111,8 +1114,20 @@ fun PuzzleGameScreen(
         onBack()
     }
 
+    fun exitPuzzle() {
+        if (!isCompleted && pieces.isNotEmpty()) {
+            showExitConfirm = true
+        } else {
+            performExitPuzzle()
+        }
+    }
+
     PlatformBackHandler(enabled = true) {
-        exitPuzzle()
+        if (showExitConfirm) {
+            showExitConfirm = false
+        } else {
+            exitPuzzle()
+        }
     }
 
     val fullscreenController = LocalFullscreenController.current
@@ -1959,11 +1974,11 @@ fun PuzzleGameScreen(
 
                         // Subtle grid lines (hidden in Expert mode & for > 400 pieces)
                         if (cutStyle != CutStyle.EXPERT && pieces.size <= 400) {
-                            for (c in 1 until difficulty.cols) {
+                            for (c in 1 until effectiveDifficulty.cols) {
                                 val x = c * cellW
                                 drawLine(boardTheme.gridLineColor, Offset(x, 0f), Offset(x, boardHeight), strokeWidth = 1.2f)
                             }
-                            for (r in 1 until difficulty.rows) {
+                            for (r in 1 until effectiveDifficulty.rows) {
                                 val y = r * cellH
                                 drawLine(boardTheme.gridLineColor, Offset(0f, y), Offset(boardWidth, y), strokeWidth = 1.2f)
                             }
@@ -3666,11 +3681,11 @@ fun PuzzleGameScreen(
                                             )
                                         }
                                         if (cutStyle != CutStyle.EXPERT && pieces.size <= 400) {
-                                            for (c in 1 until difficulty.cols) {
+                                            for (c in 1 until effectiveDifficulty.cols) {
                                                 val x = c * cellW
                                                 drawLine(boardTheme.gridLineColor, Offset(x, 0f), Offset(x, boardHeight), strokeWidth = 1.2f)
                                             }
-                                            for (r in 1 until difficulty.rows) {
+                                            for (r in 1 until effectiveDifficulty.rows) {
                                                 val y = r * cellH
                                                 drawLine(boardTheme.gridLineColor, Offset(0f, y), Offset(boardWidth, y), strokeWidth = 1.2f)
                                             }
@@ -3939,6 +3954,24 @@ fun PuzzleGameScreen(
                 }
             } else {
                 null
+            }
+        )
+    }
+
+    if (showExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            title = { Text(strings.exitPuzzleTitle, fontWeight = FontWeight.Bold) },
+            text = { Text(strings.exitPuzzleBody) },
+            confirmButton = {
+                Button(onClick = { showExitConfirm = false }) {
+                    Text(strings.stayPlayingBtn)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { performExitPuzzle() }) {
+                    Text(strings.exitBtn, color = MaterialTheme.colorScheme.error)
+                }
             }
         )
     }

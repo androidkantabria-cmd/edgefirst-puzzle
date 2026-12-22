@@ -138,6 +138,7 @@ import androidx.compose.ui.unit.sp
 import com.example.puzzle.LocalAdPrivacyController
 import com.example.puzzle.LocalAndroidGalleryBanner
 import com.example.puzzle.LocalDesktopGalleryBanner
+import com.example.puzzle.LocalExitApp
 import com.example.puzzle.LocalIsDarkTheme
 import com.example.puzzle.LocalIsMinorSafeMode
 import com.example.puzzle.LocalMobileAdUnlockLauncher
@@ -153,6 +154,7 @@ import com.example.puzzle.data.PaintingCatalog
 import com.example.puzzle.data.QrPairSession
 import com.example.puzzle.data.SharedPuzzleData
 import com.example.puzzle.network.openExternalUrl
+import com.example.puzzle.network.shareAppText
 import com.example.puzzle.i18n.AppLanguage
 import com.example.puzzle.i18n.LocalAppLanguage
 import com.example.puzzle.i18n.LocalAppStrings
@@ -224,6 +226,19 @@ fun GalleryScreen(
     var showShareCodeDialog by remember { mutableStateOf(false) }
     var showQrLinkDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var showExitAppConfirm by remember { mutableStateOf(false) }
+    val exitApp = LocalExitApp.current
+    val hasAnyOverlayOpen = selectedPainting != null || showProDialog || showOnlineDialog ||
+        showDailyDialog || showShareCodeDialog || showQrLinkDialog || showSettingsDialog ||
+        showChangeAgeDialog || pendingParentalGate != null || showExitAppConfirm
+
+    PlatformBackHandler(enabled = PlatformQrBridge.deviceRole == "mobile" && !hasAnyOverlayOpen) {
+        if (activeTab == 1 && selectedMuseum != null) {
+            selectedMuseum = null
+        } else {
+            showExitAppConfirm = true
+        }
+    }
 
     fun runWithParentalGate(actionTitle: String, action: () -> Unit) {
         if (isMinorSafeMode) {
@@ -1001,7 +1016,33 @@ fun GalleryScreen(
             onOpenProtectedUrl = { label, url ->
                 runWithParentalGate(label) { openExternalUrl(url) }
             },
+            onShareApp = {
+                runWithParentalGate(strings.shareAppTitle) {
+                    shareAppText(strings.appTitle, strings.shareAppMessage)
+                }
+            },
             onDismiss = { showSettingsDialog = false }
+        )
+    }
+
+    if (showExitAppConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExitAppConfirm = false },
+            title = { Text(strings.exitAppTitle, fontWeight = FontWeight.Bold) },
+            text = { Text(strings.exitAppBody) },
+            confirmButton = {
+                Button(onClick = { showExitAppConfirm = false }) {
+                    Text(strings.cancelBtn)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showExitAppConfirm = false
+                    exitApp?.invoke()
+                }) {
+                    Text(strings.exitBtn, color = MaterialTheme.colorScheme.error)
+                }
+            }
         )
     }
 
@@ -1953,11 +1994,17 @@ private fun SettingsDialog(
     onRequestChangeBirthYear: () -> Unit,
     onOpenPrivacyOptions: () -> Unit,
     onOpenProtectedUrl: (String, String) -> Unit,
+    onShareApp: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
     var nameDraft by remember(playerName) { mutableStateOf(playerName) }
+    var showFeedbackForm by remember { mutableStateOf(false) }
+    var feedbackText by remember { mutableStateOf("") }
+    var feedbackSending by remember { mutableStateOf(false) }
+    var feedbackStatus by remember { mutableStateOf<String?>(null) }
+    var shareCopiedNotice by remember { mutableStateOf(false) }
     var showBugForm by remember { mutableStateOf(false) }
     var bugTitle by remember { mutableStateOf("") }
     var bugDescription by remember { mutableStateOf("") }
@@ -2117,6 +2164,154 @@ private fun SettingsDialog(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(if (bugSending) "Enviando..." else "Enviar fallo")
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onShareApp()
+                                    if (PlatformQrBridge.deviceRole != "mobile") {
+                                        shareCopiedNotice = true
+                                    }
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = strings.shareAppTitle,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = strings.shareAppTitle,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = if (shareCopiedNotice) strings.shareCopiedMsg else strings.shareAppSubtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (shareCopiedNotice) Color(0xFF16A34A) else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Star,
+                                contentDescription = strings.rateAppTitle,
+                                tint = Color(0xFFD97706),
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = strings.rateAppTitle,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = strings.rateAppSubtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Button(
+                                onClick = {
+                                    onOpenProtectedUrl(
+                                        strings.ratePlayStoreBtn,
+                                        "market://details?id=com.edgefirst.puzzle"
+                                    )
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(strings.ratePlayStoreBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    showFeedbackForm = !showFeedbackForm
+                                    feedbackStatus = null
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(strings.sendFeedbackBtn, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        if (showFeedbackForm) {
+                            OutlinedTextField(
+                                value = feedbackText,
+                                onValueChange = { feedbackText = it },
+                                label = { Text(strings.feedbackPlaceholder) },
+                                minLines = 2,
+                                maxLines = 4,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            feedbackStatus?.let { msg ->
+                                Text(
+                                    text = msg,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (msg == strings.feedbackSentMsg) Color(0xFF16A34A) else MaterialTheme.colorScheme.error
+                                )
+                            }
+                            Button(
+                                enabled = !feedbackSending && feedbackText.isNotBlank(),
+                                onClick = {
+                                    feedbackSending = true
+                                    feedbackStatus = null
+                                    scope.launch {
+                                        val (ok, err) = BugReportRepository.submitReport(
+                                            reportType = "user_feedback",
+                                            severity = "low",
+                                            title = "Opinión / Feedback ($playerName)",
+                                            description = feedbackText.trim(),
+                                            screen = "settings_feedback"
+                                        )
+                                        feedbackSending = false
+                                        if (ok) {
+                                            feedbackStatus = strings.feedbackSentMsg
+                                            feedbackText = ""
+                                        } else {
+                                            feedbackStatus = err ?: "No se pudo enviar."
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (feedbackSending) "..." else strings.sendFeedbackBtn)
                             }
                         }
                     }
@@ -2407,8 +2602,9 @@ private fun ProUpgradeDialog(
     @Suppress("UNUSED_PARAMETER") onActivatePro: () -> Unit
 ) {
     val store = LocalProStoreController.current
-    val buyLabel = if (!store?.priceLabel.isNullOrBlank()) {
-        "Comprar en Google Play · ${store?.priceLabel}"
+    val priceText = store?.priceLabel
+    val buyLabel = if (!priceText.isNullOrBlank()) {
+        "Comprar en Google Play · $priceText"
     } else {
         "Conectar con Google Play"
     }

@@ -3,11 +3,63 @@ package com.example.puzzle.engine
 import androidx.compose.ui.graphics.PixelMap
 import com.example.puzzle.model.DifficultyLevel
 import com.example.puzzle.model.PuzzlePiece
+import kotlin.math.abs
 import kotlin.math.hypot
+import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
 object PuzzleEngine {
+
+    /**
+     * Adapts a preset [DifficultyLevel] to the board's real aspect ratio so every jigsaw piece
+     * stays classic & near-square (`cellW ≈ cellH`, like Ravensburger/Educa physical puzzles)
+     * instead of stretching into wide rectangles on 16:9 / 3:2 / 4:3 images.
+     */
+    fun adaptDifficultyForAspect(
+        base: DifficultyLevel,
+        boardW: Float,
+        boardH: Float
+    ): DifficultyLevel {
+        val target = base.totalPieces
+        if (target <= 4 || boardW <= 0f || boardH <= 0f) return base
+        val aspect = (boardW / boardH).coerceIn(0.45f, 2.5f)
+        val maxCountTol = when {
+            target <= 9 -> 0.25
+            target <= 36 -> 0.14
+            else -> 0.10
+        }
+        var bestRows = base.rows
+        var bestCols = base.cols
+        var bestScore = Double.MAX_VALUE
+        for (r in 1..target) {
+            val cCenter = (target.toDouble() / r).roundToInt().coerceAtLeast(1)
+            for (c in (cCenter - 1)..(cCenter + 1)) {
+                if (c < 1) continue
+                val count = r * c
+                val cntErr = abs(count - target).toDouble() / target.toDouble()
+                if (cntErr > maxCountTol) continue
+                val cellAspect = (aspect * r.toDouble()) / c.toDouble()
+                val sqErr = abs(ln(cellAspect))
+                val score = sqErr + cntErr * 0.45
+                if (score < bestScore) {
+                    bestScore = score
+                    bestRows = r
+                    bestCols = c
+                }
+            }
+        }
+        val actualTotal = bestRows * bestCols
+        return if (bestRows == base.rows && bestCols == base.cols) {
+            base
+        } else {
+            base.copy(
+                label = "$actualTotal piezas",
+                rows = bestRows,
+                cols = bestCols
+            )
+        }
+    }
 
     /**
      * Size of each piece packet ("paquete de fichas") in the tray so even 1000-piece puzzles

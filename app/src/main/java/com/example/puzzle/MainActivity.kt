@@ -45,6 +45,7 @@ import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.AgeRestrictedTreatment
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
@@ -362,6 +363,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             CompositionLocalProvider(
                 LocalIsTvMode provides isTvMode,
+                LocalExitApp provides { finish() },
                 LocalFullscreenController provides FullscreenController(
                     isFullscreen = isFullscreen,
                     onToggle = { applySystemBarsFullscreen(!isFullscreen) },
@@ -421,18 +423,11 @@ class MainActivity : ComponentActivity() {
         val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         runCatching {
             val builder = RequestConfiguration.Builder()
-                .setTagForChildDirectedTreatment(
+                .setAgeRestrictedTreatment(
                     if (isMinor) {
-                        RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE
+                        AgeRestrictedTreatment.CHILD
                     } else {
-                        RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_FALSE
-                    }
-                )
-                .setTagForUnderAgeOfConsent(
-                    if (isMinor) {
-                        RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_TRUE
-                    } else {
-                        RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_FALSE
+                        AgeRestrictedTreatment.UNSPECIFIED
                     }
                 )
                 .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_G)
@@ -972,7 +967,7 @@ class MainActivity : ComponentActivity() {
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 )
                 adUnitId = unitId
-                setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp))
+                setAdSize(AdSize.getLargeAnchoredAdaptiveBannerAdSize(context, widthDp))
                 adListener = object : AdListener() {
                     override fun onAdLoaded() {
                         bannerRetryCount = 0

@@ -110,7 +110,24 @@ data class AppStrings(
     val doneFilterLabel: String,
     val kidsSectionTitle: String,
     val kidsFilterLabel: String,
-    val kidsAgeTag: String
+    val kidsAgeTag: String,
+    val shareAppTitle: String,
+    val shareAppSubtitle: String,
+    val shareAppMessage: String,
+    val shareCopiedMsg: String,
+    val rateAppTitle: String,
+    val rateAppSubtitle: String,
+    val ratePlayStoreBtn: String,
+    val sendFeedbackBtn: String,
+    val feedbackPlaceholder: String,
+    val feedbackSentMsg: String,
+    val exitPuzzleTitle: String,
+    val exitPuzzleBody: String,
+    val stayPlayingBtn: String,
+    val exitBtn: String,
+    val exitAppTitle: String,
+    val exitAppBody: String,
+    val cancelBtn: String
 ) {
     fun collectionName(id: String, fallback: String): String = when (langCode) {
         "en" -> when (id) {
@@ -357,7 +374,24 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         doneFilterLabel = "Hechos",
         kidsSectionTitle = "Zona Infantil · Desde 3 años",
         kidsFilterLabel = "Niños 3+",
-        kidsAgeTag = "3+ años · 4–9 piezas"
+        kidsAgeTag = "3+ años · 4–9 piezas",
+        shareAppTitle = "Compartir app",
+        shareAppSubtitle = "Invita a amigos y familia a jugar",
+        shareAppMessage = "¡Prueba EdgeFirst Puzzle! +2.300 puzzles HD, multijugador Co-op y Reto Diario: https://play.google.com/store/apps/details?id=com.edgefirst.puzzle",
+        shareCopiedMsg = "Enlace copiado para compartir.",
+        rateAppTitle = "Valorar app y Opinión",
+        rateAppSubtitle = "Valóranos en Google Play o envíanos una sugerencia",
+        ratePlayStoreBtn = "Valorar en Google Play",
+        sendFeedbackBtn = "Enviar opinión",
+        feedbackPlaceholder = "Cuéntanos qué te gusta o qué mejorarías...",
+        feedbackSentMsg = "¡Gracias! Tu opinión se ha enviado.",
+        exitPuzzleTitle = "¿Salir del puzzle?",
+        exitPuzzleBody = "Tu progreso se guarda automáticamente para continuar cuando quieras.",
+        stayPlayingBtn = "Seguir jugando",
+        exitBtn = "Salir",
+        exitAppTitle = "¿Salir de EdgeFirst Puzzle?",
+        exitAppBody = "¿Seguro que quieres cerrar la aplicación?",
+        cancelBtn = "Cancelar"
     ).apply { langCode = "es" }
 
     AppLanguage.EN -> AppStrings(
@@ -448,7 +482,24 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         doneFilterLabel = "Done",
         kidsSectionTitle = "Kids Zone · Ages 3+",
         kidsFilterLabel = "Kids 3+",
-        kidsAgeTag = "Ages 3+ · 4–9 pcs"
+        kidsAgeTag = "Ages 3+ · 4–9 pcs",
+        shareAppTitle = "Share app",
+        shareAppSubtitle = "Invite friends & family to play",
+        shareAppMessage = "Try EdgeFirst Puzzle! 2,300+ HD jigsaw puzzles, online Co-op & Daily Challenge: https://play.google.com/store/apps/details?id=com.edgefirst.puzzle",
+        shareCopiedMsg = "Share link copied.",
+        rateAppTitle = "Rate app & Feedback",
+        rateAppSubtitle = "Rate us on Google Play or send a suggestion",
+        ratePlayStoreBtn = "Rate on Google Play",
+        sendFeedbackBtn = "Send feedback",
+        feedbackPlaceholder = "Tell us what you like or what we should improve...",
+        feedbackSentMsg = "Thanks! Your feedback was sent.",
+        exitPuzzleTitle = "Leave puzzle?",
+        exitPuzzleBody = "Your progress is saved automatically so you can continue anytime.",
+        stayPlayingBtn = "Keep playing",
+        exitBtn = "Exit",
+        exitAppTitle = "Exit EdgeFirst Puzzle?",
+        exitAppBody = "Are you sure you want to close the app?",
+        cancelBtn = "Cancel"
     ).apply { langCode = "en" }
 
     AppLanguage.FR -> AppStrings(
@@ -539,7 +590,24 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         doneFilterLabel = "Faits",
         kidsSectionTitle = "Espace Enfants · Dès 3 ans",
         kidsFilterLabel = "Enfants 3+",
-        kidsAgeTag = "3+ ans · 4–9 pièces"
+        kidsAgeTag = "3+ ans · 4–9 pièces",
+        shareAppTitle = "Partager l'app",
+        shareAppSubtitle = "Invitez vos proches à jouer",
+        shareAppMessage = "Découvrez EdgeFirst Puzzle ! +2 300 puzzles HD, coop en ligne et défi quotidien : https://play.google.com/store/apps/details?id=com.edgefirst.puzzle",
+        shareCopiedMsg = "Lien copié.",
+        rateAppTitle = "Noter et donner un avis",
+        rateAppSubtitle = "Notez-nous sur Google Play ou envoyez une idée",
+        ratePlayStoreBtn = "Noter sur Google Play",
+        sendFeedbackBtn = "Envoyer un avis",
+        feedbackPlaceholder = "Dites-nous ce que vous aimez ou amélioreriez...",
+        feedbackSentMsg = "Merci ! Votre avis a été envoyé.",
+        exitPuzzleTitle = "Quitter le puzzle ?",
+        exitPuzzleBody = "Votre progression est enregistrée automatiquement.",
+        stayPlayingBtn = "Continuer",
+        exitBtn = "Quitter",
+        exitAppTitle = "Quitter EdgeFirst Puzzle ?",
+        exitAppBody = "Voulez-vous vraiment fermer l'application ?",
+        cancelBtn = "Annuler"
     ).apply { langCode = "fr" }
 
     AppLanguage.DE -> AppStrings(
@@ -630,7 +698,24 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         doneFilterLabel = "Fertig",
         kidsSectionTitle = "Kinderzone · Ab 3 Jahren",
         kidsFilterLabel = "Kinder 3+",
-        kidsAgeTag = "Ab 3 J. · 4–9 Teile"
+        kidsAgeTag = "Ab 3 J. · 4–9 Teile",
+        shareAppTitle = "App teilen",
+        shareAppSubtitle = "Freunde und Familie zum Spielen einladen",
+        shareAppMessage = "Entdecke EdgeFirst Puzzle! 2.300+ HD-Puzzles, Online-Koop & Tagesrätsel: https://play.google.com/store/apps/details?id=com.edgefirst.puzzle",
+        shareCopiedMsg = "Link kopiert.",
+        rateAppTitle = "Bewerten & Feedback",
+        rateAppSubtitle = "Bewerte uns auf Google Play oder sende Ideen",
+        ratePlayStoreBtn = "Auf Google Play bewerten",
+        sendFeedbackBtn = "Feedback senden",
+        feedbackPlaceholder = "Was gefällt dir oder was können wir verbessern?",
+        feedbackSentMsg = "Danke! Dein Feedback wurde gesendet.",
+        exitPuzzleTitle = "Puzzle verlassen?",
+        exitPuzzleBody = "Dein Fortschritt wird automatisch gespeichert.",
+        stayPlayingBtn = "Weiterspielen",
+        exitBtn = "Beenden",
+        exitAppTitle = "EdgeFirst Puzzle beenden?",
+        exitAppBody = "Möchtest du die App wirklich schließen?",
+        cancelBtn = "Abbrechen"
     ).apply { langCode = "de" }
 
     AppLanguage.PT -> AppStrings(
@@ -721,7 +806,24 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         doneFilterLabel = "Feitos",
         kidsSectionTitle = "Zona Infantil · 3+ anos",
         kidsFilterLabel = "Crianças 3+",
-        kidsAgeTag = "3+ anos · 4–9 peças"
+        kidsAgeTag = "3+ anos · 4–9 peças",
+        shareAppTitle = "Compartilhar app",
+        shareAppSubtitle = "Convide amigos e família para jogar",
+        shareAppMessage = "Conheça o EdgeFirst Puzzle! +2.300 puzzles HD, co-op online e Desafio Diário: https://play.google.com/store/apps/details?id=com.edgefirst.puzzle",
+        shareCopiedMsg = "Link copiado.",
+        rateAppTitle = "Avaliar e Feedback",
+        rateAppSubtitle = "Avalie no Google Play ou envie uma sugestão",
+        ratePlayStoreBtn = "Avaliar no Google Play",
+        sendFeedbackBtn = "Enviar opinião",
+        feedbackPlaceholder = "Conte o que gostou ou o que podemos melhorar...",
+        feedbackSentMsg = "Obrigado! Sua opinião foi enviada.",
+        exitPuzzleTitle = "Sair do puzzle?",
+        exitPuzzleBody = "Seu progresso é salvo automaticamente para continuar quando quiser.",
+        stayPlayingBtn = "Continuar jogando",
+        exitBtn = "Sair",
+        exitAppTitle = "Sair do EdgeFirst Puzzle?",
+        exitAppBody = "Tem certeza de que deseja fechar o app?",
+        cancelBtn = "Cancelar"
     ).apply { langCode = "pt" }
 
     AppLanguage.IT -> AppStrings(
@@ -812,7 +914,24 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         doneFilterLabel = "Fatti",
         kidsSectionTitle = "Area Bambini · Dai 3 anni",
         kidsFilterLabel = "Bambini 3+",
-        kidsAgeTag = "3+ anni · 4–9 pezzi"
+        kidsAgeTag = "3+ anni · 4–9 pezzi",
+        shareAppTitle = "Condividi app",
+        shareAppSubtitle = "Invita amici e famiglia a giocare",
+        shareAppMessage = "Prova EdgeFirst Puzzle! +2.300 puzzle HD, co-op online e Sfida Giornaliera: https://play.google.com/store/apps/details?id=com.edgefirst.puzzle",
+        shareCopiedMsg = "Link copiato.",
+        rateAppTitle = "Valuta e Feedback",
+        rateAppSubtitle = "Valutaci su Google Play o invia un suggerimento",
+        ratePlayStoreBtn = "Valuta su Google Play",
+        sendFeedbackBtn = "Invia feedback",
+        feedbackPlaceholder = "Dicci cosa ti piace o cosa miglioreresti...",
+        feedbackSentMsg = "Grazie! Il tuo feedback è stato inviato.",
+        exitPuzzleTitle = "Uscire dal puzzle?",
+        exitPuzzleBody = "I progressi vengono salvati automaticamente.",
+        stayPlayingBtn = "Continua a giocare",
+        exitBtn = "Esci",
+        exitAppTitle = "Uscire da EdgeFirst Puzzle?",
+        exitAppBody = "Vuoi davvero chiudere l'app?",
+        cancelBtn = "Annulla"
     ).apply { langCode = "it" }
 
     AppLanguage.JA -> AppStrings(
@@ -903,7 +1022,24 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         doneFilterLabel = "完成済み",
         kidsSectionTitle = "キッズゾーン · 3歳以上",
         kidsFilterLabel = "キッズ 3+",
-        kidsAgeTag = "3歳+ · 4〜9ピース"
+        kidsAgeTag = "3歳+ · 4〜9ピース",
+        shareAppTitle = "アプリを共有",
+        shareAppSubtitle = "友達や家族を招待して一緒に遊ぼう",
+        shareAppMessage = "EdgeFirst Puzzleを試してみよう！2,300以上のHDジグソーパズル、協力プレイ＆デイリーチャレンジ：https://play.google.com/store/apps/details?id=com.edgefirst.puzzle",
+        shareCopiedMsg = "リンクをコピーしました。",
+        rateAppTitle = "評価とフィードバック",
+        rateAppSubtitle = "Google Playで評価するかご意見をお送りください",
+        ratePlayStoreBtn = "Google Playで評価",
+        sendFeedbackBtn = "ご意見を送信",
+        feedbackPlaceholder = "感想や改善点をお聞かせください...",
+        feedbackSentMsg = "ありがとうございます！送信しました。",
+        exitPuzzleTitle = "パズルを中断しますか？",
+        exitPuzzleBody = "進行状況は自動保存されるため、いつでも再開できます。",
+        stayPlayingBtn = "続ける",
+        exitBtn = "終了",
+        exitAppTitle = "アプリを終了しますか？",
+        exitAppBody = "EdgeFirst Puzzleを閉じてもよろしいですか？",
+        cancelBtn = "キャンセル"
     ).apply { langCode = "ja" }
 
     AppLanguage.KO -> AppStrings(
@@ -994,7 +1130,24 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         doneFilterLabel = "완료됨",
         kidsSectionTitle = "키즈 존 · 3세 이상",
         kidsFilterLabel = "키즈 3+",
-        kidsAgeTag = "3세+ · 4–9조각"
+        kidsAgeTag = "3세+ · 4–9조각",
+        shareAppTitle = "앱 공유",
+        shareAppSubtitle = "친구와 가족에게 함께하자고 초대하세요",
+        shareAppMessage = "EdgeFirst Puzzle을 즐겨보세요! 2,300+ HD 직소 퍼즐, 온라인 협동 & 일일 챌린지: https://play.google.com/store/apps/details?id=com.edgefirst.puzzle",
+        shareCopiedMsg = "링크가 복사되었습니다.",
+        rateAppTitle = "평가 및 의견 보내기",
+        rateAppSubtitle = "Google Play에서 평가하거나 의견을 보내주세요",
+        ratePlayStoreBtn = "Google Play에서 평가",
+        sendFeedbackBtn = "의견 보내기",
+        feedbackPlaceholder = "좋았던 점이나 개선할 점을 알려주세요...",
+        feedbackSentMsg = "감사합니다! 의견이 전송되었습니다.",
+        exitPuzzleTitle = "퍼즐을 나가시겠어요?",
+        exitPuzzleBody = "진행 상황이 자동 저장되어 언제든 이어서 할 수 있습니다.",
+        stayPlayingBtn = "계속하기",
+        exitBtn = "나가기",
+        exitAppTitle = "앱을 종료하시겠어요?",
+        exitAppBody = "EdgeFirst Puzzle을 닫으시겠습니까?",
+        cancelBtn = "취소"
     ).apply { langCode = "ko" }
 
     AppLanguage.ZH -> AppStrings(
@@ -1085,7 +1238,24 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         doneFilterLabel = "已完成",
         kidsSectionTitle = "兒童專區 · 3歲以上",
         kidsFilterLabel = "兒童 3+",
-        kidsAgeTag = "3歲+ · 4–9片"
+        kidsAgeTag = "3歲+ · 4–9片",
+        shareAppTitle = "分享應用程式",
+        shareAppSubtitle = "邀請親朋好友一起來拼圖",
+        shareAppMessage = "快來玩 EdgeFirst Puzzle！2,300+ 高畫質拼圖、線上合作與每日挑戰：https://play.google.com/store/apps/details?id=com.edgefirst.puzzle",
+        shareCopiedMsg = "已複製分享連結。",
+        rateAppTitle = "評分與意見回饋",
+        rateAppSubtitle = "在 Google Play 評分或傳送建議",
+        ratePlayStoreBtn = "前往 Google Play 評分",
+        sendFeedbackBtn = "傳送意見",
+        feedbackPlaceholder = "告訴我們您的想法或建議...",
+        feedbackSentMsg = "謝謝！您的意見已送出。",
+        exitPuzzleTitle = "確定要離開拼圖嗎？",
+        exitPuzzleBody = "系統會自動儲存進度，您可以隨時繼續。",
+        stayPlayingBtn = "繼續玩",
+        exitBtn = "離開",
+        exitAppTitle = "確定要結束 EdgeFirst Puzzle 嗎？",
+        exitAppBody = "您確定要關閉應用程式嗎？",
+        cancelBtn = "取消"
     ).apply { langCode = "zh" }
 
     AppLanguage.HI -> AppStrings(
@@ -1176,7 +1346,24 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         doneFilterLabel = "पूर्ण",
         kidsSectionTitle = "बच्चों का क्षेत्र · 3+ वर्ष",
         kidsFilterLabel = "बच्चे 3+",
-        kidsAgeTag = "3+ वर्ष · 4–9 टुकड़े"
+        kidsAgeTag = "3+ वर्ष · 4–9 टुकड़े",
+        shareAppTitle = "ऐप शेयर करें",
+        shareAppSubtitle = "दोस्तों और परिवार को खेलने के लिए बुलाएँ",
+        shareAppMessage = "EdgeFirst Puzzle आज़माएँ! 2,300+ HD जिग्सॉ पज़ल, ऑनलाइन को-ऑप और डेली चैलेंज: https://play.google.com/store/apps/details?id=com.edgefirst.puzzle",
+        shareCopiedMsg = "लिंक कॉपी हो गया।",
+        rateAppTitle = "रेटिंग और सुझाव",
+        rateAppSubtitle = "Google Play पर रेट करें या सुझाव भेजें",
+        ratePlayStoreBtn = "Google Play पर रेट करें",
+        sendFeedbackBtn = "सुझाव भेजें",
+        feedbackPlaceholder = "बताएँ आपको क्या पसंद आया या क्या बेहतर हो...",
+        feedbackSentMsg = "धन्यवाद! आपका सुझाव भेज दिया गया।",
+        exitPuzzleTitle = "पज़ल छोड़ें?",
+        exitPuzzleBody = "आपकी प्रगति अपने-आप सेव हो जाती है, कभी भी जारी रखें।",
+        stayPlayingBtn = "खेलना जारी रखें",
+        exitBtn = "बाहर जाएँ",
+        exitAppTitle = "EdgeFirst Puzzle बंद करें?",
+        exitAppBody = "क्या आप वाकई ऐप बंद करना चाहते हैं?",
+        cancelBtn = "रद्द करें"
     ).apply { langCode = "hi" }
 
     AppLanguage.ID -> AppStrings(
@@ -1267,7 +1454,24 @@ fun stringsFor(lang: AppLanguage): AppStrings = when (lang) {
         doneFilterLabel = "Selesai",
         kidsSectionTitle = "Zona Anak · Usia 3+",
         kidsFilterLabel = "Anak 3+",
-        kidsAgeTag = "Usia 3+ · 4–9 keping"
+        kidsAgeTag = "Usia 3+ · 4–9 keping",
+        shareAppTitle = "Bagikan aplikasi",
+        shareAppSubtitle = "Ajak teman & keluarga bermain bersama",
+        shareAppMessage = "Coba EdgeFirst Puzzle! 2.300+ puzzle HD, Ko-op online & Tantangan Harian: https://play.google.com/store/apps/details?id=com.edgefirst.puzzle",
+        shareCopiedMsg = "Tautan disalin.",
+        rateAppTitle = "Nilai & Masukan",
+        rateAppSubtitle = "Beri nilai di Google Play atau kirim saran",
+        ratePlayStoreBtn = "Nilai di Google Play",
+        sendFeedbackBtn = "Kirim masukan",
+        feedbackPlaceholder = "Ceritakan yang Anda suka atau perlu ditingkatkan...",
+        feedbackSentMsg = "Terima kasih! Masukan Anda telah dikirim.",
+        exitPuzzleTitle = "Keluar dari puzzle?",
+        exitPuzzleBody = "Progres tersimpan otomatis agar bisa dilanjutkan kapan saja.",
+        stayPlayingBtn = "Lanjut main",
+        exitBtn = "Keluar",
+        exitAppTitle = "Keluar dari EdgeFirst Puzzle?",
+        exitAppBody = "Yakin ingin menutup aplikasi?",
+        cancelBtn = "Batal"
     ).apply { langCode = "id" }
 }
 

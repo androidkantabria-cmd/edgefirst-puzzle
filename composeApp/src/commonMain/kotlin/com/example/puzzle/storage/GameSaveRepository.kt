@@ -275,9 +275,20 @@ object GameSaveRepository {
             )
         }
         if (pieces.isEmpty()) return null
+        val savedRows = (pieces.maxOf { it.row } + 1).coerceAtLeast(1)
+        val savedCols = (pieces.maxOf { it.col } + 1).coerceAtLeast(1)
+        val resolvedDifficulty = if (savedRows == difficulty.rows && savedCols == difficulty.cols) {
+            difficulty
+        } else {
+            difficulty.copy(
+                label = "${savedRows * savedCols} piezas",
+                rows = savedRows,
+                cols = savedCols
+            )
+        }
         return SavedPuzzleGame(
             painting = painting,
-            difficulty = difficulty,
+            difficulty = resolvedDifficulty,
             theme = theme,
             showGhost = showGhost,
             elapsedSeconds = elapsedSeconds,
