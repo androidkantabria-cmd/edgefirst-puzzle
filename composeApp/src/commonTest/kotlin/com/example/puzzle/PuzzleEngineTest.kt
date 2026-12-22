@@ -229,5 +229,25 @@ class PuzzleEngineTest {
         assertEquals(a64.rows, decoded.difficulty.rows)
         assertEquals(a64.cols, decoded.difficulty.cols)
         assertEquals(a64.totalPieces, decoded.pieces.size)
+
+        // Phone 20:9 full-screen landscape board (1000 x 450): 36 pieces -> 9x4 near-square
+        val phone36 = PuzzleEngine.adaptDifficultyForAspect(
+            DefaultDifficulties.first { it.id == "36" },
+            boardW = 1000f,
+            boardH = 450f
+        )
+        assertEquals(4, phone36.rows)
+        assertEquals(9, phone36.cols)
+        val cellAspect36 = (1000f / phone36.cols) / (450f / phone36.rows)
+        assertTrue(cellAspect36 in 0.85f..1.15f, "Expected near-square 36p cell on 20:9 landscape, got $cellAspect36")
+
+        // Phone 20:9 full-screen landscape board (1000 x 450): 64 pieces -> near-square
+        val phone64 = PuzzleEngine.adaptDifficultyForAspect(
+            diff64,
+            boardW = 1000f,
+            boardH = 450f
+        )
+        val cellAspect64 = (1000f / phone64.cols) / (450f / phone64.rows)
+        assertTrue(cellAspect64 in 0.80f..1.25f, "Expected near-square 64p cell on 20:9 landscape, got $cellAspect64")
     }
 }

@@ -967,7 +967,8 @@ class MainActivity : ComponentActivity() {
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 )
                 adUnitId = unitId
-                setAdSize(AdSize.getLargeAnchoredAdaptiveBannerAdSize(context, widthDp))
+                @Suppress("DEPRECATION")
+                setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp))
                 adListener = object : AdListener() {
                     override fun onAdLoaded() {
                         bannerRetryCount = 0

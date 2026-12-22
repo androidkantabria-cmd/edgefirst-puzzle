@@ -286,13 +286,35 @@ fun PuzzleGameScreen(
         }
     }
 
-    // Viewport pan & zoom (classic square pieces with zero stretching across all orientations)
+    // Viewport pan & zoom:
+    // - Android phone landscape: board aspect matches full screen edge-to-edge using centered crop
+    //   (no stretching, fitStretch = 1f) + adaptive square grid so pieces are 1:1 classic squares.
+    // - Portrait / Desktop / TV: natural artwork aspect ratio + adaptive square grid.
     val isTvMode = LocalIsTvMode.current
     val isAndroidPhone = PlatformQrBridge.deviceRole == "mobile" && !isTvMode
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val boardWidth = 1000f
-    val boardHeight = remember(imageBitmap) {
-        (1000f * imageBitmap.height.toFloat() / imageBitmap.width.toFloat()).coerceIn(500f, 1500f)
+    val boardHeight = remember(imageBitmap, isAndroidPhone, canvasSize, initialPieces, onlineRoom?.roomCode) {
+        val naturalH = (1000f * imageBitmap.height.toFloat() / imageBitmap.width.toFloat()).coerceIn(500f, 1500f)
+        val isPhoneLandscape = isAndroidPhone && canvasSize.width > canvasSize.height && canvasSize.height > 0
+        if (isPhoneLandscape && onlineRoom == null) {
+            val fullScreenH = (1000f * canvasSize.height.toFloat() / canvasSize.width.toFloat()).coerceIn(380f, 1000f)
+            if (initialPieces != null && initialPieces.isNotEmpty()) {
+                val savedR = (initialPieces.maxOf { it.row } + 1).coerceAtLeast(1)
+                val savedC = (initialPieces.maxOf { it.col } + 1).coerceAtLeast(1)
+                val savedAspect = savedC.toFloat() / savedR.toFloat()
+                val fullAspect = 1000f / fullScreenH
+                val naturalAspect = 1000f / naturalH
+                // Keep saved portrait puzzles faithful; expand landscape-adapted saves full-screen edge-to-edge
+                if (kotlin.math.abs(kotlin.math.ln(savedAspect / fullAspect)) <=
+                    kotlin.math.abs(kotlin.math.ln(savedAspect / naturalAspect))
+                ) fullScreenH else naturalH
+            } else {
+                fullScreenH
+            }
+        } else {
+            naturalH
+        }
     }
     // Preserve exact saved/online grid; adapt new local puzzles to board aspect ratio so pieces stay square (cellW ≈ cellH)
     val effectiveDifficulty = remember(difficulty, boardWidth, boardHeight, initialPieces, onlineRoom?.roomCode) {
@@ -442,6 +464,44 @@ fun PuzzleGameScreen(
 
     val placementHistory = remember(painting.id, difficulty.id, puzzleSeed) { mutableStateListOf<Int>() }
     var edgeFrameCelebrated by remember(painting.id, difficulty.id, puzzleSeed) { mutableStateOf(false) }
+
+    // If a new local puzzle composed on frame 1 before canvasSize was measured (IntSize.Zero),
+    // re-adapt pieces once to the full-screen landscape square grid before the player starts placing.
+    LaunchedEffect(effectiveDifficulty.rows, effectiveDifficulty.cols, boardHeight, isAndroidPhone) {
+        if (initialPieces != null || onlineRoom != null || !isAndroidPhone) return@LaunchedEffect
+        if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
+        val curRows = (pieces.maxOfOrNull { it.row } ?: -1) + 1
+        val curCols = (pieces.maxOfOrNull { it.col } ?: -1) + 1
+        val untouched = if (isKidsEasyMode) {
+            placementHistory.isEmpty() && pieces.none { it.isPlaced }
+        } else {
+            pieces.none { it.isPlaced || !it.inTray } && placementHistory.isEmpty()
+        }
+        if (untouched && (curRows != effectiveDifficulty.rows || curCols != effectiveDifficulty.cols)) {
+            val generated = PuzzleEngine.generatePieces(
+                effectiveDifficulty,
+                enableRotation = enableRotation,
+                seed = puzzleSeed ?: kotlin.random.Random.nextInt()
+            )
+            pieces = if (isKidsEasyMode && generated.size <= 16) {
+                val colsGrid = kotlin.math.ceil(kotlin.math.sqrt(generated.size.toDouble() * (boardWidth / boardHeight))).toInt().coerceAtLeast(2)
+                val rowsGrid = kotlin.math.ceil(generated.size.toDouble() / colsGrid).toInt().coerceAtLeast(1)
+                val usableW = (boardWidth - cellW * 1.3f).coerceAtLeast(cellW)
+                val usableH = (boardHeight - cellH * 1.5f).coerceAtLeast(cellH)
+                generated.mapIndexed { idx, p ->
+                    val c = idx % colsGrid
+                    val r = idx / colsGrid
+                    val xFrac = if (colsGrid <= 1) 0.5f else c.toFloat() / (colsGrid - 1)
+                    val yFrac = if (rowsGrid <= 1) 0.45f else r.toFloat() / (rowsGrid - 1)
+                    val sx = clampBoardX(cellW * 0.25f + usableW * xFrac)
+                    val sy = clampBoardY(cellH * 0.25f + usableH * yFrac)
+                    p.copy(inTray = false, rotation = if (enableRotation) p.rotation else 0, boardX = sx, boardY = sy)
+                }
+            } else {
+                generated
+            }
+        }
+    }
 
     fun recordPlacedHistory(updated: List<PuzzlePiece>) {
         val newly = updated.filter { it.isPlaced && it.id !in placementHistory }.map { it.id }
