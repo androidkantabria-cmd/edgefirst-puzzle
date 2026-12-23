@@ -156,22 +156,24 @@ object MuseumRepository {
     }
 
     /**
-     * Quietly preloads the top free collections' metadata and leading thumbnails
-     * in parallel after initial screen render so opening a collection feels instant.
+     * Quietly preloads all free collections' metadata and leading thumbnails in bounded
+     * batches after initial render so every collection opens fast and automatically.
      */
     suspend fun prefetchGalleryWarmup(
         collections: List<MuseumCollection>,
-        maxCollections: Int = 4,
-        thumbsPerCollection: Int = 8
+        maxCollections: Int = collections.size,
+        thumbsPerCollection: Int = 6
     ) {
         delay(220)
         val targets = collections.filter { !it.isProOnly }.take(maxCollections)
-        coroutineScope {
-            for (col in targets) {
-                launch {
-                    val items = runCatching { fetchMuseumPaintings(col, page = 1) }.getOrDefault(emptyList())
-                    if (items.isNotEmpty()) {
-                        prefetchPaintingThumbnails(items, limit = thumbsPerCollection)
+        for (batch in targets.chunked(3)) {
+            coroutineScope {
+                for (col in batch) {
+                    launch {
+                        val items = runCatching { fetchMuseumPaintings(col, page = 1) }.getOrDefault(emptyList())
+                        if (items.isNotEmpty()) {
+                            prefetchPaintingThumbnails(items, limit = thumbsPerCollection)
+                        }
                     }
                 }
             }
@@ -265,7 +267,23 @@ object MuseumRepository {
                     onlyLandscape = true,
                     offset = offset
                 )
-                val combined = if (page == 1 && firstBatch.size < 18) {
+                val broadenedBatch = if (firstBatch.size < 6 && museum.searchQuery.contains("incategory:Quality_images")) {
+                    // Auto-fallback: relax Quality_images filter if a collection query returned too few results
+                    val relaxedQuery = museum.searchQuery.replace("incategory:Quality_images", "").replace("  ", " ").trim()
+                    val relaxed = runCatching {
+                        queryWikimedia(
+                            rawSearch = relaxedQuery,
+                            museumLabel = museum.name,
+                            collectionId = museum.id,
+                            onlyLandscape = true,
+                            offset = offset
+                        )
+                    }.getOrDefault(emptyList())
+                    firstBatch + relaxed
+                } else {
+                    firstBatch
+                }
+                val combined = if (page == 1 && broadenedBatch.size < 18) {
                     val secondBatch = runCatching {
                         queryWikimedia(
                             rawSearch = museum.searchQuery,
@@ -275,9 +293,9 @@ object MuseumRepository {
                             offset = offset + 50
                         )
                     }.getOrDefault(emptyList())
-                    firstBatch + secondBatch
+                    broadenedBatch + secondBatch
                 } else {
-                    firstBatch
+                    broadenedBatch
                 }
                 deduplicatePaintings(combined, collectionId = museum.id, maxPerSubjectStem = 2)
             }
@@ -573,7 +591,7 @@ object MuseumRepository {
                     !lower.contains("hotel") && !lower.contains("street") && !lower.contains("winery")
 
             "nasa_space" ->
-                listOf("nebula", "galaxy", "pillars of creation", "andromeda", "orion", "carina", "helix", "crab", "whirlpool", "sombrero")
+                listOf("nebula", "galaxy", "supernova", "pillars of creation", "andromeda", "orion", "carina", "helix", "crab", "whirlpool", "sombrero")
                     .any { lower.contains(it) } &&
                     !combined.contains("telescope") && !combined.contains("observatory") && !combined.contains("astronaut") && !lower.contains("artist")
 
@@ -599,7 +617,7 @@ object MuseumRepository {
                     !lower.contains("colchicum") && !lower.contains("wegweiser") && !lower.contains("water tower") && !lower.contains("hills")
 
             "wiki_aurora" ->
-                listOf("aurora borealis", "aurora australis", "polarlicht", "northern lights", "milky way")
+                listOf("aurora", "polarlicht", "northern lights", "milky way")
                     .any { lower.contains(it) } &&
                     !lower.contains("cruiser") && !lower.contains("croiseur") && !lower.contains("apartment") &&
                     !lower.contains("hotel") && !lower.contains("mühle") && !lower.contains("brücke") && !lower.contains("colorado")
@@ -628,7 +646,7 @@ object MuseumRepository {
                     .any { lower.contains(it) } && !lower.contains("museum") && !lower.contains("tank")
 
             "kids_space_trains" ->
-                listOf("balloon", "fire engine", "space shuttle", "rocket", "train", "ferris wheel")
+                listOf("balloon", "fire engine", "space shuttle", "shuttle", "rocket", "train", "locomotive", "ferris")
                     .any { lower.contains(it) } && !lower.contains("accident") && !lower.contains("crash")
 
             "kids_nature_butterflies" ->

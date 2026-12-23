@@ -115,6 +115,23 @@ class GalleryAndDailyTest {
     }
 
     @Test
+    fun allCollectionsHaveNonBlankSafeQueriesAndPassFilters() {
+        assertEquals(27, com.example.puzzle.model.WorldCollections.size)
+        for (col in com.example.puzzle.model.WorldCollections) {
+            assertTrue(col.searchQuery.isNotBlank(), "Empty searchQuery for ${col.id}")
+            assertTrue(
+                col.searchQuery.length <= 210,
+                "Query too long for Wikimedia CirrusSearch NFA (${col.id}: ${col.searchQuery.length} chars)"
+            )
+        }
+        assertTrue(MuseumRepository.isTitleAllowedForCollection("Golden Gate Bridge sunset", "bridges_iconic"))
+        assertTrue(MuseumRepository.isTitleAllowedForCollection("Aurora borealis Iceland", "wiki_aurora"))
+        assertTrue(MuseumRepository.isTitleAllowedForCollection("Catedral de Burgos", "wiki_cathedrals"))
+        assertTrue(MuseumRepository.isTitleAllowedForCollection("Ferrari 488 GTB", "wiki_cars"))
+        assertTrue(MuseumRepository.isTitleAllowedForCollection("Orion Nebula Hubble", "nasa_space"))
+    }
+
+    @Test
     fun shareRateAndExitStringsExistInAllElevenLanguages() {
         assertEquals(11, AppLanguage.entries.size, "Expected all 11 supported languages")
         for (lang in AppLanguage.entries) {

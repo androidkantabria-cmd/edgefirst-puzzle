@@ -294,11 +294,18 @@ fun PuzzleGameScreen(
     val isAndroidPhone = PlatformQrBridge.deviceRole == "mobile" && !isTvMode
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
     val boardWidth = 1000f
-    val boardHeight = remember(imageBitmap, isAndroidPhone, canvasSize, initialPieces, onlineRoom?.roomCode) {
-        val naturalH = (1000f * imageBitmap.height.toFloat() / imageBitmap.width.toFloat()).coerceIn(500f, 1500f)
-        val isPhoneLandscape = isAndroidPhone && canvasSize.width > canvasSize.height && canvasSize.height > 0
-        if (isPhoneLandscape && onlineRoom == null) {
-            val fullScreenH = (1000f * canvasSize.height.toFloat() / canvasSize.width.toFloat()).coerceIn(380f, 1000f)
+    val naturalBoardHeight = remember(imageBitmap) {
+        (1000f * imageBitmap.height.toFloat() / imageBitmap.width.toFloat()).coerceIn(500f, 1500f)
+    }
+    // Board geometry is computed ONCE per puzzle from the first measured viewport (and again only on
+    // rotation while the puzzle is untouched), so toggling bars/tray/insets never deforms pieces mid-game.
+    var lockedBoardHeight by remember(painting.id, difficulty.id, puzzleSeed, initialPieces) { mutableStateOf<Float?>(null) }
+    var lockedLandscape by remember(painting.id, difficulty.id, puzzleSeed, initialPieces) { mutableStateOf<Boolean?>(null) }
+    fun desiredBoardHeight(size: IntSize): Float {
+        val naturalH = naturalBoardHeight
+        val isPhoneLandscape = isAndroidPhone && size.width > size.height && size.height > 0
+        return if (isPhoneLandscape && onlineRoom == null) {
+            val fullScreenH = (1000f * size.height.toFloat() / size.width.toFloat()).coerceIn(380f, 1000f)
             if (initialPieces != null && initialPieces.isNotEmpty()) {
                 val savedR = (initialPieces.maxOf { it.row } + 1).coerceAtLeast(1)
                 val savedC = (initialPieces.maxOf { it.col } + 1).coerceAtLeast(1)
@@ -316,6 +323,7 @@ fun PuzzleGameScreen(
             naturalH
         }
     }
+    val boardHeight = lockedBoardHeight ?: naturalBoardHeight
     // Preserve exact saved/online grid; adapt new local puzzles to board aspect ratio so pieces stay square (cellW ≈ cellH)
     val effectiveDifficulty = remember(difficulty, boardWidth, boardHeight, initialPieces, onlineRoom?.roomCode) {
         when {
@@ -465,6 +473,26 @@ fun PuzzleGameScreen(
     val placementHistory = remember(painting.id, difficulty.id, puzzleSeed) { mutableStateListOf<Int>() }
     var edgeFrameCelebrated by remember(painting.id, difficulty.id, puzzleSeed) { mutableStateOf(false) }
 
+    fun isPuzzleUntouched(): Boolean = if (isKidsEasyMode) {
+        placementHistory.isEmpty() && pieces.none { it.isPlaced }
+    } else {
+        placementHistory.isEmpty() && pieces.none { it.isPlaced || !it.inTray }
+    }
+
+    // Lock board geometry on first measure; re-lock on rotation only while nothing has been played yet.
+    LaunchedEffect(canvasSize) {
+        if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
+        val land = canvasSize.width > canvasSize.height
+        val current = lockedBoardHeight
+        if (current == null) {
+            lockedBoardHeight = desiredBoardHeight(canvasSize)
+            lockedLandscape = land
+        } else if (land != lockedLandscape && initialPieces == null && isPuzzleUntouched()) {
+            lockedBoardHeight = desiredBoardHeight(canvasSize)
+            lockedLandscape = land
+        }
+    }
+
     // If a new local puzzle composed on frame 1 before canvasSize was measured (IntSize.Zero),
     // re-adapt pieces once to the full-screen landscape square grid before the player starts placing.
     LaunchedEffect(effectiveDifficulty.rows, effectiveDifficulty.cols, boardHeight, isAndroidPhone) {
@@ -472,12 +500,7 @@ fun PuzzleGameScreen(
         if (canvasSize.width <= 0 || canvasSize.height <= 0) return@LaunchedEffect
         val curRows = (pieces.maxOfOrNull { it.row } ?: -1) + 1
         val curCols = (pieces.maxOfOrNull { it.col } ?: -1) + 1
-        val untouched = if (isKidsEasyMode) {
-            placementHistory.isEmpty() && pieces.none { it.isPlaced }
-        } else {
-            pieces.none { it.isPlaced || !it.inTray } && placementHistory.isEmpty()
-        }
-        if (untouched && (curRows != effectiveDifficulty.rows || curCols != effectiveDifficulty.cols)) {
+        if (isPuzzleUntouched() && (curRows != effectiveDifficulty.rows || curCols != effectiveDifficulty.cols)) {
             val generated = PuzzleEngine.generatePieces(
                 effectiveDifficulty,
                 enableRotation = enableRotation,

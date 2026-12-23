@@ -280,7 +280,7 @@ fun GalleryScreen(
     }
 
     LaunchedEffect(Unit) {
-        MuseumRepository.prefetchGalleryWarmup(WorldCollections, maxCollections = 4, thumbsPerCollection = 8)
+        MuseumRepository.prefetchGalleryWarmup(WorldCollections, maxCollections = WorldCollections.size, thumbsPerCollection = 6)
     }
 
     LaunchedEffect(museumPaintings) {
