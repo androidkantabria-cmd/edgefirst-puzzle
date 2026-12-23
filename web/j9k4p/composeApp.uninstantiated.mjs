@@ -550,7 +550,9 @@ export async function instantiate(imports={}, runInitializer=true) {
             });
             input.click();
         },
-        'com.example.puzzle.network.__convertKotlinClosureToJsClosure_((Js,String)->Unit)' : (f) => getCachedJsObject(f, (p0, p1) => wasmExports['__callFunction_((Js,String)->Unit)'](f, p0, p1))
+        'com.example.puzzle.network.__convertKotlinClosureToJsClosure_((Js,String)->Unit)' : (f) => getCachedJsObject(f, (p0, p1) => wasmExports['__callFunction_((Js,String)->Unit)'](f, p0, p1)),
+        'com.example.puzzle.network.jsShareOrCopy' : (title, text) => (() => { try { if (navigator.share) { navigator.share({ title: title, text: text }).catch(() => {}); return true; } if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).catch(() => {}); return true; } return false; } catch (_) { return false; } })(),
+        'com.example.puzzle.storage.jsCurrentLocalDateKey' : () => (() => { const d = new Date(); const y = d.getFullYear(); const m = String(d.getMonth() + 1).padStart(2, '0'); const day = String(d.getDate()).padStart(2, '0'); return y + '-' + m + '-' + day; })()
     }
     
     // Placed here to give access to it from externals (js_code)
