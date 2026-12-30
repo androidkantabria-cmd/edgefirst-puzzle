@@ -1,7 +1,17 @@
-name: Build Installers (Windows MSI, macOS DMG, Android APK, Web)
+name: Build Installers (Windows MSI, macOS DMG)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'composeApp/**'
+      - '.github/workflows/build-installers.yml'
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
 
 jobs:
   build-windows:
@@ -11,25 +21,97 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '21'
       - name: Build Windows MSI
         run: .\gradlew.bat :composeApp:packageMsi --no-daemon
+      - name: Prepare Windows installer artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          $msi = Get-ChildItem -Path "composeApp/build/compose/binaries/main/msi" -Filter "*.msi" | Select-Object -First 1
+          if (-not $msi) { throw "No .msi file generated!" }
+          Copy-Item -LiteralPath $msi.FullName -Destination "dist/EdgeFirstPuzzle-Windows.msi" -Force
+          Get-Item "dist/EdgeFirstPuzzle-Windows.msi" | Select-Object Name, Length
       - uses: actions/upload-artifact@v4
         with:
           name: EdgeFirstPuzzle-Windows-MSI
-          path: composeApp/build/compose/binaries/main/msi/*.msi
+          path: dist/EdgeFirstPuzzle-Windows.msi
+          if-no-files-found: error
 
   build-macos:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '21'
+      - name: Generate macOS .icns icon from app_icon.png
+        run: |
+          set -e
+          SRC="composeApp/src/desktopMain/resources/app_icon.png"
+          ICONSET="/tmp/app_icon.iconset"
+          mkdir -p "$ICONSET"
+          sips -z 16 16     "$SRC" --out "$ICONSET/icon_16x16.png"
+          sips -z 32 32     "$SRC" --out "$ICONSET/icon_16x16@2x.png"
+          sips -z 32 32     "$SRC" --out "$ICONSET/icon_32x32.png"
+          sips -z 64 64     "$SRC" --out "$ICONSET/icon_32x32@2x.png"
+          sips -z 128 128   "$SRC" --out "$ICONSET/icon_128x128.png"
+          sips -z 256 256   "$SRC" --out "$ICONSET/icon_128x128@2x.png"
+          sips -z 256 256   "$SRC" --out "$ICONSET/icon_256x256.png"
+          sips -z 512 512   "$SRC" --out "$ICONSET/icon_256x256@2x.png"
+          sips -z 512 512   "$SRC" --out "$ICONSET/icon_512x512.png"
+          sips -z 1024 1024 "$SRC" --out "$ICONSET/icon_512x512@2x.png"
+          iconutil -c icns "$ICONSET" -o "composeApp/src/desktopMain/resources/app_icon.icns"
+          ls -lh "composeApp/src/desktopMain/resources/app_icon.icns"
       - name: Build macOS DMG
-        run: ./gradlew :composeApp:packageDmg --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew :composeApp:packageDmg --no-daemon
+      - name: Prepare macOS installer artifact
+        run: |
+          set -e
+          mkdir -p dist
+          DMG=$(ls composeApp/build/compose/binaries/main/dmg/*.dmg | head -n 1)
+          test -n "$DMG"
+          cp "$DMG" "dist/EdgeFirstPuzzle-macOS.dmg"
+          ls -lh "dist/EdgeFirstPuzzle-macOS.dmg"
       - uses: actions/upload-artifact@v4
         with:
           name: EdgeFirstPuzzle-macOS-DMG
-          path: composeApp/build/compose/binaries/main/dmg/*.dmg
+          path: dist/EdgeFirstPuzzle-macOS.dmg
+          if-no-files-found: error
+
+  publish-release:
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    if: always() && (needs.build-windows.result == 'success' || needs.build-macos.result == 'success')
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Windows MSI
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: EdgeFirstPuzzle-Windows-MSI
+          path: dist
+      - name: Download macOS DMG
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: EdgeFirstPuzzle-macOS-DMG
+          path: dist
+      - name: Publish installers to GitHub Release v1.0.6
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          ls -lh dist/
+          TAG="v1.0.6"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "EdgeFirst Puzzle v1.0.6 (Windows & macOS)" \
+              --notes "EdgeFirst Puzzle v1.0.6 para Windows (.msi) y macOS (.dmg). Modo gratuito hasta 64 piezas y licencia Pro única (9,90 € con Stripe, válida en hasta 3 equipos Windows, Mac y Safari)." \
+              --latest
+          fi

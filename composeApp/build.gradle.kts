@@ -74,7 +74,10 @@ compose.desktop {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "EdgeFirstPuzzle"
             packageVersion = "1.0.6"
+            vendor = "EdgeFirst"
+            description = "EdgeFirst Puzzle — +2,300 HD Jigsaw Puzzles"
             modules(
+                "java.desktop",
                 "java.instrument",
                 "java.logging",
                 "java.management",
@@ -86,12 +89,19 @@ compose.desktop {
                 "jdk.unsupported"
             )
             windows {
+                iconFile.set(project.file("src/desktopMain/resources/app_icon.ico"))
                 menuGroup = "EdgeFirst Puzzle"
                 shortcut = true
+                perUserInstall = true
+                dirChooser = true
                 upgradeUuid = "8f4b6c1e-3d52-49a7-9c12-e2f7a0b6c410"
             }
             macOS {
                 bundleID = "com.edgefirst.puzzle.desktop"
+                val macIcon = project.file("src/desktopMain/resources/app_icon.icns")
+                if (macIcon.exists()) {
+                    iconFile.set(macIcon)
+                }
             }
         }
     }

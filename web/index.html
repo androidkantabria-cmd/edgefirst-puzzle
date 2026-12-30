@@ -316,10 +316,14 @@
                 <a href="qr.html" class="btn btn-secondary" data-i18n="dl_card2_btn">Open QR Link (Windows &amp; Mac)</a>
             </div>
             <div class="card">
-                <div class="meta" data-i18n="dl_card3_meta">Windows &amp; macOS · Free + Stripe Pro</div>
-                <h3 data-i18n="dl_card3_title">💻 PC (Windows) &amp; Mac Desktop</h3>
-                <p data-i18n="dl_card3_desc">Play free up to 64 pieces on Windows (.msi) and macOS (.dmg), or unlock Desktop Pro forever for €9.90 via Stripe (valid on up to 3 computers).</p>
-                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases" target="_blank" rel="noopener" class="btn btn-secondary" data-i18n="dl_card3_btn">Download Windows / Mac</a>
+                <div class="meta" data-i18n="dl_card3_meta">Windows, macOS &amp; Safari · Free + Stripe Pro</div>
+                <h3 data-i18n="dl_card3_title">💻 Windows, Mac &amp; Safari</h3>
+                <p data-i18n="dl_card3_desc">Play free up to 64 pieces on Windows (.msi), macOS (.dmg) or Safari/Web, or unlock Pro forever for €9.90 via Stripe (up to 3 devices).</p>
+                <div class="cta-row" style="gap:8px;">
+                    <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases/latest/download/EdgeFirstPuzzle-Windows.msi" class="btn btn-secondary" style="padding:9px 14px;font-size:0.86rem;" data-i18n="dl_btn_win">🪟 Windows (.msi)</a>
+                    <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases/latest/download/EdgeFirstPuzzle-macOS.dmg" class="btn btn-secondary" style="padding:9px 14px;font-size:0.86rem;" data-i18n="dl_btn_mac">🍎 Mac (.dmg)</a>
+                    <a href="j9k4p/" class="btn btn-emerald" style="padding:9px 14px;font-size:0.86rem;" data-i18n="dl_btn_safari">🧭 Safari / Web</a>
+                </div>
             </div>
         </div>
     </section>
@@ -396,7 +400,7 @@
                     <li>✓ <strong>Custom Photos:</strong> turn your own photos into puzzles up to 1,000 pieces</li>
                     <li>✓ All board themes (including Clear Sky &amp; Deep Emerald)</li>
                     <li>✓ <strong>Unlimited hints</strong> and <strong>zero ads</strong></li>
-                    <li>✓ Lifetime desktop license key valid on <strong>up to 3 Windows &amp; Mac computers</strong></li>
+                    <li>✓ Lifetime desktop license key valid on <strong>up to 3 Windows, Mac &amp; Safari devices</strong></li>
                     <li>✓ Android Pro remains available via official Google Play Store billing</li>
                 </ul>
                 <div class="cta-row">
@@ -476,10 +480,12 @@ const ES_DICT = {
     dl_card2_title: "📲 Vincular Windows y Mac por QR",
     dl_card2_desc: "Abre esta web en tu ordenador Windows o Mac y escanea el código QR desde tu móvil Android para sincronizar progreso, pistas, salas compartidas y tu edición Pro al instante.",
     dl_card2_btn: "Abrir enlace QR (Windows y Mac)",
-    dl_card3_meta: "Windows y macOS · Gratis + Pro Stripe",
-    dl_card3_title: "💻 PC (Windows) y Mac",
-    dl_card3_desc: "Juega gratis hasta 64 piezas en Windows (.msi) y macOS (.dmg), o desbloquea Pro de escritorio de por vida por 9,90 € con Stripe (hasta 3 equipos).",
-    dl_card3_btn: "Descargar Windows / Mac",
+    dl_card3_meta: "Windows, macOS y Safari · Gratis + Pro Stripe",
+    dl_card3_title: "💻 Windows, Mac y Safari",
+    dl_card3_desc: "Juega gratis hasta 64 piezas en Windows (.msi), macOS (.dmg) o Safari/Web, o desbloquea Pro de por vida por 9,90 € con Stripe (hasta 3 equipos).",
+    dl_btn_win: "🪟 Windows (.msi)",
+    dl_btn_mac: "🍎 Mac (.dmg)",
+    dl_btn_safari: "🧭 Safari / Web",
     col_title: "27 Colecciones Temáticas en HD",
     col_sub: "Más de 2.300 fotografías nítidas, obras de arte clásico e ilustraciones infantiles 3+",
     col_tags: '<span class="tag-chip">🖼️ Obras del Prado y Louvre</span><span class="tag-chip">🏛️ Monumentos del Mundo</span><span class="tag-chip">🌉 Puentes Icónicos</span><span class="tag-chip">⛲ Fuentes Monumentales</span><span class="tag-chip">🏰 Castillos y Palacios</span><span class="tag-chip">🚀 NASA y Espacio</span><span class="tag-chip">🦁 Fauna y Animales</span><span class="tag-chip">🏔️ Montañas y Paisajes</span><span class="tag-chip">🏖️ Playas e Islas</span><span class="tag-chip">🏙️ Rascacielos y Ciudades</span><span class="tag-chip">⛵ Barcos y Faros</span><span class="tag-chip">🚂 Trenes y Viaductos</span><span class="tag-chip">🌸 Flores y Jardines</span><span class="tag-chip">🧸 Zona Infantil (3+)</span><span class="tag-chip">📅 Reto Diario Mundial</span>',
@@ -501,7 +507,7 @@ const ES_DICT = {
     free_btn: "Descargar Gratis en Google Play",
     pro_title: "EdgeFirst Puzzle Pro · PC y Mac",
     pro_tag: '9,90 € <small style="font-size:0.9rem;color:var(--muted);font-weight:400;">pago único · Stripe (IVA incl.)</small>',
-    pro_list: "<li>✓ Todo lo incluido en Free + <strong>+2.300 puzzles en 27 colecciones</strong></li><li>✓ Dificultades grandes de <strong>100, 144, 256, 400, 625 y 1.000 piezas</strong></li><li>✓ <strong>Fotos propias:</strong> convierte tus imágenes en puzzles de hasta 1.000 piezas</li><li>✓ Todos los fondos de tablero (incluye Cielo Claro y Esmeralda Oscuro)</li><li>✓ <strong>Pistas ilimitadas</strong> y <strong>cero anuncios</strong></li><li>✓ Clave de licencia de por vida válida en <strong>hasta 3 ordenadores Windows y Mac</strong></li><li>✓ En Android se mantiene la compra oficial de Google Play Store</li>",
+    pro_list: "<li>✓ Todo lo incluido en Free + <strong>+2.300 puzzles en 27 colecciones</strong></li><li>✓ Dificultades grandes de <strong>100, 144, 256, 400, 625 y 1.000 piezas</strong></li><li>✓ <strong>Fotos propias:</strong> convierte tus imágenes en puzzles de hasta 1.000 piezas</li><li>✓ Todos los fondos de tablero (incluye Cielo Claro y Esmeralda Oscuro)</li><li>✓ <strong>Pistas ilimitadas</strong> y <strong>cero anuncios</strong></li><li>✓ Clave de licencia de por vida válida en <strong>hasta 3 dispositivos Windows, Mac y Safari</strong></li><li>✓ En Android se mantiene la compra oficial de Google Play Store</li>",
     pro_stripe_btn: "Comprar Pro PC y Mac · 9,90 € (Stripe)",
     pro_btn: "Pro en Android",
     faq_title: "Preguntas Frecuentes",

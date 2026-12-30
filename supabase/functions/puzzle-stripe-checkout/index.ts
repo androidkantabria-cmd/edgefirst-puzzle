@@ -67,6 +67,19 @@ function cleanText(raw: unknown, maxLen: number): string {
   return raw.replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, maxLen);
 }
 
+function cleanReturnUrl(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (
+    trimmed.startsWith("https://edgefirst.es/") ||
+    trimmed.startsWith("https://www.edgefirst.es/") ||
+    trimmed.startsWith("https://androidkantabria-cmd.github.io/edgefirst-puzzle/")
+  ) {
+    return trimmed.split("#")[0].slice(0, 220);
+  }
+  return "";
+}
+
 function mapStripeLocale(rawLang: unknown): string {
   const code = typeof rawLang === "string" ? rawLang.trim().toLowerCase().slice(0, 2) : "";
   const supported = new Set(["es", "en", "fr", "de", "pt", "it", "ja", "ko", "zh", "id"]);
@@ -371,8 +384,10 @@ Deno.serve(async (req: Request) => {
   const taxReady = taxRes.ok && taxRes.data?.status === "active";
 
   const baseLicenseUrl = `${supabaseUrl}/functions/v1/puzzle-desktop-license`;
-  const successUrl = `${baseLicenseUrl}?action=stripe_return&session_id={CHECKOUT_SESSION_ID}`;
-  const cancelUrl = `${baseLicenseUrl}?action=stripe_cancel&session_id={CHECKOUT_SESSION_ID}`;
+  const safeReturnUrl = cleanReturnUrl(body.returnUrl);
+  const returnParam = safeReturnUrl ? `&return_to=${encodeURIComponent(safeReturnUrl)}` : "";
+  const successUrl = `${baseLicenseUrl}?action=stripe_return&session_id={CHECKOUT_SESSION_ID}${returnParam}`;
+  const cancelUrl = `${baseLicenseUrl}?action=stripe_cancel&session_id={CHECKOUT_SESSION_ID}${returnParam}`;
   const idempotencyBucket = Math.floor(Date.now() / 10_000);
 
   const formWithTax = buildCheckoutForm({

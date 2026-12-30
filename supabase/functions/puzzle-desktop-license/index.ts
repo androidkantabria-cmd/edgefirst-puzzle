@@ -413,17 +413,32 @@ async function fulfillStripeSession(
   return { state: "active", license };
 }
 
+function cleanReturnTo(raw: string | null): string {
+  if (!raw) return "";
+  const trimmed = raw.trim();
+  if (
+    trimmed.startsWith("https://edgefirst.es/") ||
+    trimmed.startsWith("https://www.edgefirst.es/") ||
+    trimmed.startsWith("https://androidkantabria-cmd.github.io/edgefirst-puzzle/")
+  ) {
+    return trimmed.split("#")[0].slice(0, 220);
+  }
+  return "";
+}
+
 function renderReturnHtml(params: {
   ok: boolean;
   title: string;
   subtitle: string;
   licenseKey?: string;
   emailMasked?: string;
+  returnAppUrl?: string;
 }): string {
   const safeTitle = escapeHtml(params.title);
   const safeSub = escapeHtml(params.subtitle);
   const safeKey = params.licenseKey ? escapeHtml(params.licenseKey) : "";
   const safeEmail = params.emailMasked ? escapeHtml(params.emailMasked) : "";
+  const safeReturnApp = params.returnAppUrl ? escapeHtml(params.returnAppUrl) : "";
   const accent = params.ok ? "#34d399" : "#f59e0b";
 
   return `<!DOCTYPE html>
@@ -502,7 +517,8 @@ function renderReturnHtml(params: {
       </div>
       <button type="button" class="btn" id="copyBtn" onclick="copyLicenseKey()">Copiar clave de licencia</button>
     ` : ""}
-    <a class="btn btn-sec" href="https://edgefirst.es/">Volver a edgefirst.es</a>
+    ${safeReturnApp ? `<a class="btn" href="${safeReturnApp}">Volver a EdgeFirst Puzzle (Activar ahora)</a>` : ""}
+    <a class="btn btn-sec" href="https://edgefirst.es/">Ir a edgefirst.es</a>
     ${safeEmail ? `<div class="note">Email asociado: ${safeEmail} · Guarda esta clave por si cambias de ordenador.</div>` : ""}
     <div class="note">Ya puedes volver a <strong>EdgeFirst Puzzle</strong> en tu Windows o Mac: la edición Premium se activará automáticamente en unos segundos (o pulsa <em>Ya tengo licencia</em> y pega la clave).</div>
   </div>
@@ -543,6 +559,7 @@ Deno.serve(async (req: Request) => {
     const url = new URL(req.url);
     const action = (url.searchParams.get("action") || "").trim();
     const sessionId = cleanSessionId(url.searchParams.get("session_id"));
+    const returnTo = cleanReturnTo(url.searchParams.get("return_to"));
 
     if (action === "stripe_cancel") {
       if (sessionId) {
@@ -558,6 +575,7 @@ Deno.serve(async (req: Request) => {
           title: "Pago cancelado",
           subtitle:
             "No se ha realizado ningún cargo. Puedes cerrar esta pestaña y seguir jugando gratis en EdgeFirst Puzzle o intentarlo más tarde.",
+          returnAppUrl: returnTo || undefined,
         }),
         200
       );
@@ -565,15 +583,19 @@ Deno.serve(async (req: Request) => {
 
     if (action === "stripe_return" && sessionId) {
       const result = await fulfillStripeSession(sb, stripeKey, sessionId);
+      const returnWithSession = returnTo
+        ? `${returnTo}${returnTo.includes("?") ? "&" : "?"}stripe_session_id=${encodeURIComponent(sessionId)}`
+        : "";
       if (result.state === "active" && result.license) {
         return htmlResponse(
           renderReturnHtml({
             ok: true,
             title: "¡EdgeFirst Puzzle Pro activado!",
             subtitle:
-              "Gracias por tu compra (9,90 € pago único). Ya tienes desbloqueados todos los puzzles de 100 a 1.000 piezas, fotos propias, pistas ilimitadas y cero anuncios en PC y Mac.",
+              "Gracias por tu compra (9,90 € pago único). Ya tienes desbloqueados todos los puzzles de 100 a 1.000 piezas, fotos propias, pistas ilimitadas y cero anuncios en Windows, Mac y Safari.",
             licenseKey: result.license.license_key,
             emailMasked: maskEmail(result.license.customer_email),
+            returnAppUrl: returnWithSession || undefined,
           }),
           200
         );
@@ -585,6 +607,7 @@ Deno.serve(async (req: Request) => {
             title: "Confirmando pago con Stripe...",
             subtitle:
               "Tu pago está procesándose. Vuelve a EdgeFirst Puzzle en unos segundos y pulsa «Verificar pago», o recarga esta página.",
+            returnAppUrl: returnWithSession || undefined,
           }),
           200
         );
@@ -594,6 +617,7 @@ Deno.serve(async (req: Request) => {
           ok: false,
           title: "No se pudo verificar el pago",
           subtitle: result.error || "Si ya se realizó el cobro, escribe a edgefirstpuzzle@proton.me con tu correo de compra.",
+          returnAppUrl: returnTo || undefined,
         }),
         400
       );

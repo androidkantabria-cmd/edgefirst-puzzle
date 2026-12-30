@@ -23,6 +23,32 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build WasmJS production bundle (Safari, Chrome, Edge, Firefox)
+        run: |
+          chmod +x gradlew
+          ./gradlew :composeApp:compileProductionExecutableKotlinWasmJs --no-daemon
+      - name: Sync compiled WasmJS bundle into web/j9k4p
+        run: |
+          set -e
+          SRC="composeApp/build/compileSync/wasmJs/main/productionExecutable/kotlin"
+          ls -lh "$SRC"
+          for f in composeApp.mjs composeApp.uninstantiated.mjs composeApp.wasm composeApp.wasm.map js-reexport-symbols.mjs skiko.mjs skiko.wasm skikod8.mjs; do
+            if [ -f "$SRC/$f" ]; then
+              cp -f "$SRC/$f" "web/j9k4p/$f"
+            fi
+          done
+          if [ -d "$SRC/composeResources" ]; then
+            rm -rf web/j9k4p/composeResources
+            cp -r "$SRC/composeResources" web/j9k4p/composeResources
+          fi
+          test -s web/j9k4p/composeApp.wasm
+          test -s web/j9k4p/composeApp.mjs
+          ls -lh web/j9k4p/
       - name: Prepare Pages folder
         run: rm -rf web/downloads
       - name: Setup Pages
