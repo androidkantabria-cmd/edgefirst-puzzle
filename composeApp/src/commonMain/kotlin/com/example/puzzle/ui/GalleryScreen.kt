@@ -1096,6 +1096,12 @@ fun GalleryScreen(
         )
     }
 
+    LaunchedEffect(isPro) {
+        if (isPro && showProDialog) {
+            showProDialog = false
+        }
+    }
+
     if (showProDialog) {
         ProUpgradeDialog(
             onDismiss = { showProDialog = false },
@@ -2317,6 +2323,62 @@ private fun SettingsDialog(
                     }
                 }
 
+                val activeStore = LocalProStoreController.current
+                if (!activeStore?.activeLicenseKey.isNullOrBlank()) {
+                    val licenseKey = activeStore?.activeLicenseKey.orEmpty()
+                    var keyCopied by remember(licenseKey) { mutableStateOf(false) }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Licencia Pro · PC y Mac (Stripe)",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Text(
+                                text = licenseKey,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            if (!activeStore?.activeEmailMasked.isNullOrBlank()) {
+                                Text(
+                                    text = "Email: ${activeStore?.activeEmailMasked} · Válida en hasta 3 ordenadores Windows/Mac",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    com.example.puzzle.network.shareAppText("EdgeFirst Puzzle Pro", licenseKey)
+                                    keyCopied = true
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(if (keyCopied) "Clave copiada al portapapeles" else "Copiar clave de licencia")
+                            }
+                        }
+                    }
+                }
+
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -2602,19 +2664,27 @@ private fun ProUpgradeDialog(
     @Suppress("UNUSED_PARAMETER") onActivatePro: () -> Unit
 ) {
     val store = LocalProStoreController.current
+    val isStripeDesktop = store?.providerName.equals("Stripe", ignoreCase = true)
     val priceText = store?.priceLabel
-    val buyLabel = if (!priceText.isNullOrBlank()) {
-        "Comprar en Google Play · $priceText"
-    } else {
-        "Conectar con Google Play"
+    val isBusy = store?.isBusy == true
+    val buyLabel = when {
+        isStripeDesktop && isBusy -> "Procesando..."
+        isStripeDesktop -> "Comprar con Stripe · ${priceText?.takeIf { it.isNotBlank() } ?: "9,90 €"}"
+        !priceText.isNullOrBlank() -> "Comprar en Google Play · $priceText"
+        else -> "Conectar con Google Play"
     }
+    var licenseInput by remember { mutableStateOf("") }
+    var showLicenseEntry by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text("EdgeFirst Puzzle Pro", fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (isStripeDesktop) "EdgeFirst Puzzle Pro · PC y Mac" else "EdgeFirst Puzzle Pro",
+                    fontWeight = FontWeight.Bold
+                )
             }
         },
         text = {
@@ -2622,33 +2692,121 @@ private fun ProUpgradeDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Desbloquea todas las funciones Pro exclusivamente en Google Play Store:")
                 Text(
-                    "• Puzzles grandes de 144 hasta 1000 piezas\n" +
+                    if (isStripeDesktop) {
+                        "Pago único de ${priceText ?: "9,90 €"} (IVA incluido) con Stripe. Licencia de por vida válida para Windows y Mac (hasta 3 ordenadores):"
+                    } else {
+                        "Desbloquea todas las funciones Pro exclusivamente en Google Play Store:"
+                    }
+                )
+                Text(
+                    "• Puzzles grandes de 100 hasta 1.000 piezas (Free incluye hasta 64 piezas)\n" +
                         "• Carga tus propias fotos e imágenes en cualquier puzzle\n" +
                         "• Todos los fondos de tablero\n" +
-                        "• Pistas ilimitadas y cero anuncios",
+                        "• Pistas ilimitadas y cero anuncios" +
+                        if (isStripeDesktop) "\n• Sin necesidad de vincular móvil tras cada puzzle" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    color = if (store?.isStatusError == true) {
+                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                    },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = store?.statusMessage ?: if (store?.isBillingReady == true) {
-                            "Google Play Billing conectado · pago único seguro en Play Store."
-                        } else {
-                            "Compra única segura gestionada por Google Play Billing."
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.padding(10.dp)
-                    )
+                    ) {
+                        if (isBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                        }
+                        Text(
+                            text = store?.statusMessage ?: if (isStripeDesktop) {
+                                "Pago único seguro con Stripe (tarjeta, Apple Pay / Google Pay). Activación automática al terminar."
+                            } else if (store?.isBillingReady == true) {
+                                "Google Play Billing conectado · pago único seguro en Play Store."
+                            } else {
+                                "Compra única segura gestionada por Google Play Billing."
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (store?.isStatusError == true) {
+                                MaterialTheme.colorScheme.onErrorContainer
+                            } else {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            }
+                        )
+                    }
                 }
-                if (store != null) {
+                if (isStripeDesktop && store?.hasPendingCheckout == true && store.onCheckPendingPayment != null) {
+                    Button(
+                        enabled = !isBusy,
+                        onClick = store.onCheckPendingPayment,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Ya he pagado · Verificar ahora")
+                    }
+                }
+                if (store != null && store.supportsLicenseKeyEntry && store.onActivateWithKeyOrEmail != null) {
+                    if (!showLicenseEntry) {
+                        OutlinedButton(
+                            enabled = !isBusy,
+                            onClick = { showLicenseEntry = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("¿Ya compraste? Activar con clave o email")
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "Activar en este PC o Mac",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                OutlinedTextField(
+                                    value = licenseInput,
+                                    onValueChange = { licenseInput = it },
+                                    singleLine = true,
+                                    label = { Text("Clave PUZ-XXXX-XXXX-XXXX o email Stripe") },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    Button(
+                                        enabled = !isBusy && licenseInput.trim().length >= 5,
+                                        onClick = { store.onActivateWithKeyOrEmail.invoke(licenseInput.trim()) },
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text("Activar licencia")
+                                    }
+                                    OutlinedButton(
+                                        enabled = !isBusy,
+                                        onClick = store.onRestorePro
+                                    ) {
+                                        Text("Comprobar equipo")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (store != null) {
                     OutlinedButton(
+                        enabled = !isBusy,
                         onClick = store.onRestorePro,
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -2658,9 +2816,12 @@ private fun ProUpgradeDialog(
             }
         },
         confirmButton = {
-            Button(onClick = {
-                if (store != null) store.onBuyPro() else onDismiss()
-            }) {
+            Button(
+                enabled = !isBusy,
+                onClick = {
+                    if (store != null) store.onBuyPro() else onDismiss()
+                }
+            ) {
                 Text(buyLabel)
             }
         },

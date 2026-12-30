@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -34,6 +35,12 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.findViewTreeViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.findViewTreeSavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.example.puzzle.data.BugReportRepository
 import com.example.puzzle.data.PlayHubHeartbeat
 import com.example.puzzle.network.AndroidQrHost
@@ -355,12 +362,12 @@ class MainActivity : ComponentActivity() {
         } else {
             recordAdStatus("Waiting for Neutral Age Screen before AdMob/UMP init")
         }
-        enableEdgeToEdge()
+        runCatching { enableEdgeToEdge() }
         if (isTvMode) {
             applySystemBarsFullscreen(true)
         }
         val showInitialSplash = savedInstanceState == null && externalPairSignal == 0
-        setContent {
+        setComposeContentSafely {
             CompositionLocalProvider(
                 LocalIsTvMode provides isTvMode,
                 LocalExitApp provides { finish() },
@@ -417,6 +424,47 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /**
+     * Guards against a Samsung / Android 15 OEM crash where ComponentActivity.setContent()
+     * throws NullPointerException on window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+     * when the decor content container has not been populated yet.
+     */
+    private fun setComposeContentSafely(content: @Composable () -> Unit) {
+        val existingContentRoot = runCatching {
+            window?.decorView?.findViewById<ViewGroup>(android.R.id.content)
+        }.getOrNull()
+        if (existingContentRoot != null) {
+            setContent(content = content)
+            return
+        }
+        val decorView = window?.decorView
+        if (decorView != null) {
+            if (decorView.findViewTreeLifecycleOwner() == null) {
+                decorView.setViewTreeLifecycleOwner(this)
+            }
+            if (decorView.findViewTreeViewModelStoreOwner() == null) {
+                decorView.setViewTreeViewModelStoreOwner(this)
+            }
+            if (decorView.findViewTreeSavedStateRegistryOwner() == null) {
+                decorView.setViewTreeSavedStateRegistryOwner(this)
+            }
+        }
+        val composeView = ComposeView(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            setContent(content)
+        }
+        setContentView(
+            composeView,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
     }
 
     private fun applyAdMobRequestConfiguration(isMinor: Boolean) {

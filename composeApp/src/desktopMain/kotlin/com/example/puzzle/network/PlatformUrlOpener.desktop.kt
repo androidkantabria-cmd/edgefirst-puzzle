@@ -11,12 +11,35 @@ actual fun openExternalUrl(url: String): Boolean {
     } else {
         url
     }
-    return runCatching {
-        if (Desktop.isDesktopSupported()) {
+    val lower = target.lowercase()
+    if (!lower.startsWith("https://") && !lower.startsWith("http://") && !lower.startsWith("mailto:")) {
+        return false
+    }
+    val openedViaDesktop = runCatching {
+        if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
             Desktop.getDesktop().browse(URI(target))
             true
         } else {
             false
+        }
+    }.getOrDefault(false)
+    if (openedViaDesktop) return true
+
+    val os = System.getProperty("os.name").orEmpty().lowercase()
+    return runCatching {
+        when {
+            os.contains("mac") -> {
+                ProcessBuilder("open", target).start()
+                true
+            }
+            os.contains("win") -> {
+                ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", target).start()
+                true
+            }
+            else -> {
+                ProcessBuilder("xdg-open", target).start()
+                true
+            }
         }
     }.getOrDefault(false)
 }

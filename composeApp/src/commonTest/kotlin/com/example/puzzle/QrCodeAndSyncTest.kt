@@ -70,12 +70,15 @@ class QrCodeAndSyncTest {
     }
 
     @Test
-    fun freeRulesAllowAllCollectionsAndUpTo100PiecesIncludingDailyChallenge() {
+    fun freeRulesAllowAllCollectionsAndUpTo64PiecesIncludingDailyChallenge() {
         assertTrue(WorldCollections.none { it.isProOnly })
-        val dailyDiff = DefaultDifficulties.first { it.id == "100" }
-        assertEquals(100, dailyDiff.cols * dailyDiff.rows)
+        val dailyDiff = DefaultDifficulties.first { it.id == "36" }
+        assertEquals(36, dailyDiff.cols * dailyDiff.rows)
         assertFalse(dailyDiff.isProOnly)
-        assertTrue(DefaultDifficulties.filter { it.cols * it.rows <= 100 }.none { it.isProOnly })
-        assertTrue(DefaultDifficulties.filter { it.cols * it.rows > 100 }.all { it.isProOnly })
+        val maxFreeDiff = DefaultDifficulties.first { it.id == "64" }
+        assertEquals(64, maxFreeDiff.cols * maxFreeDiff.rows)
+        assertFalse(maxFreeDiff.isProOnly)
+        assertTrue(DefaultDifficulties.filter { it.cols * it.rows <= 64 }.none { it.isProOnly })
+        assertTrue(DefaultDifficulties.filter { it.cols * it.rows > 64 }.all { it.isProOnly })
     }
 }

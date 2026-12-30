@@ -213,10 +213,10 @@
                 <a href="../qr.html" class="btn btn-secondary">Abrir enlace QR (Windows y Mac)</a>
             </div>
             <div class="card">
-                <div class="meta">Descargas Oficiales</div>
-                <h3>📦 Releases en GitHub</h3>
-                <p>Consulta todas las versiones publicadas, archivos APK directos y notas de lanzamiento oficiales del proyecto.</p>
-                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases" target="_blank" rel="noopener" class="btn btn-secondary">Ver Releases en GitHub</a>
+                <div class="meta">Windows y macOS · Gratis + Pro Stripe</div>
+                <h3>💻 PC (Windows) y Mac</h3>
+                <p>Juega gratis hasta 64 piezas en Windows (.msi) y macOS (.dmg), o desbloquea Pro de escritorio de por vida por 9,90 € con Stripe (hasta 3 equipos).</p>
+                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases" target="_blank" rel="noopener" class="btn btn-secondary">Descargar Windows / Mac</a>
             </div>
         </div>
     </section>
@@ -245,30 +245,34 @@
 
     <section id="ediciones" class="container">
         <h2 class="section-title">Diferencias entre Free y Pro</h2>
-        <p class="section-sub">Empieza gratis con todas las colecciones y desbloquea el modo completo desde Google Play</p>
+        <p class="section-sub">Juega gratis hasta 64 piezas y desbloquea Pro en Android (Google Play) o PC y Mac (Stripe · 9,90 €)</p>
         <div class="pricing">
             <div class="price-card">
                 <h3>Versión Free</h3>
                 <div class="price-tag">Gratis</div>
                 <ul class="features">
                     <li>✓ Acceso a las <strong>27 colecciones HD (+2.300 puzzles)</strong> y Zona Infantil 3+</li>
-                    <li>✓ Dificultades gratuitas de <strong>4 hasta 100 piezas</strong></li>
+                    <li>✓ Dificultades gratuitas de <strong>4 hasta 64 piezas</strong> (4, 6, 9, 16, 25, 36 y 64)</li>
                     <li>✓ Reto Diario mundial (36 piezas, nueva obra cada día) + Multijugador Online</li>
-                    <li>✓ Enlace QR móvil ↔ Windows / Mac (con anuncios en Android)</li>
-                    <li>✕ No incluye puzzles de 144 a 1.000 piezas ni fotos propias</li>
+                    <li>✓ Enlace QR móvil ↔ Windows / Mac</li>
+                    <li>✕ No incluye puzzles de 100 a 1.000 piezas ni fotos propias</li>
                 </ul>
                 <a href="https://play.google.com/apps/testing/com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-secondary">Descargar Gratis</a>
             </div>
             <div class="price-card pro">
-                <h3>EdgeFirst Puzzle Pro</h3>
-                <div class="price-tag">Google Play <small style="font-size:0.9rem;color:var(--muted);font-weight:400;">pago único</small></div>
+                <h3>EdgeFirst Puzzle Pro · PC y Mac</h3>
+                <div class="price-tag">9,90 € <small style="font-size:0.9rem;color:var(--muted);font-weight:400;">pago único · Stripe (IVA incl.)</small></div>
                 <ul class="features">
-                    <li>✓ Dificultades grandes de <strong>144, 256, 400, 625 y 1.000 piezas</strong></li>
+                    <li>✓ Dificultades grandes de <strong>100, 144, 256, 400, 625 y 1.000 piezas</strong></li>
                     <li>✓ <strong>Fotos propias:</strong> convierte tus fotos en puzzles de hasta 1.000 piezas</li>
-                    <li>✓ <strong>Pistas ilimitadas</strong> y todos los fondos de tablero</li>
-                    <li>✓ <strong>Cero anuncios</strong> y juego continuo en Windows / Mac al vincular por QR</li>
+                    <li>✓ <strong>Pistas ilimitadas</strong>, todos los fondos y <strong>cero anuncios</strong></li>
+                    <li>✓ Clave de licencia de por vida válida en <strong>hasta 3 ordenadores Windows y Mac</strong></li>
                 </ul>
-                <a href="https://play.google.com/apps/testing/com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-primary">Activar Pro desde Android</a>
+                <div class="cta-row">
+                    <button type="button" onclick="startDesktopStripeCheckoutEs(this)" class="btn btn-primary" style="border:0;cursor:pointer;">Comprar Pro PC y Mac · 9,90 €</button>
+                    <a href="https://play.google.com/apps/testing/com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-secondary">Pro en Android</a>
+                </div>
+                <p id="stripe-status-es" style="margin-top:10px;font-size:0.85rem;color:var(--gold-bright);display:none;"></p>
             </div>
         </div>
     </section>
@@ -299,5 +303,36 @@
         <p style="margin-top: 8px;">Contacto: <a href="mailto:edgefirstpuzzle@proton.me">edgefirstpuzzle@proton.me</a> · <a href="../privacidad.html">Política de Privacidad</a> · <a href="../?lang=en">English Version</a></p>
     </div>
 </footer>
+<script>
+async function startDesktopStripeCheckoutEs(btn) {
+    const statusEl = document.getElementById("stripe-status-es");
+    if (btn) btn.disabled = true;
+    if (statusEl) {
+        statusEl.style.display = "block";
+        statusEl.textContent = "Abriendo pasarela segura Stripe (9,90 €)...";
+    }
+    try {
+        const res = await fetch("https://tkvckbcbpdseperbhflp.supabase.co/functions/v1/puzzle-stripe-checkout", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ osName: "Web", lang: "es" })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data && data.ok && data.checkoutUrl) {
+            window.location.href = data.checkoutUrl;
+            return;
+        }
+        if (statusEl) {
+            statusEl.textContent = (data && data.error) || "No se pudo abrir Stripe. Inténtalo de nuevo.";
+        }
+    } catch (_) {
+        if (statusEl) {
+            statusEl.textContent = "Error de conexión con Stripe. Reintenta en unos segundos.";
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+</script>
 </body>
 </html>

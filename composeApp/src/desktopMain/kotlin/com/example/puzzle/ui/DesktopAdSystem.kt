@@ -170,7 +170,7 @@ fun DesktopGalleryAdBanner(
             }
 
             TextButton(onClick = onOpenPro) {
-                Text("Quitar anuncios", color = Color(0xFFE8C078))
+                Text("Premium · 9,90 €", color = Color(0xFFE8C078), fontWeight = FontWeight.Bold)
             }
         }
     }

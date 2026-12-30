@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.puzzle.LocalProStoreController
 import com.example.puzzle.LocalShowInterstitialAd
 import com.example.puzzle.LocalShowQrInterstitialAd
 import com.example.puzzle.data.DeviceSyncRepository
@@ -205,6 +206,39 @@ fun DesktopPhoneUnlockCard(
             if (errorMessage != null || session == null) {
                 OutlinedButton(onClick = onRequestNewQr) {
                     Text("Generar / reintentar código")
+                }
+            }
+            val proStore = LocalProStoreController.current
+            if (proStore != null && proStore.providerName.equals("Stripe", ignoreCase = true) && !isPro) {
+                Button(
+                    enabled = !proStore.isBusy,
+                    onClick = proStore.onBuyPro,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        if (proStore.isBusy) {
+                            "Conectando con Stripe..."
+                        } else {
+                            "Quitar anuncios · Premium ${proStore.priceLabel ?: "9,90 €"} (Stripe)"
+                        }
+                    )
+                }
+                if (proStore.hasPendingCheckout && proStore.onCheckPendingPayment != null) {
+                    OutlinedButton(
+                        enabled = !proStore.isBusy,
+                        onClick = proStore.onCheckPendingPayment,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Ya he pagado · Verificar ahora")
+                    }
+                }
+                proStore.statusMessage?.let { msg ->
+                    Text(
+                        text = msg,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (proStore.isStatusError) Color(0xFFFCA5A5) else Color(0xFFFDE68A),
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }

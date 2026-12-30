@@ -148,7 +148,16 @@ data class ProStoreController(
     val isBillingReady: Boolean = false,
     val statusMessage: String? = null,
     val onBuyPro: () -> Unit,
-    val onRestorePro: () -> Unit
+    val onRestorePro: () -> Unit,
+    val providerName: String = "Google Play",
+    val isBusy: Boolean = false,
+    val isStatusError: Boolean = false,
+    val supportsLicenseKeyEntry: Boolean = false,
+    val hasPendingCheckout: Boolean = false,
+    val activeLicenseKey: String? = null,
+    val activeEmailMasked: String? = null,
+    val onActivateWithKeyOrEmail: ((String) -> Unit)? = null,
+    val onCheckPendingPayment: (() -> Unit)? = null
 )
 
 data class MobileAdUnlockLauncher(
@@ -180,6 +189,7 @@ val LocalExitApp = compositionLocalOf<(() -> Unit)?> { null }
 @Composable
 fun PuzzleApp(
     externalProSignal: Int = 0,
+    externalRevokeProSignal: Int = 0,
     externalPairSignal: Int = 0,
     externalOpenQrSignal: Int = 0,
     externalOpenProSignal: Int = 0,
@@ -263,7 +273,7 @@ fun PuzzleApp(
                         isPro = effectiveIsPro,
                         screen = screenName,
                         lang = appLanguage.code,
-                        version = "1.0.5",
+                        version = "1.0.6",
                         inRoom = isInOnlineRoomNow
                     )
                     delay(50_000L)
@@ -434,6 +444,13 @@ fun PuzzleApp(
             if (externalProSignal > 0) {
                 isPro = true
                 persistProgress(newIsPro = true)
+            }
+        }
+
+        LaunchedEffect(externalRevokeProSignal) {
+            if (externalRevokeProSignal > 0 && !sessionProOverride) {
+                isPro = false
+                persistProgress(newIsPro = false)
             }
         }
 

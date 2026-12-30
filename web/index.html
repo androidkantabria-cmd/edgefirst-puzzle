@@ -316,10 +316,10 @@
                 <a href="qr.html" class="btn btn-secondary" data-i18n="dl_card2_btn">Open QR Link (Windows &amp; Mac)</a>
             </div>
             <div class="card">
-                <div class="meta" data-i18n="dl_card3_meta">Official Releases</div>
-                <h3 data-i18n="dl_card3_title">📦 GitHub Releases</h3>
-                <p data-i18n="dl_card3_desc">Browse every published version, direct APK packages, and official release notes of the project.</p>
-                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases" target="_blank" rel="noopener" class="btn btn-secondary" data-i18n="dl_card3_btn">View GitHub Releases</a>
+                <div class="meta" data-i18n="dl_card3_meta">Windows &amp; macOS · Free + Stripe Pro</div>
+                <h3 data-i18n="dl_card3_title">💻 PC (Windows) &amp; Mac Desktop</h3>
+                <p data-i18n="dl_card3_desc">Play free up to 64 pieces on Windows (.msi) and macOS (.dmg), or unlock Desktop Pro forever for €9.90 via Stripe (valid on up to 3 computers).</p>
+                <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases" target="_blank" rel="noopener" class="btn btn-secondary" data-i18n="dl_card3_btn">Download Windows / Mac</a>
             </div>
         </div>
     </section>
@@ -371,35 +371,39 @@
 
     <section id="ediciones" class="container">
         <h2 class="section-title" data-i18n="price_title">Free vs Pro Edition</h2>
-        <p class="section-sub" data-i18n="price_sub">Start free with all 27 collections and unlock Pro anytime via Google Play</p>
+        <p class="section-sub" data-i18n="price_sub">Play free up to 64 pieces and unlock Pro on Android (Google Play) or Windows &amp; Mac (Stripe · €9.90)</p>
         <div class="pricing">
             <div class="price-card">
                 <h3 data-i18n="free_title">Free Edition</h3>
                 <div class="price-tag" data-i18n="free_tag">Free</div>
                 <ul class="features" data-i18n="free_list">
                     <li>✓ Access to all <strong>27 HD collections (2,300+ puzzles)</strong> &amp; Kids Zone 3+</li>
-                    <li>✓ Free piece counts from <strong>4 to 100 pieces</strong> (4, 6, 9, 16, 25, 36, 64 &amp; 100)</li>
+                    <li>✓ Free piece counts from <strong>4 up to 64 pieces</strong> (4, 6, 9, 16, 25, 36 &amp; 64)</li>
                     <li>✓ World Daily Challenge (36 pieces, new painting every day) + Online Multiplayer</li>
                     <li>✓ 3 board themes (Night Slate, Modern Light &amp; Warm Sand)</li>
                     <li>✓ 3 free starter hints + optional rewarded video hints</li>
-                    <li>✓ Mobile ↔ Windows / Mac QR sync (with occasional Android ads)</li>
-                    <li>✕ Does not include 144–1,000 piece boards or custom photo puzzles</li>
+                    <li>✓ Mobile ↔ Windows / Mac QR sync</li>
+                    <li>✕ Does not include 100–1,000 piece boards or custom photo puzzles</li>
                 </ul>
                 <a href="https://play.google.com/apps/testing/com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-secondary" data-i18n="free_btn">Get Free on Google Play</a>
             </div>
             <div class="price-card pro">
-                <h3 data-i18n="pro_title">EdgeFirst Puzzle Pro</h3>
-                <div class="price-tag" data-i18n="pro_tag">Google Play <small style="font-size:0.9rem;color:var(--muted);font-weight:400;">one-time purchase</small></div>
+                <h3 data-i18n="pro_title">EdgeFirst Puzzle Pro · PC &amp; Mac</h3>
+                <div class="price-tag" data-i18n="pro_tag">€9.90 <small style="font-size:0.9rem;color:var(--muted);font-weight:400;">one-time · Stripe (VAT incl.)</small></div>
                 <ul class="features" data-i18n="pro_list">
                     <li>✓ Everything in Free + <strong>2,300+ puzzles across 27 collections</strong></li>
-                    <li>✓ Giant boards: <strong>144, 256, 400, 625 &amp; 1,000 pieces</strong></li>
-                    <li>✓ <strong>Custom Photos:</strong> turn your own gallery photos into puzzles up to 1,000 pieces</li>
+                    <li>✓ Giant boards: <strong>100, 144, 256, 400, 625 &amp; 1,000 pieces</strong></li>
+                    <li>✓ <strong>Custom Photos:</strong> turn your own photos into puzzles up to 1,000 pieces</li>
                     <li>✓ All board themes (including Clear Sky &amp; Deep Emerald)</li>
-                    <li>✓ <strong>Unlimited hints</strong> always available</li>
-                    <li>✓ <strong>Zero ads</strong> on Android &amp; uninterrupted Windows / Mac QR play</li>
-                    <li>✓ Official Google Play Store purchase &amp; restore on Android</li>
+                    <li>✓ <strong>Unlimited hints</strong> and <strong>zero ads</strong></li>
+                    <li>✓ Lifetime desktop license key valid on <strong>up to 3 Windows &amp; Mac computers</strong></li>
+                    <li>✓ Android Pro remains available via official Google Play Store billing</li>
                 </ul>
-                <a href="https://play.google.com/apps/testing/com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-primary" data-i18n="pro_btn">Unlock Pro on Android</a>
+                <div class="cta-row">
+                    <button type="button" id="btn-stripe-desktop" onclick="startDesktopStripeCheckout(this)" class="btn btn-primary" style="border:0;cursor:pointer;" data-i18n="pro_stripe_btn">Buy PC &amp; Mac Pro · €9.90 (Stripe)</button>
+                    <a href="https://play.google.com/apps/testing/com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-secondary" data-i18n="pro_btn">Pro on Android</a>
+                </div>
+                <p id="stripe-status-msg" style="margin-top:10px;font-size:0.85rem;color:var(--gold-bright);display:none;"></p>
             </div>
         </div>
     </section>
@@ -472,10 +476,10 @@ const ES_DICT = {
     dl_card2_title: "📲 Vincular Windows y Mac por QR",
     dl_card2_desc: "Abre esta web en tu ordenador Windows o Mac y escanea el código QR desde tu móvil Android para sincronizar progreso, pistas, salas compartidas y tu edición Pro al instante.",
     dl_card2_btn: "Abrir enlace QR (Windows y Mac)",
-    dl_card3_meta: "Descargas Oficiales",
-    dl_card3_title: "📦 Releases en GitHub",
-    dl_card3_desc: "Consulta todas las versiones publicadas, archivos APK directos y notas de lanzamiento oficiales del proyecto.",
-    dl_card3_btn: "Ver Releases en GitHub",
+    dl_card3_meta: "Windows y macOS · Gratis + Pro Stripe",
+    dl_card3_title: "💻 PC (Windows) y Mac",
+    dl_card3_desc: "Juega gratis hasta 64 piezas en Windows (.msi) y macOS (.dmg), o desbloquea Pro de escritorio de por vida por 9,90 € con Stripe (hasta 3 equipos).",
+    dl_card3_btn: "Descargar Windows / Mac",
     col_title: "27 Colecciones Temáticas en HD",
     col_sub: "Más de 2.300 fotografías nítidas, obras de arte clásico e ilustraciones infantiles 3+",
     col_tags: '<span class="tag-chip">🖼️ Obras del Prado y Louvre</span><span class="tag-chip">🏛️ Monumentos del Mundo</span><span class="tag-chip">🌉 Puentes Icónicos</span><span class="tag-chip">⛲ Fuentes Monumentales</span><span class="tag-chip">🏰 Castillos y Palacios</span><span class="tag-chip">🚀 NASA y Espacio</span><span class="tag-chip">🦁 Fauna y Animales</span><span class="tag-chip">🏔️ Montañas y Paisajes</span><span class="tag-chip">🏖️ Playas e Islas</span><span class="tag-chip">🏙️ Rascacielos y Ciudades</span><span class="tag-chip">⛵ Barcos y Faros</span><span class="tag-chip">🚂 Trenes y Viaductos</span><span class="tag-chip">🌸 Flores y Jardines</span><span class="tag-chip">🧸 Zona Infantil (3+)</span><span class="tag-chip">📅 Reto Diario Mundial</span>',
@@ -490,15 +494,16 @@ const ES_DICT = {
     feat4_title: "📦 Cajas, Rotación y Fotos",
     feat4_desc: "Separa bordes y grupos en cajas desplazables, gira piezas 90°, consulta la historia de cada obra o convierte tus propias fotos en puzzles.",
     price_title: "Diferencias entre Free y Pro",
-    price_sub: "Empieza gratis con todas las colecciones y desbloquea el modo completo desde Google Play",
+    price_sub: "Juega gratis hasta 64 piezas y desbloquea Pro en Android (Google Play) o PC y Mac (Stripe · 9,90 €)",
     free_title: "Versión Free",
     free_tag: "Gratis",
-    free_list: "<li>✓ Acceso a las <strong>27 colecciones HD (+2.300 puzzles)</strong> y Zona Infantil 3+</li><li>✓ Dificultades gratuitas de <strong>4 hasta 100 piezas</strong> (4, 6, 9, 16, 25, 36, 64 y 100)</li><li>✓ Reto Diario mundial (36 piezas, nueva obra cada día) + Multijugador Online</li><li>✓ 3 fondos de tablero (Pizarra Nocturna, Luz Moderna y Arena Luminosa)</li><li>✓ 3 pistas gratis iniciales + vídeos bonificados opcionales</li><li>✓ Enlace QR móvil ↔ Windows / Mac (con anuncios en Android)</li><li>✕ No incluye puzzles de 144 a 1.000 piezas ni carga de fotos propias</li>",
+    free_list: "<li>✓ Acceso a las <strong>27 colecciones HD (+2.300 puzzles)</strong> y Zona Infantil 3+</li><li>✓ Dificultades gratuitas de <strong>4 hasta 64 piezas</strong> (4, 6, 9, 16, 25, 36 y 64)</li><li>✓ Reto Diario mundial (36 piezas, nueva obra cada día) + Multijugador Online</li><li>✓ 3 fondos de tablero (Pizarra Nocturna, Luz Moderna y Arena Luminosa)</li><li>✓ 3 pistas gratis iniciales + vídeos bonificados opcionales</li><li>✓ Enlace QR móvil ↔ Windows / Mac</li><li>✕ No incluye puzzles de 100 a 1.000 piezas ni carga de fotos propias</li>",
     free_btn: "Descargar Gratis en Google Play",
-    pro_title: "EdgeFirst Puzzle Pro",
-    pro_tag: 'Google Play <small style="font-size:0.9rem;color:var(--muted);font-weight:400;">pago único</small>',
-    pro_list: "<li>✓ Todo lo incluido en Free + <strong>+2.300 puzzles en 27 colecciones</strong></li><li>✓ Dificultades grandes de <strong>144, 256, 400, 625 y 1.000 piezas</strong></li><li>✓ <strong>Fotos propias:</strong> convierte tus imágenes de galería o archivos en puzzles de hasta 1.000 piezas</li><li>✓ Todos los fondos de tablero (incluye Cielo Claro y Esmeralda Oscuro)</li><li>✓ <strong>Pistas ilimitadas</strong> siempre disponibles</li><li>✓ <strong>Cero anuncios</strong> en Android y juego continuo en Windows / Mac al vincular por QR</li><li>✓ Compra y restauración oficial en Google Play Store desde la app Android</li>",
-    pro_btn: "Activar Pro desde Android",
+    pro_title: "EdgeFirst Puzzle Pro · PC y Mac",
+    pro_tag: '9,90 € <small style="font-size:0.9rem;color:var(--muted);font-weight:400;">pago único · Stripe (IVA incl.)</small>',
+    pro_list: "<li>✓ Todo lo incluido en Free + <strong>+2.300 puzzles en 27 colecciones</strong></li><li>✓ Dificultades grandes de <strong>100, 144, 256, 400, 625 y 1.000 piezas</strong></li><li>✓ <strong>Fotos propias:</strong> convierte tus imágenes en puzzles de hasta 1.000 piezas</li><li>✓ Todos los fondos de tablero (incluye Cielo Claro y Esmeralda Oscuro)</li><li>✓ <strong>Pistas ilimitadas</strong> y <strong>cero anuncios</strong></li><li>✓ Clave de licencia de por vida válida en <strong>hasta 3 ordenadores Windows y Mac</strong></li><li>✓ En Android se mantiene la compra oficial de Google Play Store</li>",
+    pro_stripe_btn: "Comprar Pro PC y Mac · 9,90 € (Stripe)",
+    pro_btn: "Pro en Android",
     faq_title: "Preguntas Frecuentes",
     faq_sub: "Todo lo que preguntan los jugadores sobre EdgeFirst Puzzle",
     faq1_q: "¿Cuántos puzzles incluye EdgeFirst Puzzle?",
@@ -565,6 +570,37 @@ function setLang(lang, persist) {
     const navLang = (navigator.language || "").toLowerCase();
     setLang(navLang.startsWith("es") ? "es" : "en", false);
 })();
+
+async function startDesktopStripeCheckout(btn) {
+    const statusEl = document.getElementById("stripe-status-msg");
+    const isEs = (document.documentElement.lang || "").toLowerCase().startsWith("es");
+    if (btn) btn.disabled = true;
+    if (statusEl) {
+        statusEl.style.display = "block";
+        statusEl.textContent = isEs ? "Abriendo pasarela segura Stripe (9,90 €)..." : "Opening secure Stripe Checkout (€9.90)...";
+    }
+    try {
+        const res = await fetch("https://tkvckbcbpdseperbhflp.supabase.co/functions/v1/puzzle-stripe-checkout", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ osName: "Web", lang: isEs ? "es" : "en" })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data && data.ok && data.checkoutUrl) {
+            window.location.href = data.checkoutUrl;
+            return;
+        }
+        if (statusEl) {
+            statusEl.textContent = (data && data.error) || (isEs ? "No se pudo abrir Stripe. Inténtalo de nuevo." : "Could not open Stripe Checkout. Please try again.");
+        }
+    } catch (_) {
+        if (statusEl) {
+            statusEl.textContent = isEs ? "Error de conexión con Stripe. Reintenta en unos segundos." : "Connection error with Stripe. Please retry.";
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
 </script>
 </body>
 </html>

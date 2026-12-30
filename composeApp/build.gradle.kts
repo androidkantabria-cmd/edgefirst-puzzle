@@ -73,7 +73,26 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "EdgeFirstPuzzle"
-            packageVersion = "1.0.0"
+            packageVersion = "1.0.6"
+            modules(
+                "java.instrument",
+                "java.logging",
+                "java.management",
+                "java.naming",
+                "java.net.http",
+                "java.prefs",
+                "java.sql",
+                "jdk.crypto.ec",
+                "jdk.unsupported"
+            )
+            windows {
+                menuGroup = "EdgeFirst Puzzle"
+                shortcut = true
+                upgradeUuid = "8f4b6c1e-3d52-49a7-9c12-e2f7a0b6c410"
+            }
+            macOS {
+                bundleID = "com.edgefirst.puzzle.desktop"
+            }
         }
     }
 }
