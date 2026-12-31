@@ -44,7 +44,11 @@
           "url": "https://edgefirst.es/",
           "sameAs": [
             "https://play.google.com/store/apps/details?id=com.edgefirst.puzzle",
-            "https://github.com/androidkantabria-cmd/edgefirst-puzzle"
+            "https://github.com/androidkantabria-cmd/edgefirst-puzzle",
+            "https://www.youtube.com/channel/UCTV5f__wYczgpD6AkUDURGQ",
+            "https://www.instagram.com/zerotracelabsofficial/",
+            "https://www.facebook.com/zerotracelabsofficial",
+            "https://www.tiktok.com/@zerotracelabsofficial"
           ],
           "image": "https://edgefirst.es/og-preview.jpg",
           "description": "2,300+ high-definition jigsaw puzzles across 27 curated collections from 4 to 1,000 pieces, Online Co-op & 1v1, World Daily Challenge, Kids Zone 3+, and instant QR sync for Windows and Mac.",
@@ -60,7 +64,7 @@
           },
           "author": {
             "@type": "Organization",
-            "name": "EdgeFirst",
+            "name": "Zero Trace Labs",
             "email": "edgefirstpuzzle@proton.me",
             "url": "https://edgefirst.es/",
             "logo": {
@@ -286,9 +290,10 @@
                 Classic interlocking cuts with 90° rotation, sorting trays, magnifier loupe, auto-save, and instant QR sync with Windows &amp; Mac.
             </p>
             <div class="cta-row">
-                <a href="https://play.google.com/apps/testing/com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-primary" data-i18n="cta_play">▶ Google Play (Early Access)</a>
+                <a href="https://play.google.com/store/apps/details?id=com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-primary" data-i18n="cta_play">▶ Google Play (Free)</a>
                 <a href="https://github.com/androidkantabria-cmd/edgefirst-puzzle/releases/latest/download/MuseoPuzzle.apk" class="btn btn-emerald" data-i18n="cta_apk">📱 Direct APK</a>
                 <a href="qr.html" class="btn btn-secondary" data-i18n="cta_qr">📲 Link Windows &amp; Mac via QR</a>
+                <button type="button" class="btn btn-secondary" style="border-color:rgba(232,192,120,0.6);color:var(--gold-bright);cursor:pointer;" data-i18n="cta_share" onclick="(function(b){const isEs=(document.documentElement.lang||'').startsWith('es');const txt=isEs?'¿Te atreves a montar un puzzle conmigo en Co-op Online? +2.300 puzzles HD gratis en EdgeFirst Puzzle: https://edgefirst.es':'Play 2,300+ free HD jigsaw puzzles with me in Online Co-op on EdgeFirst Puzzle: https://edgefirst.es';if(navigator.share){navigator.share({title:'EdgeFirst Puzzle — Zero Trace Labs',text:txt,url:'https://edgefirst.es'}).catch(function(){});}else if(navigator.clipboard){navigator.clipboard.writeText(txt).then(function(){const old=b.textContent;b.textContent=isEs?'✅ ¡Enlace Co-op copiado!':'✅ Co-op invite copied!';setTimeout(function(){b.textContent=old;},2600);});}})(this)">🤝 Invite Friend (Co-op)</button>
             </div>
         </div>
         <div class="hero-art">
@@ -307,7 +312,7 @@
                 <div class="meta" data-i18n="dl_card1_meta">Android 7.0+ · Phone, Tablet &amp; Android TV</div>
                 <h3 data-i18n="dl_card1_title">📱 Android (Google Play &amp; APK)</h3>
                 <p data-i18n="dl_card1_desc">Includes 216 instant puzzles (126 Instant Play + 90 Kids Zone 3+), access to all 27 HD collections (2,300+ puzzles), online multiplayer, auto-save, and built-in QR scanner.</p>
-                <a href="https://play.google.com/apps/testing/com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-primary" data-i18n="dl_card1_btn">Join on Google Play</a>
+                <a href="https://play.google.com/store/apps/details?id=com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-primary" data-i18n="dl_card1_btn">Get on Google Play</a>
             </div>
             <div class="card">
                 <div class="meta" data-i18n="dl_card2_meta">QR Code Sync · Windows &amp; Mac</div>
@@ -389,7 +394,7 @@
                     <li>✓ Mobile ↔ Windows / Mac QR sync</li>
                     <li>✕ Does not include 100–1,000 piece boards or custom photo puzzles</li>
                 </ul>
-                <a href="https://play.google.com/apps/testing/com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-secondary" data-i18n="free_btn">Get Free on Google Play</a>
+                <a href="https://play.google.com/store/apps/details?id=com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-secondary" data-i18n="free_btn">Get Free on Google Play</a>
             </div>
             <div class="price-card pro">
                 <h3 data-i18n="pro_title">EdgeFirst Puzzle Pro · PC &amp; Mac</h3>
@@ -405,7 +410,7 @@
                 </ul>
                 <div class="cta-row">
                     <button type="button" id="btn-stripe-desktop" onclick="startDesktopStripeCheckout(this)" class="btn btn-primary" style="border:0;cursor:pointer;" data-i18n="pro_stripe_btn">Buy PC &amp; Mac Pro · €9.90 (Stripe)</button>
-                    <a href="https://play.google.com/apps/testing/com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-secondary" data-i18n="pro_btn">Pro on Android</a>
+                    <a href="https://play.google.com/store/apps/details?id=com.edgefirst.puzzle" target="_blank" rel="noopener" class="btn btn-secondary" data-i18n="pro_btn">Pro on Android</a>
                 </div>
                 <p id="stripe-status-msg" style="margin-top:10px;font-size:0.85rem;color:var(--gold-bright);display:none;"></p>
             </div>
@@ -449,8 +454,8 @@
 
 <footer>
     <div class="container">
-        <p data-i18n="foot_1"><strong>EdgeFirst Puzzle</strong> · 2,300+ HD jigsaw puzzles across 27 collections.</p>
-        <p style="margin-top: 8px;" data-i18n="foot_2">Support &amp; contact: <a href="mailto:edgefirstpuzzle@proton.me" style="color: var(--gold-bright); text-decoration: none;">edgefirstpuzzle@proton.me</a> · <a href="privacidad.html" style="color: var(--muted); text-decoration: underline;">Privacy Policy</a> · <a href="es/" style="color: var(--muted); text-decoration: underline;">Versión en Español</a></p>
+        <p data-i18n="foot_1"><strong>EdgeFirst Puzzle</strong> by <strong>Zero Trace Labs</strong> · 2,300+ HD jigsaw puzzles across 27 collections.</p>
+        <p style="margin-top: 8px;" data-i18n="foot_2">Support &amp; contact: <a href="mailto:edgefirstpuzzle@proton.me" style="color: var(--gold-bright); text-decoration: none;">edgefirstpuzzle@proton.me</a> · <a href="privacidad.html" style="color: var(--muted); text-decoration: underline;">Privacy Policy</a> · <a href="es/" style="color: var(--muted); text-decoration: underline;">Versión en Español</a> · More by Zero Trace Labs: <a href="https://apuntia.life" target="_blank" rel="noopener">🧠 ApuntIA</a> · <a href="https://nodp2p.eu" target="_blank" rel="noopener">🔐 NOdP2P</a></p>
     </div>
 </footer>
 
@@ -466,16 +471,17 @@ const ES_DICT = {
     hero_badge: "Gratis · De 4 a 1.000 piezas · Android, Tablet, TV, Windows y Mac",
     hero_title: "EdgeFirst Puzzle: <span>+2.300 mundos pieza a pieza</span>",
     hero_desc: "Explora +2.300 puzzles repartidos en 27 colecciones HD (216 puzzles de carga instantánea incluyendo 90 infantiles 3+), obras clásicas del Prado y Louvre, Reto Diario de 36 piezas con una obra distinta cada día y multijugador online. Piezas clásicas con rotación de 90°, cajas ordenadoras, lupa, guardado automático y sincronización QR con Windows y Mac.",
-    cta_play: "▶ Google Play (Acceso anticipado)",
+    cta_play: "▶ Google Play (Gratis)",
     cta_apk: "📱 Descargar APK",
     cta_qr: "📲 Vincular Windows y Mac por QR",
+    cta_share: "🤝 Retar a un amigo (Co-op)",
     hero_caption: "Icono oficial · +2.300 puzzles en 27 colecciones",
     dl_title: "Descarga oficial y vinculación por QR",
     dl_sub: "Instala la app en tu móvil, tablet o Android TV y conéctala con Windows o Mac",
     dl_card1_meta: "Android 7.0+ · Móvil, Tablet y Android TV",
     dl_card1_title: "📱 Android (Google Play y APK)",
     dl_card1_desc: "Incluye 216 puzzles instantáneos (126 Instant Play + 90 Zona Infantil 3+), acceso a las 27 colecciones HD (+2.300 puzzles), multijugador online, guardado automático y escáner QR.",
-    dl_card1_btn: "Unirse en Google Play",
+    dl_card1_btn: "Descargar en Google Play",
     dl_card2_meta: "Sincronización QR · Windows y Mac",
     dl_card2_title: "📲 Vincular Windows y Mac por QR",
     dl_card2_desc: "Abre esta web en tu ordenador Windows o Mac y escanea el código QR desde tu móvil Android para sincronizar progreso, pistas, salas compartidas y tu edición Pro al instante.",
@@ -524,8 +530,8 @@ const ES_DICT = {
     ctrl_desc: "Arrastra piezas libres o grupos encajados sobre el tablero, abre las cajas ordenadoras con scroll táctil para separar bordes y lotes, activa la lupa para detalles finos y toca para girar piezas 90°.",
     safe_title: "🔒 Privacidad 3+, RGPD y Anuncios",
     safe_desc: 'Edad objetivo <strong>3+ (Audiencia Mixta)</strong> sin cuentas ni <code>AD_ID</code>: selector neutral de edad al inicio, control parental para menores de 16 años, sin chat libre público y gestión de consentimiento RGPD (UMP) para adultos. Pro elimina toda la publicidad. <a href="privacidad.html" style="color: var(--gold-bright);">Leer Política de Privacidad completa</a> · Contacto: <a href="mailto:edgefirstpuzzle@proton.me" style="color: var(--gold-bright);">edgefirstpuzzle@proton.me</a>.',
-    foot_1: "<strong>EdgeFirst Puzzle</strong> · +2.300 puzzles en 27 colecciones HD pieza a pieza.",
-    foot_2: 'Contacto y soporte: <a href="mailto:edgefirstpuzzle@proton.me" style="color: var(--gold-bright); text-decoration: none;">edgefirstpuzzle@proton.me</a> · <a href="privacidad.html" style="color: var(--muted); text-decoration: underline;">Política de Privacidad</a> · <a href="es/" style="color: var(--muted); text-decoration: underline;">Versión en Español</a>'
+    foot_1: "<strong>EdgeFirst Puzzle</strong> de <strong>Zero Trace Labs</strong> · +2.300 puzzles en 27 colecciones HD pieza a pieza.",
+    foot_2: 'Contacto y soporte: <a href="mailto:edgefirstpuzzle@proton.me" style="color: var(--gold-bright); text-decoration: none;">edgefirstpuzzle@proton.me</a> · <a href="privacidad.html" style="color: var(--muted); text-decoration: underline;">Política de Privacidad</a> · <a href="es/" style="color: var(--muted); text-decoration: underline;">Versión en Español</a> · Más de Zero Trace Labs: <a href="https://apuntia.life" target="_blank" rel="noopener">🧠 ApuntIA</a> · <a href="https://nodp2p.eu" target="_blank" rel="noopener">🔐 NOdP2P</a>'
 };
 
 const EN_DICT = {};
