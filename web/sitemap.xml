@@ -3,7 +3,7 @@
         xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://edgefirst.es/</loc>
-    <lastmod>2026-12-20</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://edgefirst.es/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://edgefirst.es/es/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://edgefirst.es/" />
@@ -12,28 +12,52 @@
   </url>
   <url>
     <loc>https://edgefirst.es/es/</loc>
-    <lastmod>2026-12-20</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://edgefirst.es/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://edgefirst.es/es/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://edgefirst.es/" />
     <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <priority>0.95</priority>
   </url>
   <url>
     <loc>https://edgefirst.es/play/</loc>
     <lastmod>2027-01-02</lastmod>
     <changefreq>weekly</changefreq>
-    <priority>0.85</priority>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://edgefirst.es/puzzles-online-gratis.html</loc>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.92</priority>
+  </url>
+  <url>
+    <loc>https://edgefirst.es/puzzles-para-ninos.html</loc>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://edgefirst.es/puzzles-1000-piezas.html</loc>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://edgefirst.es/puzzles-cooperativo-online.html</loc>
+    <lastmod>2027-01-02</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
   </url>
   <url>
     <loc>https://edgefirst.es/qr.html</loc>
-    <lastmod>2026-12-20</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://edgefirst.es/privacidad.html</loc>
-    <lastmod>2026-12-20</lastmod>
+    <lastmod>2027-01-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>

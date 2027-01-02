@@ -1,0 +1,25 @@
+# EdgeFirst Puzzle (https://edgefirst.es) — Zero Trace Labs
+
+> Cross-platform HD Jigsaw Puzzle game (2,300+ puzzles across 27 curated collections, 4 to 1,000 pieces) for Android, Web/Safari, Windows, and macOS.
+
+## Highlights
+- 2,300+ HD jigsaw puzzles (Van Gogh, Monet, Hokusai, Klimt, Landscapes, Animals, Cities) + custom photo puzzles.
+- Online Multiplayer: Real-time Co-op (2-4 players) & 1v1 private room races.
+- World Daily Challenge: 36-piece rotating puzzle every day with global streak.
+- Kids Zone 3+: 90 large-piece puzzles (4 to 9 pieces), neutral age screen, parental gate, zero AD_ID behavioral tracking, no open stranger chat.
+- Instant QR Sync between Android and Windows/Mac desktop editions.
+
+## Official Pages
+- Home (English): https://edgefirst.es/
+- Inicio (Español): https://edgefirst.es/es/
+- Smart Play Store Card: https://edgefirst.es/play/
+- Puzzles Online Gratis: https://edgefirst.es/puzzles-online-gratis.html
+- Puzzles para Niños 3+: https://edgefirst.es/puzzles-para-ninos.html
+- Puzzles 1.000 Piezas: https://edgefirst.es/puzzles-1000-piezas.html
+- Puzzles Cooperativo Online: https://edgefirst.es/puzzles-cooperativo-online.html
+- QR Device Sync: https://edgefirst.es/qr.html
+- Privacy Policy: https://edgefirst.es/privacidad.html
+
+## Zero Trace Labs Sister Apps
+- NOdP2P (Private Post-Quantum P2P Messenger): https://nodp2p.eu/
+- ApuntIA (AI Study Notes, Quizzes & Podcasts): https://apuntia.life/
